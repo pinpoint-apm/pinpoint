@@ -35,8 +35,20 @@ public class AlarmNotificationOutbox {
                                                    AlarmMethodType methodType,
                                                    String payload,
                                                    LocalDateTime availableAt) {
-        AlarmNotificationOutbox delivery = new AlarmNotificationOutbox();
+        AlarmNotificationOutbox delivery = channelNotice(channelId, methodType, payload, availableAt);
         delivery.historyId = Objects.requireNonNull(historyId, "historyId");
+        return delivery;
+    }
+
+    /**
+     * A notice to a channel about a change that can stop its alarms. It belongs to no alarm event,
+     * so it has no history.
+     */
+    public static AlarmNotificationOutbox channelNotice(Long channelId,
+                                                        AlarmMethodType methodType,
+                                                        String payload,
+                                                        LocalDateTime availableAt) {
+        AlarmNotificationOutbox delivery = new AlarmNotificationOutbox();
         delivery.channelId = Objects.requireNonNull(channelId, "channelId");
         delivery.methodType = Objects.requireNonNull(methodType, "methodType");
         delivery.payload = Objects.requireNonNull(payload, "payload");

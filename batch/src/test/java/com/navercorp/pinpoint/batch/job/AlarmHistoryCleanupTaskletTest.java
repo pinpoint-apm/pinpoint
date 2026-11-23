@@ -75,6 +75,16 @@ class AlarmHistoryCleanupTaskletTest {
     }
 
     @Test
+    void continuesWhileOnlyChangeNoticesAreDeleted() {
+        when(outboxDao.deleteTerminalNotices(100)).thenReturn(4, 0);
+        AlarmHistoryCleanupTasklet tasklet = new AlarmHistoryCleanupTasklet(outboxDao, historyDao, 14, 100);
+        ChunkContext chunkContext = chunkContext();
+
+        assertThat(tasklet.execute(null, chunkContext)).isEqualTo(RepeatStatus.CONTINUABLE);
+        assertThat(tasklet.execute(null, chunkContext)).isEqualTo(RepeatStatus.FINISHED);
+    }
+
+    @Test
     void deletesOlderThanTheExpirationBeforeTheScheduleTimeInUtc() {
         AlarmHistoryCleanupTasklet tasklet = new AlarmHistoryCleanupTasklet(outboxDao, historyDao, 14, 100);
 

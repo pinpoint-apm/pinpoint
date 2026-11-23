@@ -44,8 +44,9 @@
                 AND (item.deleted = 1 OR header.deleted = 1)
           )
           <!-- Only what this process evaluates: the processes that share the outbox each know how
-               to render their own data sources. -->
-          AND EXISTS (
+               to render their own data sources. A row without a history is a change notice,
+               rendered before it was stored, so any process can send it. -->
+          AND (outbox.history_id IS NULL OR EXISTS (
               SELECT 1
               FROM alarm_history_v2 history
               INNER JOIN alarm_rule_v2 rule_v2 ON rule_v2.id = history.rule_id
@@ -54,7 +55,7 @@
                   <foreach collection="dataSources" item="dataSource" separator="," open="(" close=")">
                       #{dataSource}
                   </foreach>
-          )
+          ))
         ORDER BY outbox.id
         LIMIT #{limit}
     </select>
@@ -134,6 +135,7 @@
         </foreach>
     </delete>
 
+    <!-- An outbox row keeps no time of its own, so its age is that of its history. -->
     <delete id="deleteTerminalOlderThan">
         <![CDATA[
         DELETE outbox
@@ -148,6 +150,16 @@
             LIMIT #{limit}
         ) terminal_outbox ON terminal_outbox.id = outbox.id
         ]]>
+    </delete>
+
+    <!-- A change notice has no history, so no age: once it is sent or dead, the next cleanup
+         removes it. A statement of its own keeps the query above on idx_history_created. -->
+    <delete id="deleteTerminalNotices">
+        DELETE FROM alarm_notification_outbox
+        WHERE history_id IS NULL
+          AND status IN ('SENT', 'DEAD')
+        ORDER BY id
+        LIMIT #{limit}
     </delete>
 
     <select id="selectCountsByHistoryId" parameterType="Long" resultMap="outboxCountsResultMap">

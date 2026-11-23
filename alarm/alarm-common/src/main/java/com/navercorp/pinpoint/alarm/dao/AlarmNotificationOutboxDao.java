@@ -54,5 +54,7 @@ public interface AlarmNotificationOutboxDao {
 
     int deleteTerminalOlderThan(@Param("threshold") LocalDateTime threshold, @Param("limit") int limit);
 
+    int deleteTerminalNotices(@Param("limit") int limit);
+
     AlarmNotificationOutboxCounts selectCountsByHistoryId(Long historyId);
 }

@@ -74,7 +74,8 @@ public class AlarmHistoryCleanupTasklet implements Tasklet {
         ExecutionContext context = stepExecution.getExecutionContext();
         LocalDateTime threshold = threshold(stepExecution.getJobExecution());
 
-        int deletedOutbox = outboxDao.deleteTerminalOlderThan(threshold, chunkSize);
+        int deletedOutbox = outboxDao.deleteTerminalOlderThan(threshold, chunkSize)
+                + outboxDao.deleteTerminalNotices(chunkSize);
         int deletedHistory = historyDao.deleteOlderThan(threshold, chunkSize);
         long outboxTotal = context.getLong(OUTBOX_DELETED_KEY, 0) + deletedOutbox;
         long historyTotal = context.getLong(HISTORY_DELETED_KEY, 0) + deletedHistory;
