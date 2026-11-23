@@ -107,7 +107,8 @@ CREATE TABLE alarm_history_v2 (
 
 CREATE TABLE alarm_notification_outbox (
     id                  BIGINT AUTO_INCREMENT PRIMARY KEY,
-    history_id          BIGINT          NOT NULL,
+    -- NULL for a change notice, which belongs to no alarm event
+    history_id          BIGINT,
     channel_id          BIGINT          NOT NULL,
     method_type         VARCHAR(10)     NOT NULL,
     -- utf8mb4: payloads quote browser error messages and use emoji

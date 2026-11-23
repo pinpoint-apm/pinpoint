@@ -85,6 +85,21 @@ class AlarmHistoryCleanupIntegrationTest {
     }
 
     @Test
+    void deletesFinishedChannelNoticesWhateverTheirAge() {
+        LocalDateTime threshold = LocalDateTime.now(ZoneOffset.UTC).minusDays(14);
+        insertNotice("SENT");
+        insertNotice("DEAD");
+        insertNotice("PENDING");
+
+        assertThat(alarmNotificationOutboxDao.deleteTerminalOlderThan(threshold, 100)).isZero();
+        assertThat(alarmNotificationOutboxDao.deleteTerminalNotices(1)).isEqualTo(1);
+        assertThat(alarmNotificationOutboxDao.deleteTerminalNotices(100)).isEqualTo(1);
+
+        assertThat(jdbc.queryForList("SELECT status FROM pinpoint.alarm_notification_outbox", String.class))
+                .containsExactly("PENDING");
+    }
+
+    @Test
     void deletesNoMoreThanTheLimit() {
         LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
         insertHistory(now.minusDays(20));
@@ -109,5 +124,10 @@ class AlarmHistoryCleanupIntegrationTest {
     private void insertOutbox(long historyId, String status) {
         jdbc.update("INSERT INTO pinpoint.alarm_notification_outbox (history_id, channel_id, method_type, payload, status) "
                 + "VALUES (?, 1, 'WEBHOOK', '{}', ?)", historyId, status);
+    }
+
+    private void insertNotice(String status) {
+        jdbc.update("INSERT INTO pinpoint.alarm_notification_outbox (channel_id, method_type, payload, status) "
+                + "VALUES (1, 'WEBHOOK', '{}', ?)", status);
     }
 }

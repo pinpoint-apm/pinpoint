@@ -658,6 +658,20 @@ class AlarmJobIntegrationTest {
     }
 
     @Test
+    void aChannelNoticeIsClaimedByAProcessOfAnyDataSource() {
+        AlarmNotificationOutbox notice = AlarmNotificationOutbox.channelNotice(
+                10L, AlarmMethodType.EMAIL, "{}", nowUtc().withNano(0));
+        alarmNotificationOutboxDao.insert(notice);
+        AlarmNotificationOutboxClaimService claimService = new AlarmNotificationOutboxClaimService(
+                alarmNotificationOutboxDao, transactionManager, Set.of("OWNED_BY_ANOTHER_PROCESS"));
+
+        List<AlarmNotificationOutbox> claimed = claimService.claim(10, nowUtc(), Duration.ofMinutes(1));
+
+        assertEquals(List.of(notice.getId()), claimed.stream().map(AlarmNotificationOutbox::getId).toList());
+        assertNull(claimed.get(0).getHistoryId());
+    }
+
+    @Test
     void duplicateHistoryChannelDeliveryIsRejected() {
         insertOutbox(100L, 10L, nowUtc());
 

@@ -208,6 +208,31 @@ class AlarmNotificationDispatcherTest {
     }
 
     @Test
+    void aChannelNoticeIsMarkedSentWithoutTouchingAnyHistory() {
+        AlarmNotificationOutbox notice = seedDelivery(1L, 100L, 10L);
+        notice.setHistoryId(null);
+
+        assertEquals(1, dispatcher.dispatch());
+
+        assertEquals(AlarmNotificationOutboxStatus.SENT, notice.getStatus());
+        assertEquals(0, historyDao.selectForUpdateCalls);
+        assertEquals(0, historyDao.updateContextCalls);
+        assertNull(stateDao.state.getLastNotifiedAt());
+    }
+
+    @Test
+    void aDeadChannelNoticeTouchesNoHistory() {
+        AlarmNotificationOutbox notice = seedDelivery(1L, 100L, 10L);
+        notice.setHistoryId(null);
+        notificationService.permanentFailures.put(notice.getId(), new IllegalArgumentException("bad"));
+
+        dispatcher.dispatch();
+
+        assertEquals(AlarmNotificationOutboxStatus.DEAD, notice.getStatus());
+        assertEquals(0, historyDao.selectForUpdateCalls);
+    }
+
+    @Test
     void retryBackoffIsOneFiveFifteenAndSixtyMinutes() {
         AlarmNotificationOutbox delivery = seedDelivery(1L, 100L, 10L);
         notificationService.transientFailures.put(delivery.getId(), 4);
@@ -466,6 +491,7 @@ class AlarmNotificationDispatcherTest {
         @Override public int deleteByRuleId(Long ruleId) { return 0; }
         @Override public int deleteByRuleIds(java.util.List<Long> ruleIds) { return 0; }
         @Override public int deleteTerminalOlderThan(LocalDateTime threshold, int limit) { return 0; }
+        @Override public int deleteTerminalNotices(int limit) { return 0; }
 
         private AlarmNotificationOutbox claimed(Long id, String token) {
             return deliveries.stream()

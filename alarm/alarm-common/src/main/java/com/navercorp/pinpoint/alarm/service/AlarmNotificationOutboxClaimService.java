@@ -46,7 +46,8 @@ public class AlarmNotificationOutboxClaimService {
     /**
      * Claims only the notifications of rules this process evaluates -- the same data sources
      * the sweep reads. Processes share the outbox, and each one renders only its own data
-     * sources' links and pages correctly.
+     * sources' links and pages correctly. A change notice belongs to no rule, so any process
+     * claims it.
      */
     @Autowired
     public AlarmNotificationOutboxClaimService(AlarmNotificationOutboxDao outboxDao,

@@ -40,7 +40,8 @@ import java.time.LocalDateTime;
 import java.util.Objects;
 
 /**
- * Records delivery outcomes and keeps the parent history summary in sync.
+ * Records delivery outcomes and keeps the parent history summary in sync. A change notice has
+ * no history, so only its status changes.
  */
 @Service
 public class AlarmNotificationResultService {
@@ -107,7 +108,7 @@ public class AlarmNotificationResultService {
             if (statusUpdate.update() != 1) {
                 return false;
             }
-            if (historyUpdate == null) {
+            if (historyUpdate == null || delivery.getHistoryId() == null) {
                 return true;
             }
             AlarmHistoryV2 history = historyDao.selectByIdForUpdate(delivery.getHistoryId());
