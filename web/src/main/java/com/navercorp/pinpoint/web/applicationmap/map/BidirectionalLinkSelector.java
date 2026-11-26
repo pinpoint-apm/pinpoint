@@ -25,6 +25,7 @@ import com.navercorp.pinpoint.common.server.bo.Application;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 
@@ -76,10 +77,18 @@ public class BidirectionalLinkSelector implements LinkSelector {
             linkDataDuplexMap.addLinkDataDuplexMap(levelData);
 
             List<Application> nextApplications = linkSelectContext.getNextApplications();
-            applications = filterApplications(nextApplications);
             linkSelectContext = linkSelectContext.advance();
+            applications = filterNextApplications(nextApplications, linkSelectContext);
         }
         return virtualLinkHandler.processVirtualLinks(linkDataDuplexMap, linkVisitChecker, timeWindow);
+    }
+
+    // nothing is searched from the applications found at the last depth
+    private List<Application> filterNextApplications(List<Application> applications, LinkSelectContext nextLinkSelectContext) {
+        if (nextLinkSelectContext.isDepthOverflow()) {
+            return Collections.emptyList();
+        }
+        return filterApplications(applications);
     }
 
     private List<Application> filterApplications(List<Application> applications) {
