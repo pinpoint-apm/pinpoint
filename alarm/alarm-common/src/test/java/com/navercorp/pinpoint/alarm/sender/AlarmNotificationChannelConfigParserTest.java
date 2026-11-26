@@ -60,6 +60,20 @@ class AlarmNotificationChannelConfigParserTest {
     }
 
     @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {" ", "{}", "{\"format\":null}", "{\"format\":\"default\"}"})
+    void parseGivesAWebhookWithoutAFormatTheDefaultOne(String input) {
+        assertEquals(new AlarmNotificationChannelConfig("DEFAULT", null, null),
+                parser.parse(AlarmMethodType.WEBHOOK, input));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"EMAIL", "SMS"})
+    void parseLeavesTheFormatOfOtherChannelsNull(String methodType) {
+        assertEquals(AlarmNotificationChannelConfig.empty(), parser.parse(AlarmMethodType.valueOf(methodType), "{}"));
+    }
+
+    @ParameterizedTest
     @ValueSource(strings = {"EMAIL", "SMS"})
     void parseRejectsWebhookFormatForNonWebhookChannel(String methodType) {
         IllegalArgumentException exception = assertThrows(

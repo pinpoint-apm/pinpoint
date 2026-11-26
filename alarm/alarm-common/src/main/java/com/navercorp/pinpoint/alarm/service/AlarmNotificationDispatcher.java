@@ -144,8 +144,8 @@ public class AlarmNotificationDispatcher {
         if (delivery.getAttemptCount() > maxAttempts) {
             if (resultService.markDead(delivery)) {
                 logger.error("Alarm notification delivery is dead after lease recovery exhausted "
-                                + "its attempts: delivery_id={}, attempt_count={}",
-                        delivery.getId(), delivery.getAttemptCount());
+                                + "its attempts: delivery_id={}, history_id={}, channel_id={}, attempt_count={}",
+                        delivery.getId(), delivery.getHistoryId(), delivery.getChannelId(), delivery.getAttemptCount());
             }
             return;
         }
@@ -180,8 +180,10 @@ public class AlarmNotificationDispatcher {
         boolean exhausted = delivery.getAttemptCount() >= maxAttempts;
         if (exhausted || isPermanent(failure)) {
             if (resultService.markDead(delivery)) {
-                logger.error("Alarm notification delivery is dead: delivery_id={}, attempt_count={}, failure={}",
-                        delivery.getId(), delivery.getAttemptCount(), AlarmSendException.describe(failure),
+                logger.error("Alarm notification delivery is dead: delivery_id={}, history_id={}, channel_id={}, "
+                                + "attempt_count={}, failure={}",
+                        delivery.getId(), delivery.getHistoryId(), delivery.getChannelId(), delivery.getAttemptCount(),
+                        AlarmSendException.describe(failure),
                         AlarmSendException.stackTraceOf(failure));
             } else {
                 logger.warn("Dead result was ignored because the delivery claim expired: delivery_id={}",

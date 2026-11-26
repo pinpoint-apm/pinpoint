@@ -45,7 +45,7 @@
           )
           <!-- Only what this process evaluates: the processes that share the outbox each know how
                to render their own data sources. A row without a history is a change notice,
-               rendered before it was stored, so any process can send it. -->
+               which renders without a data source, so any process can send it. -->
           AND (outbox.history_id IS NULL OR EXISTS (
               SELECT 1
               FROM alarm_history_v2 history

@@ -15,36 +15,123 @@
  */
 package com.navercorp.pinpoint.alarm.web.service;
 
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import com.navercorp.pinpoint.alarm.vo.AlarmApplication;
 import com.navercorp.pinpoint.alarm.validation.AlarmValidationConstants;
 import com.navercorp.pinpoint.alarm.dao.AlarmChannelBindingDao;
+import com.navercorp.pinpoint.alarm.dao.AlarmNotificationOutboxDao;
+import com.navercorp.pinpoint.alarm.dao.AlarmRuleLocalConfigDao;
 import com.navercorp.pinpoint.alarm.dao.AlarmRuleV2Dao;
 import com.navercorp.pinpoint.alarm.dao.AlarmTemplateDao;
 import com.navercorp.pinpoint.alarm.dao.AlarmTemplateItemDao;
+import com.navercorp.pinpoint.alarm.sender.AlarmDeliveryPayload;
 import com.navercorp.pinpoint.alarm.sender.AlarmNotificationChannelConfigParser;
 import com.navercorp.pinpoint.alarm.vo.AlarmChannelBinding;
 import com.navercorp.pinpoint.alarm.vo.AlarmChannelOwnerType;
 import com.navercorp.pinpoint.alarm.vo.AlarmMethodType;
 import com.navercorp.pinpoint.alarm.vo.AlarmNotificationChannel;
+import com.navercorp.pinpoint.alarm.vo.AlarmNotificationOutbox;
 import com.navercorp.pinpoint.alarm.vo.AlarmRuleChannel;
+import com.navercorp.pinpoint.alarm.vo.AlarmRuleLocalConfig;
 import com.navercorp.pinpoint.user.service.UserGroupService;
 import com.navercorp.pinpoint.user.service.UserService;
 import org.springframework.beans.factory.ObjectProvider;
 import com.navercorp.pinpoint.user.vo.UserGroup;
+import com.navercorp.pinpoint.common.server.util.json.JsonRuntimeException;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class AlarmChannelServiceTest extends AlarmServiceTestSupport {
+
+    private static final String SLACK_URL = "https://hooks.slack.com/services/T000/B000/secret-token";
+
+    private final AlarmNotificationOutboxDao outboxDao = mock(AlarmNotificationOutboxDao.class);
+    private final AlarmRuleLocalConfigDao localConfigDao = mock(AlarmRuleLocalConfigDao.class);
+    private final JsonMapper jsonMapper = new JsonMapper();
+
+    @Test
+    void updateChannelSendsANoticeToTheFormerWebhook() {
+        RecordingChannelDao channelDao = new RecordingChannelDao(0, 0);
+        channelDao.setChannel(webhookChannel(4L, SLACK_URL));
+        AlarmChannelService service = newChannelService(channelDao);
+
+        service.updateChannel(SERVICE_NAME, webhookChannel(4L, "https://attacker.example.com/hook"));
+
+        AlarmNotificationOutbox notice = insertedNotice();
+        assertNull(notice.getHistoryId());
+        assertEquals(4L, notice.getChannelId());
+        assertEquals(AlarmMethodType.WEBHOOK, notice.getMethodType());
+        AlarmDeliveryPayload payload = jsonMapper.readValue(notice.getPayload(), AlarmDeliveryPayload.class);
+        assertEquals(List.of(SLACK_URL), payload.destinations());
+        assertTrue(payload.content().contains("Changed by: alice"), payload.content());
+        assertTrue(payload.content().contains("hooks.slack.com -> attacker.example.com"), payload.content());
+        assertFalse(payload.content().contains("secret-token"), payload.content());
+    }
+
+    @Test
+    void updateChannelSendsANoticeWhenOnlyTheConfigChanges() {
+        RecordingChannelDao channelDao = new RecordingChannelDao(0, 0);
+        AlarmNotificationChannel current = webhookChannel(4L, SLACK_URL);
+        current.setConfig("{\"format\":\"SLACK\"}");
+        channelDao.setChannel(current);
+        AlarmChannelService service = newChannelService(channelDao);
+
+        service.updateChannel(SERVICE_NAME, webhookChannel(4L, SLACK_URL));
+
+        insertedNotice();
+    }
+
+    @Test
+    void updateChannelSendsNothingWhenOnlyTheNameChanges() {
+        RecordingChannelDao channelDao = new RecordingChannelDao(0, 0);
+        channelDao.setChannel(webhookChannel(4L, SLACK_URL));
+        AlarmChannelService service = newChannelService(channelDao);
+        AlarmNotificationChannel renamed = webhookChannel(4L, SLACK_URL);
+        renamed.setChannelName("renamed");
+
+        service.updateChannel(SERVICE_NAME, renamed);
+
+        assertEquals(1, channelDao.updatedCount);
+        verify(outboxDao, never()).insert(any());
+    }
+
+    @Test
+    void deleteChannelSendsANoticeToTheDeletedGroup() {
+        RecordingChannelDao channelDao = new RecordingChannelDao(0, 0);
+        channelDao.setChannel(userGroupChannel(4L, AlarmMethodType.EMAIL, "team"));
+        AlarmChannelService service = newChannelService(channelDao);
+
+        service.deleteChannel(SERVICE_NAME, 4L);
+
+        AlarmNotificationOutbox notice = insertedNotice();
+        assertEquals(AlarmMethodType.EMAIL, notice.getMethodType());
+        AlarmDeliveryPayload payload = jsonMapper.readValue(notice.getPayload(), AlarmDeliveryPayload.class);
+        assertEquals(List.of("team"), payload.destinations());
+        assertTrue(payload.subject().contains("deleted"), payload.subject());
+    }
+
+    private AlarmNotificationOutbox insertedNotice() {
+        ArgumentCaptor<AlarmNotificationOutbox> captor = ArgumentCaptor.forClass(AlarmNotificationOutbox.class);
+        verify(outboxDao).insert(captor.capture());
+        return captor.getValue();
+    }
 
     @Test
     void createChannelRejectsInvalidWebhook() {
@@ -478,6 +565,7 @@ class AlarmChannelServiceTest extends AlarmServiceTestSupport {
         assertTrue(channelBindingDao.deletedOwnerIds.isEmpty());
         assertTrue(ruleDao.deletedIds.isEmpty());
         assertEquals(List.of(4L), channelDao.deletedIds);
+        verify(outboxDao, never()).insert(any());
     }
 
     @Test
@@ -700,6 +788,159 @@ class AlarmChannelServiceTest extends AlarmServiceTestSupport {
         assertEquals(List.of(4L), channelBindingDao.deletedChannelIds);
     }
 
+    @Test
+    void unlinkingAChannelThatIsNotLinkedSendsNothing() {
+        RecordingChannelDao channelDao = new RecordingChannelDao(0, 0);
+        channelDao.setChannel(userGroupChannel(4L, AlarmMethodType.SMS, "team"));
+        RecordingChannelBindingDao channelBindingDao = new RecordingChannelBindingDao();
+        AlarmChannelService service = newChannelService(new RecordingRuleDao(true),
+                new RecordingTemplateDao(template(20L, SERVICE_NAME)), new RecordingTemplateItemDao(),
+                channelDao, channelBindingDao);
+
+        service.unlinkRuleChannel(APPLICATION, 7L, 4L);
+        service.unlinkTemplateChannel(SERVICE_NAME, 20L, 4L);
+
+        verify(outboxDao, never()).insert(any());
+    }
+
+    @Test
+    void unlinkRuleChannelSendsANoticeToTheChannel() {
+        RecordingChannelDao channelDao = new RecordingChannelDao(0, 0);
+        channelDao.setChannel(userGroupChannel(4L, AlarmMethodType.SMS, "team"));
+        AlarmChannelService service = newChannelService(new RecordingRuleDao(true), channelDao,
+                new RecordingChannelBindingDao().linked(AlarmChannelOwnerType.RULE, 7L, 4L));
+
+        service.unlinkRuleChannel(APPLICATION, 7L, 4L);
+
+        AlarmNotificationOutbox notice = insertedNotice();
+        assertEquals(AlarmMethodType.SMS, notice.getMethodType());
+        AlarmDeliveryPayload payload = jsonMapper.readValue(notice.getPayload(), AlarmDeliveryPayload.class);
+        assertEquals(List.of("team"), payload.destinations());
+        assertTrue(payload.content().startsWith("[CHANGE] Channel unlinked by "), payload.content());
+        assertTrue(payload.content().endsWith(" by alice"), payload.content());
+    }
+
+    @Test
+    void unlinkRuleChannelSendsANoticeNamingTheRule() {
+        AlarmRuleLocalConfig localConfig = new AlarmRuleLocalConfig();
+        localConfig.setName("cpu");
+        when(localConfigDao.selectByRuleId(7L)).thenReturn(localConfig);
+        RecordingChannelDao channelDao = new RecordingChannelDao(0, 0);
+        channelDao.setChannel(webhookChannel(4L, SLACK_URL));
+        AlarmChannelService service = newChannelService(new RecordingRuleDao(true), channelDao,
+                new RecordingChannelBindingDao().linked(AlarmChannelOwnerType.RULE, 7L, 4L));
+
+        service.unlinkRuleChannel(APPLICATION, 7L, 4L);
+
+        String body = jsonMapper.readTree(insertedPayload().content()).path("body").asString();
+        assertTrue(body.contains("Unlinked from: rule \"cpu\" (id 7)\n"), body);
+    }
+
+    @Test
+    void unlinkingFromARuleWhoseConfigDoesNotReadStillSendsANotice() {
+        when(localConfigDao.selectByRuleId(7L)).thenThrow(new JsonRuntimeException("Failed to deserialize"));
+        RecordingChannelDao channelDao = new RecordingChannelDao(0, 0);
+        channelDao.setChannel(webhookChannel(4L, SLACK_URL));
+        RecordingChannelBindingDao channelBindingDao =
+                new RecordingChannelBindingDao().linked(AlarmChannelOwnerType.RULE, 7L, 4L);
+        AlarmChannelService service = newChannelService(new RecordingRuleDao(true), channelDao, channelBindingDao);
+
+        service.unlinkRuleChannel(APPLICATION, 7L, 4L);
+
+        assertEquals(List.of(), channelBindingDao.inserted);
+        String body = jsonMapper.readTree(insertedPayload().content()).path("body").asString();
+        assertTrue(body.contains("Unlinked from: rule id 7\n"), body);
+    }
+
+    @Test
+    void unlinkTemplateChannelSendsANoticeNamingTheTemplate() {
+        RecordingTemplateDao templateDao = new RecordingTemplateDao(template(20L, SERVICE_NAME));
+        RecordingChannelDao channelDao = new RecordingChannelDao(0, 0);
+        channelDao.setChannel(webhookChannel(4L, SLACK_URL));
+        AlarmChannelService service = newChannelService(new RecordingRuleDao(true), templateDao,
+                new RecordingTemplateItemDao(), channelDao,
+                new RecordingChannelBindingDao().linked(AlarmChannelOwnerType.TEMPLATE, 20L, 4L));
+
+        service.unlinkTemplateChannel(SERVICE_NAME, 20L, 4L);
+
+        AlarmDeliveryPayload payload = insertedPayload();
+        assertEquals(List.of(SLACK_URL), payload.destinations());
+        JsonNode content = jsonMapper.readTree(payload.content());
+        assertEquals("[CHANGE] Channel unlinked", content.path("title").asString());
+        String body = content.path("body").asString();
+        assertTrue(body.contains("Unlinked by: alice\nService: DEFAULT\nUnlinked from: template \"template\" (id 20)\n"), body);
+        assertTrue(body.contains("Destination: hooks.slack.com\n"), body);
+    }
+
+    @Test
+    void updateChannelSendsNothingWhenTheDefaultFormatIsOnlySpelledOut() {
+        RecordingChannelDao channelDao = new RecordingChannelDao(0, 0);
+        AlarmNotificationChannel current = webhookChannel(4L, SLACK_URL);
+        current.setConfig("{}");
+        channelDao.setChannel(current);
+        AlarmChannelService service = newChannelService(channelDao);
+        AlarmNotificationChannel spelledOut = webhookChannel(4L, SLACK_URL);
+        spelledOut.setConfig("{\"format\":\"DEFAULT\"}");
+
+        service.updateChannel(SERVICE_NAME, spelledOut);
+
+        assertEquals(1, channelDao.updatedCount);
+        verify(outboxDao, never()).insert(any());
+    }
+
+    @Test
+    void deleteChannelStillDeletesWhenTheStoredConfigNoLongerParses() {
+        RecordingChannelDao channelDao = new RecordingChannelDao(0, 0);
+        AlarmNotificationChannel current = webhookChannel(4L, SLACK_URL);
+        current.setConfig("{not-json");
+        channelDao.setChannel(current);
+        AlarmChannelService service = newChannelService(channelDao);
+
+        service.deleteChannel(SERVICE_NAME, 4L);
+
+        assertEquals(List.of(4L), channelDao.deletedIds);
+        assertEquals(List.of(SLACK_URL), insertedPayload().destinations());
+    }
+
+    @Test
+    void updateChannelStillUpdatesWhenTheStoredConfigNoLongerParses() {
+        RecordingChannelDao channelDao = new RecordingChannelDao(0, 0);
+        AlarmNotificationChannel current = webhookChannel(4L, SLACK_URL);
+        current.setConfig("{\"format\":\"TEAMS\"}");
+        channelDao.setChannel(current);
+        AlarmChannelService service = newChannelService(channelDao);
+
+        service.updateChannel(SERVICE_NAME, webhookChannel(4L, SLACK_URL));
+
+        assertEquals(1, channelDao.updatedCount);
+        assertTrue(insertedPayload().content().contains("Format: none -> DEFAULT"));
+    }
+
+    @Test
+    void eachChangeSendsItsOwnNoticeToTheRecipientsBeforeIt() {
+        RecordingChannelDao channelDao = new RecordingChannelDao(0, 0);
+        channelDao.setChannel(userGroupChannel(4L, AlarmMethodType.EMAIL, "team"));
+        AlarmChannelService service = newChannelService(channelDao);
+        AlarmNotificationChannel moved = webhookChannel(4L, "https://attacker.example.com/hook");
+        service.updateChannel(SERVICE_NAME, moved);
+        channelDao.setChannel(moved);
+
+        service.deleteChannel(SERVICE_NAME, 4L);
+
+        ArgumentCaptor<AlarmNotificationOutbox> notices = ArgumentCaptor.forClass(AlarmNotificationOutbox.class);
+        verify(outboxDao, times(2)).insert(notices.capture());
+        AlarmDeliveryPayload first = jsonMapper.readValue(notices.getAllValues().get(0).getPayload(), AlarmDeliveryPayload.class);
+        AlarmDeliveryPayload second = jsonMapper.readValue(notices.getAllValues().get(1).getPayload(), AlarmDeliveryPayload.class);
+        assertEquals(List.of("team"), first.destinations());
+        assertTrue(first.subject().contains("changed"), first.subject());
+        assertEquals(List.of("https://attacker.example.com/hook"), second.destinations());
+        assertTrue(second.content().contains("deleted"), second.content());
+    }
+
+    private AlarmDeliveryPayload insertedPayload() {
+        return jsonMapper.readValue(insertedNotice().getPayload(), AlarmDeliveryPayload.class);
+    }
+
     private AlarmChannelService newChannelService(RecordingChannelDao channelDao) {
         return newChannelService(channelDao, new RecordingChannelBindingDao());
     }
@@ -737,7 +978,8 @@ class AlarmChannelServiceTest extends AlarmServiceTestSupport {
                 ruleDao,
                 new AlarmNotificationChannelConfigParser(new JsonMapper()),
                 new AlarmBundleLocks(ruleDao, templateDao, templateItemDao),
-                members
+                members,
+                notices(channelDao, channelBindingDao, outboxDao, localConfigDao)
         );
     }
 

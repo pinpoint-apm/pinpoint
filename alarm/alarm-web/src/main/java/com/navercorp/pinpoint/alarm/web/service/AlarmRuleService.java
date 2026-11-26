@@ -23,23 +23,31 @@ import com.navercorp.pinpoint.alarm.dao.AlarmRuleV2Dao;
 import com.navercorp.pinpoint.alarm.dao.AlarmStateDao;
 import com.navercorp.pinpoint.alarm.dao.AlarmTemplateDao;
 import com.navercorp.pinpoint.alarm.dao.AlarmTemplateItemDao;
+import com.navercorp.pinpoint.alarm.sender.AlarmChangeNotice;
 import com.navercorp.pinpoint.alarm.service.AlarmRuleDeleter;
 import com.navercorp.pinpoint.alarm.service.AlarmRuleResolutionContext;
 import com.navercorp.pinpoint.alarm.service.EffectiveAlarmRuleResolver;
 import com.navercorp.pinpoint.alarm.vo.AlarmChannelOwnerType;
 import com.navercorp.pinpoint.alarm.vo.AlarmHistoryV2;
+import com.navercorp.pinpoint.alarm.vo.AlarmNotificationChannel;
 import com.navercorp.pinpoint.alarm.vo.AlarmRuleDetails;
 import com.navercorp.pinpoint.alarm.vo.AlarmRuleLocalConfig;
 import com.navercorp.pinpoint.alarm.vo.AlarmApplication;
 import com.navercorp.pinpoint.alarm.vo.AlarmRuleV2;
 import com.navercorp.pinpoint.alarm.vo.AlarmState;
+import com.navercorp.pinpoint.alarm.vo.AlarmTemplate;
 import com.navercorp.pinpoint.alarm.vo.AlarmTemplateItem;
+import com.navercorp.pinpoint.common.server.util.json.JsonRuntimeException;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
@@ -55,6 +63,9 @@ import java.util.Objects;
  */
 @Service
 public class AlarmRuleService {
+
+    private static final Logger logger = LogManager.getLogger(AlarmRuleService.class);
+
     private final AlarmRuleV2Dao ruleDao;
     private final AlarmApplicationResolver applicationResolver;
     private final AlarmRuleLocalConfigDao localConfigDao;
@@ -68,6 +79,7 @@ public class AlarmRuleService {
     private final AlarmConfigValidator configValidator;
     private final AlarmRuleStamper ruleStamper;
     private final AlarmRuleDeleter ruleDeleter;
+    private final AlarmChangeNoticeService notices;
 
     public AlarmRuleService(AlarmRuleV2Dao ruleDao,
                             AlarmRuleLocalConfigDao localConfigDao,
@@ -81,7 +93,8 @@ public class AlarmRuleService {
                             AlarmBundleLocks locks,
                             AlarmConfigValidator configValidator,
                             AlarmRuleStamper ruleStamper,
-                            AlarmRuleDeleter ruleDeleter) {
+                            AlarmRuleDeleter ruleDeleter,
+                            AlarmChangeNoticeService notices) {
         this.ruleDao = Objects.requireNonNull(ruleDao, "ruleDao");
         this.applicationResolver = Objects.requireNonNull(applicationResolver, "applicationResolver");
         this.localConfigDao = Objects.requireNonNull(localConfigDao, "localConfigDao");
@@ -95,6 +108,7 @@ public class AlarmRuleService {
         this.configValidator = Objects.requireNonNull(configValidator, "configValidator");
         this.ruleStamper = Objects.requireNonNull(ruleStamper, "ruleStamper");
         this.ruleDeleter = Objects.requireNonNull(ruleDeleter, "ruleDeleter");
+        this.notices = Objects.requireNonNull(notices, "notices");
     }
 
     // ---- Rule CRUD ----
@@ -121,9 +135,7 @@ public class AlarmRuleService {
         }
         AlarmRuleV2 rule = AlarmOwnerships.requireRule(details.getRule(), id);
         AlarmOwnerships.verifyRule(rule, application);
-        AlarmRuleV2 effectiveRule = effectiveRuleResolver.resolve(
-                rule, details.getTemplateItem(), details.getTemplate(), details.getLocalConfig());
-        return new EffectiveAlarmRule(effectiveRule, details.getLocalConfig(), details.getTemplateItem());
+        return new EffectiveAlarmRule(effectiveRule(details), details.getLocalConfig(), details.getTemplateItem());
     }
 
     public List<AlarmRuleV2> getRulesByApplication(AlarmApplication application) {
@@ -150,6 +162,8 @@ public class AlarmRuleService {
                 locked -> AlarmOwnerships.verifyRule(locked, applicationOf(rule)),
                 rule.getTemplateItemId());
         rule.setId(id);
+        List<AlarmNotificationChannel> recipients = notices.recipientsOfRule(id);
+        RuleNotice before = recipients.isEmpty() ? null : ruleNotice(currentRule);
         verifyApplication(rule);
         rule.setConditions(AlarmConfigValidator.normalizeConditions(rule.getConditions()));
         AlarmTemplateItem templateItem = locks.resolveTemplateItemUnderLock(rule);
@@ -157,9 +171,22 @@ public class AlarmRuleService {
         validateCategory(rule);
         configValidator.roundUpIntervals(rule);
         ruleDao.updateRule(rule);
-        saveLocalConfig(rule);
+        AlarmRuleLocalConfig localConfig = saveLocalConfig(rule);
         if (rule.getTemplateItemId() != null) {
             channelBindingDao.deleteByOwner(AlarmChannelOwnerType.RULE, rule.getId());
+        }
+        if (before == null) {
+            return;
+        }
+        if (before.resolved() == null) {
+            sendNotice(recipients, before, "changed", List.of());
+            return;
+        }
+        AlarmTemplate template = templateItem == null ? null : locks.requireTemplate(templateItem.getTemplateId());
+        AlarmRuleV2 after = effectiveRuleResolver.resolve(rule, templateItem, template, localConfig);
+        List<AlarmChangeNotice.Change> changes = notices.firingChanges(before.resolved(), after);
+        if (!changes.isEmpty()) {
+            sendNotice(recipients, before, "changed", changes);
         }
     }
 
@@ -168,6 +195,12 @@ public class AlarmRuleService {
         AlarmOwnerships.verifyServiceName(application.getServiceName());
         AlarmRuleV2 locked = locks.lockRuleAfterBundleHeaders(id, application.getServiceName(),
                 rule -> AlarmOwnerships.verifyRule(rule, application));
+        if (!enabled && locked.isEnabled()) {
+            List<AlarmNotificationChannel> recipients = notices.recipientsOfRule(id);
+            if (!recipients.isEmpty()) {
+                sendNotice(recipients, ruleNotice(locked), "disabled", List.of());
+            }
+        }
         ruleDao.updateEnabled(id, enabled);
         AlarmState state = stateDao.selectByRuleId(id);
         if (state == null) {
@@ -188,7 +221,12 @@ public class AlarmRuleService {
         AlarmOwnerships.verifyServiceName(application.getServiceName());
         AlarmRuleV2 rule = locks.getRuleForUpdate(id);
         AlarmOwnerships.verifyRule(rule, application);
+        List<AlarmNotificationChannel> recipients = notices.recipientsOfRule(id);
+        RuleNotice before = recipients.isEmpty() ? null : ruleNotice(rule);
         ruleDeleter.deleteRule(id);
+        if (before != null) {
+            sendNotice(recipients, before, "deleted", List.of());
+        }
     }
 
     @Transactional(transactionManager = "transactionManager", rollbackFor = Exception.class)
@@ -234,13 +272,73 @@ public class AlarmRuleService {
                 rule.getApplicationType());
     }
 
+    /**
+     * @param resolved null when the stored config no longer resolves or reads
+     */
+    private record RuleNotice(AlarmRuleV2 row, String name, String templateName, AlarmRuleV2 resolved) {
+    }
+
+    /**
+     * A rule whose stored config no longer resolves (IllegalArgumentException) or reads
+     * (JsonRuntimeException) must still be deleted, disabled or fixed.
+     */
+    private RuleNotice ruleNotice(AlarmRuleV2 row) {
+        AlarmRuleDetails details;
+        try {
+            details = ruleDao.selectRuleDetailsById(row.getId());
+        } catch (JsonRuntimeException e) {
+            logger.warn("Stored config of rule {} does not read; the notice names it by id", row.getId(), e);
+            return new RuleNotice(row, null, null, null);
+        }
+        String templateName = details.getTemplate() == null ? null : details.getTemplate().getName();
+        try {
+            AlarmRuleV2 resolved = effectiveRule(details);
+            return new RuleNotice(row, resolved.getName(), templateName, resolved);
+        } catch (IllegalArgumentException e) {
+            return new RuleNotice(row, storedName(details), templateName, null);
+        }
+    }
+
+    private static String storedName(AlarmRuleDetails details) {
+        AlarmRuleLocalConfig localConfig = details.getLocalConfig();
+        if (localConfig != null && localConfig.getName() != null) {
+            return localConfig.getName();
+        }
+        AlarmTemplateItem templateItem = details.getTemplateItem();
+        return templateItem == null ? null : templateItem.getName();
+    }
+
+    private AlarmRuleV2 effectiveRule(AlarmRuleDetails details) {
+        return effectiveRuleResolver.resolve(
+                details.getRule(), details.getTemplateItem(), details.getTemplate(), details.getLocalConfig());
+    }
+
+    private void sendNotice(List<AlarmNotificationChannel> recipients, RuleNotice rule, String action,
+                            List<AlarmChangeNotice.Change> changes) {
+        AlarmRuleV2 row = rule.row();
+        List<String> scope = new ArrayList<>();
+        scope.add(row.getApplicationName());
+        if (StringUtils.hasText(rule.templateName())) {
+            scope.add(rule.templateName());
+        }
+        List<AlarmChangeNotice.Fact> facts = new ArrayList<>();
+        facts.add(new AlarmChangeNotice.Fact("Rule", AlarmChangeNoticeService.nameOrId(rule.name(), row.getId())));
+        facts.add(new AlarmChangeNotice.Fact("Application",
+                row.getApplicationName() + " (" + row.getApplicationType() + ")"));
+        if (StringUtils.hasText(rule.templateName())) {
+            facts.add(new AlarmChangeNotice.Fact("Template", rule.templateName()));
+        }
+        notices.send(recipients, AlarmChangeNotice.Subject.RULE, scope,
+                AlarmChangeNoticeService.nameElseId(rule.name(), row.getId()), action, facts, changes);
+    }
+
     private AlarmRuleV2 effectiveRule(AlarmRuleV2 rule, AlarmRuleResolutionContext context) {
         AlarmTemplateItem templateItem = context.itemOf(rule);
         return effectiveRuleResolver.resolve(rule, templateItem, context.templateOf(templateItem),
                 context.localConfigOf(rule));
     }
 
-    private void saveLocalConfig(AlarmRuleV2 rule) {
+    private AlarmRuleLocalConfig saveLocalConfig(AlarmRuleV2 rule) {
         AlarmRuleLocalConfig config = new AlarmRuleLocalConfig();
         config.setRuleId(rule.getId());
         config.setName(rule.getName());
@@ -252,8 +350,9 @@ public class AlarmRuleService {
         config.setFilters(rule.getFilters());
         if (rule.getTemplateItemId() != null && config.isEmpty()) {
             localConfigDao.delete(rule.getId());
-            return;
+            return null;
         }
         localConfigDao.upsert(config);
+        return config;
     }
 }

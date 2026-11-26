@@ -25,9 +25,9 @@ public interface AlarmChannelBindingDao {
 
     void insert(AlarmChannelBinding binding);
 
-    void delete(@Param("ownerType") AlarmChannelOwnerType ownerType,
-                @Param("ownerId") Long ownerId,
-                @Param("channelId") Long channelId);
+    int delete(@Param("ownerType") AlarmChannelOwnerType ownerType,
+               @Param("ownerId") Long ownerId,
+               @Param("channelId") Long channelId);
 
     void deleteByOwner(@Param("ownerType") AlarmChannelOwnerType ownerType,
                        @Param("ownerId") Long ownerId);

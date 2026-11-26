@@ -28,13 +28,21 @@ import com.navercorp.pinpoint.alarm.dao.AlarmRuleV2Dao;
 import com.navercorp.pinpoint.alarm.dao.AlarmStateDao;
 import com.navercorp.pinpoint.alarm.dao.AlarmTemplateDao;
 import com.navercorp.pinpoint.alarm.dao.AlarmTemplateItemDao;
+import com.navercorp.pinpoint.alarm.sender.AlarmDeliveryPayload;
+import com.navercorp.pinpoint.alarm.vo.AlarmChannelBinding;
+import com.navercorp.pinpoint.alarm.vo.AlarmChannelOwnerType;
 import com.navercorp.pinpoint.alarm.vo.AlarmCondition;
+import com.navercorp.pinpoint.alarm.vo.AlarmNotificationOutbox;
 import com.navercorp.pinpoint.alarm.vo.AlarmRuleV2;
+import com.navercorp.pinpoint.alarm.vo.AlarmSeverity;
 import com.navercorp.pinpoint.alarm.vo.AlarmTemplate;
 import com.navercorp.pinpoint.alarm.vo.AlarmTemplateItem;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.util.List;
 import java.util.Objects;
@@ -43,11 +51,16 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 class AlarmTemplateServiceTest extends AlarmServiceTestSupport {
+
+    /** The template's channels; none unless a test adds some. */
+    private final RecordingChannelDao channelDao = new RecordingChannelDao(0, 0);
 
     // ---- Template bundle CRUD ----
 
@@ -579,6 +592,109 @@ class AlarmTemplateServiceTest extends AlarmServiceTestSupport {
         assertTrue(ruleDao.deletedIds.isEmpty());
     }
 
+    // ---- Notices to the template channels ----
+
+    @Test
+    void deleteTemplateSendsANoticeToTheTemplateChannels() {
+        AlarmNotificationOutboxDao outboxDao = mock(AlarmNotificationOutboxDao.class);
+        AlarmTemplateService service = newNoticeService(new RecordingRuleDao(true),
+                new RecordingTemplateItemDao(item(10L, 20L)), outboxDao);
+
+        service.deleteTemplate(SERVICE_NAME, 20L);
+
+        AlarmNotificationOutbox notice = insertedNotice(outboxDao);
+        assertEquals(4L, notice.getChannelId());
+        assertEquals("[CHANGE][template] Template deleted",
+                content(notice).path("title").asString());
+    }
+
+    @Test
+    void unapplyTemplateSendsANoticeNamingTheApplication() {
+        AlarmNotificationOutboxDao outboxDao = mock(AlarmNotificationOutboxDao.class);
+        AlarmTemplateService service = newNoticeService(
+                new RecordingRuleDao(true).withAppliedBundleRule(20L, APPLICATION_NAME, 55L),
+                new RecordingTemplateItemDao(item(10L, 20L)), outboxDao);
+
+        service.unapplyTemplate(SERVICE_NAME, APPLICATION_NAME, 20L, AlarmApplication.TYPE_JAVASCRIPT);
+
+        JsonNode content = content(insertedNotice(outboxDao));
+        assertEquals("[CHANGE][test-app][template] Template removed", content.path("title").asString());
+        String body = content.path("body").asString();
+        assertTrue(body.contains("Removed from: test-app (javascript)\n"), body);
+    }
+
+    @Test
+    void unapplyingATemplateThatIsNotAppliedSendsNothing() {
+        AlarmNotificationOutboxDao outboxDao = mock(AlarmNotificationOutboxDao.class);
+        AlarmTemplateService service = newNoticeService(new RecordingRuleDao(true),
+                new RecordingTemplateItemDao(item(10L, 20L)), outboxDao);
+
+        service.unapplyTemplate(SERVICE_NAME, APPLICATION_NAME, 20L, AlarmApplication.TYPE_JAVASCRIPT);
+
+        verify(outboxDao, never()).insert(any());
+    }
+
+    @Test
+    void updateTemplateSendsOneNoticeListingChangedAndRemovedItems() {
+        RecordingTemplateItemDao templateItemDao = new RecordingTemplateItemDao(item(10L, 20L));
+        templateItemDao.addItem(item(11L, 20L));
+        AlarmNotificationOutboxDao outboxDao = mock(AlarmNotificationOutboxDao.class);
+        AlarmTemplateService service = newNoticeService(new RecordingRuleDao(true), templateItemDao, outboxDao);
+        AlarmTemplate update = template(20L, SERVICE_NAME);
+        AlarmTemplateItem changedItem = item(10L, 20L);
+        changedItem.setActionIntervalSec(600);
+        changedItem.getConditions().setThreshold(1.0);
+        update.setItems(List.of(changedItem));
+
+        service.updateTemplate(update);
+
+        JsonNode content = content(insertedNotice(outboxDao));
+        assertEquals("[CHANGE][template] Template changed", content.path("title").asString());
+        String body = content.path("body").asString();
+        assertTrue(body.contains("Item \"item\" (id 10) / Action interval: 300s -> 600s\n"
+                + "Item \"item\" (id 10) / Conditions changed\n"
+                + "Item \"item\" (id 11): removed\n"), body);
+    }
+
+    @Test
+    void updateTemplateSendsNothingForRenamesAndAddedItems() {
+        AlarmNotificationOutboxDao outboxDao = mock(AlarmNotificationOutboxDao.class);
+        AlarmTemplateService service = newNoticeService(new RecordingRuleDao(true),
+                new RecordingTemplateItemDao(item(10L, 20L)), outboxDao);
+        AlarmTemplate update = template(20L, SERVICE_NAME);
+        update.setName("renamed");
+        AlarmTemplateItem renamedItem = item(10L, 20L);
+        renamedItem.setName("renamed-item");
+        renamedItem.setSeverity(AlarmSeverity.CRITICAL);
+        update.setItems(List.of(renamedItem, itemRequest()));
+
+        service.updateTemplate(update);
+
+        verify(outboxDao, never()).insert(any());
+    }
+
+    /** Template 20 sends to webhook channel 4. */
+    private AlarmTemplateService newNoticeService(RecordingRuleDao ruleDao,
+                                                  RecordingTemplateItemDao templateItemDao,
+                                                  AlarmNotificationOutboxDao outboxDao) {
+        channelDao.setChannels(List.of(webhookChannel(4L, "https://hooks.example.com/4")));
+        RecordingChannelBindingDao channelBindingDao = new RecordingChannelBindingDao();
+        channelBindingDao.insert(new AlarmChannelBinding(AlarmChannelOwnerType.TEMPLATE, 20L, 4L));
+        return newTemplateService(ruleDao, new RecordingTemplateDao(template(20L, SERVICE_NAME)), templateItemDao,
+                channelBindingDao, mock(AlarmHistoryV2Dao.class), outboxDao, mock(AlarmStateDao.class));
+    }
+
+    private static AlarmNotificationOutbox insertedNotice(AlarmNotificationOutboxDao outboxDao) {
+        ArgumentCaptor<AlarmNotificationOutbox> captor = ArgumentCaptor.forClass(AlarmNotificationOutbox.class);
+        verify(outboxDao).insert(captor.capture());
+        return captor.getValue();
+    }
+
+    private static JsonNode content(AlarmNotificationOutbox notice) {
+        JsonMapper jsonMapper = new JsonMapper();
+        return jsonMapper.readTree(jsonMapper.readValue(notice.getPayload(), AlarmDeliveryPayload.class).content());
+    }
+
     private AlarmTemplateService newTemplateService(RecordingRuleDao ruleDao,
                                                     AlarmTemplateDao templateDao,
                                                     AlarmTemplateItemDao templateItemDao,
@@ -616,7 +732,8 @@ class AlarmTemplateServiceTest extends AlarmServiceTestSupport {
                 new AlarmRuleStamper(ruleDao, stateDao),
                 new AlarmRuleDeleter(ruleDao, mock(AlarmRuleLocalConfigDao.class), channelBindingDao,
                         historyDao, outboxDao, stateDao),
-                DATA_SOURCE_REGISTRY
+                DATA_SOURCE_REGISTRY,
+                notices(channelDao, channelBindingDao, outboxDao)
         );
     }
 

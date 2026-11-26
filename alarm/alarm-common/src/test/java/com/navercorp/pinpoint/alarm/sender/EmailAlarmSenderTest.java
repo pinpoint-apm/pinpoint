@@ -79,7 +79,7 @@ class EmailAlarmSenderTest {
         AlarmDeliveryPayload payload = sender.prepare(rule, channel, config, metricResults);
 
         assertEquals(AlarmDeliveryPayload.forEmail(
-                "rendered  subject",
+                "rendered subject",
                 "<p>rendered-body</p>",
                 List.of("group-email")), payload);
         assertFalse(payload.subject().contains("\r"));
@@ -109,5 +109,28 @@ class EmailAlarmSenderTest {
                 List.of("user@example.test"),
                 "persisted-subject",
                 "<p>persisted-body</p>");
+    }
+
+    @Test
+    void sendRendersANoticeAndFallsBackToItsTextWhenTheRenderFails() throws Exception {
+        UserGroupEmailResolver emailResolver = mock(UserGroupEmailResolver.class);
+        EmailDispatcher emailDispatcher = mock(EmailDispatcher.class);
+        AlarmMessageFormatter messageFormatter = mock(AlarmMessageFormatter.class);
+        EmailAlarmSender sender = new EmailAlarmSender(emailResolver, emailDispatcher, messageFormatter);
+        when(emailResolver.resolveEmails("group-email")).thenReturn(List.of("user@example.test"));
+        AlarmNotificationOutbox delivery = new AlarmNotificationOutbox();
+        delivery.setId(9002L);
+        AlarmChangeNotice notice = new AlarmChangeNotice(AlarmChangeNotice.Subject.RULE, "cpu", "deleted",
+                List.of(), List.of(), "mallory", 0L);
+        AlarmDeliveryPayload payload = AlarmDeliveryPayload.forEmail(
+                "subject", "fallback", List.of("group-email"), notice);
+
+        when(messageFormatter.formatChangeNoticeHtml(notice)).thenReturn("<p>rendered</p>");
+        sender.send(delivery, payload);
+        when(messageFormatter.formatChangeNoticeHtml(notice)).thenThrow(new IllegalStateException("broken"));
+        sender.send(delivery, payload);
+
+        verify(emailDispatcher).send(List.of("user@example.test"), "subject", "<p>rendered</p>");
+        verify(emailDispatcher).send(List.of("user@example.test"), "subject", "fallback");
     }
 }

@@ -37,7 +37,12 @@ import com.navercorp.pinpoint.alarm.vo.AlarmRuleV2;
 import com.navercorp.pinpoint.alarm.vo.AlarmSeverity;
 import com.navercorp.pinpoint.alarm.vo.AlarmTemplate;
 import com.navercorp.pinpoint.alarm.vo.AlarmTemplateItem;
+import com.navercorp.pinpoint.alarm.dao.AlarmNotificationOutboxDao;
+import com.navercorp.pinpoint.alarm.sender.AlarmNotificationChannelConfigParser;
+import com.navercorp.pinpoint.user.service.UserService;
+import org.mockito.Mockito;
 import org.mockito.stubbing.Answer;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.lang.reflect.Proxy;
 import java.time.LocalDateTime;
@@ -84,6 +89,24 @@ abstract class AlarmServiceTestSupport {
             deletionLog.add(name);
             return null;
         };
+    }
+
+    /** Notices sent as "alice". */
+    static AlarmChangeNoticeService notices(AlarmNotificationChannelDao channelDao,
+                                      AlarmChannelBindingDao channelBindingDao,
+                                      AlarmNotificationOutboxDao outboxDao) {
+        return notices(channelDao, channelBindingDao, outboxDao, Mockito.mock(AlarmRuleLocalConfigDao.class));
+    }
+
+    static AlarmChangeNoticeService notices(AlarmNotificationChannelDao channelDao,
+                                      AlarmChannelBindingDao channelBindingDao,
+                                      AlarmNotificationOutboxDao outboxDao,
+                                      AlarmRuleLocalConfigDao localConfigDao) {
+        UserService userService = Mockito.mock(UserService.class);
+        Mockito.when(userService.getUserIdFromSecurity()).thenReturn("alice");
+        return new AlarmChangeNoticeService(channelDao, channelBindingDao,
+                new AlarmNotificationChannelConfigParser(new JsonMapper()), outboxDao, localConfigDao, userService,
+                new JsonMapper());
     }
 
     AlarmNotificationChannel channel(Long id) {
@@ -470,6 +493,8 @@ abstract class AlarmServiceTestSupport {
             AlarmNotificationChannel channel = new AlarmNotificationChannel();
             channel.setId(id);
             channel.setServiceName(serviceName);
+            channel.setMethodType(AlarmMethodType.WEBHOOK);
+            channel.setDestination("https://hooks.example.com/" + id);
             channel.setTemplateCount(templateCount);
             channel.setAffectedRuleCount(affectedRuleCount);
             channel.setEnabledAffectedRuleCount(enabledAffectedRuleCount);
@@ -478,7 +503,9 @@ abstract class AlarmServiceTestSupport {
 
         @Override
         public List<AlarmNotificationChannel> selectByIds(List<Long> ids) {
-            throw new UnsupportedOperationException();
+            return channels.stream()
+                    .filter(channel -> ids.contains(channel.getId()))
+                    .toList();
         }
 
         @Override
@@ -783,10 +810,18 @@ abstract class AlarmServiceTestSupport {
             inserted.add(binding);
         }
 
+        RecordingChannelBindingDao linked(AlarmChannelOwnerType ownerType, Long ownerId, Long channelId) {
+            inserted.add(new AlarmChannelBinding(ownerType, ownerId, channelId));
+            return this;
+        }
+
         @Override
-        public void delete(AlarmChannelOwnerType ownerType, Long ownerId, Long channelId) {
+        public int delete(AlarmChannelOwnerType ownerType, Long ownerId, Long channelId) {
             deletedOwnerIds.add(ownerId);
             deletedChannelIds.add(channelId);
+            boolean removed = inserted.removeIf(binding -> binding.getOwnerType() == ownerType
+                    && binding.getOwnerId().equals(ownerId) && binding.getChannelId().equals(channelId));
+            return removed ? 1 : 0;
         }
 
         @Override

@@ -43,6 +43,33 @@ class AlarmDeliveryPayloadTest {
     }
 
     @Test
+    void emailWithNotice_roundTripsTheNotice() {
+        AlarmChangeNotice notice = new AlarmChangeNotice(AlarmChangeNotice.Subject.RULE, "cpu", "changed",
+                List.of(new AlarmChangeNotice.Fact("Application", "app (JAVA)")),
+                List.of(AlarmChangeNotice.Change.of("Check interval", "60s", "300s"),
+                        AlarmChangeNotice.Change.changed("Conditions")),
+                "mallory", 1700000000000L);
+        AlarmDeliveryPayload payload = AlarmDeliveryPayload.forEmail(
+                "subject", "fallback", List.of("group"), notice);
+
+        String serialized = jsonMapper.writeValueAsString(payload);
+
+        assertEquals(payload, jsonMapper.readValue(serialized, AlarmDeliveryPayload.class));
+        JsonNode stored = jsonMapper.readTree(serialized).path("notice");
+        assertEquals(List.of("subject", "name", "action", "facts", "changes", "changedBy", "changedAt"),
+                List.copyOf(stored.propertyNames()));
+        assertEquals("RULE", stored.path("subject").asString());
+    }
+
+    @Test
+    void storedWithoutNotice_readsAsNoNotice() {
+        AlarmDeliveryPayload payload = jsonMapper.readValue(
+                "{\"subject\":\"s\",\"content\":\"c\",\"destinations\":[\"g\"]}", AlarmDeliveryPayload.class);
+
+        assertEquals(AlarmDeliveryPayload.forEmail("s", "c", List.of("g")), payload);
+    }
+
+    @Test
     void smsSnapshot_roundTripsOnlyFinalContentAndRecipients() {
         AlarmDeliveryPayload payload = AlarmDeliveryPayload.forSms(
                 "title\nbody", List.of("01012345678"));
@@ -66,23 +93,23 @@ class AlarmDeliveryPayloadTest {
     void validateFor_rejectsIncompleteTransportPayloads() {
         assertAll(
                 () -> assertThrows(AlarmSendException.class,
-                        () -> new AlarmDeliveryPayload(null, "content", List.of("a@example.test"))
+                        () -> new AlarmDeliveryPayload(null, "content", List.of("a@example.test"), null)
                                 .validateFor(AlarmMethodType.EMAIL)),
                 () -> assertThrows(AlarmSendException.class,
-                        () -> new AlarmDeliveryPayload("subject", "content", null)
+                        () -> new AlarmDeliveryPayload("subject", "content", null, null)
                                 .validateFor(AlarmMethodType.EMAIL)),
                 () -> assertThrows(AlarmSendException.class,
-                        () -> new AlarmDeliveryPayload(null, null, List.of("01012345678"))
+                        () -> new AlarmDeliveryPayload(null, null, List.of("01012345678"), null)
                                 .validateFor(AlarmMethodType.SMS)),
                 () -> assertThrows(AlarmSendException.class,
-                        () -> new AlarmDeliveryPayload(null, "content", null)
+                        () -> new AlarmDeliveryPayload(null, "content", null, null)
                                 .validateFor(AlarmMethodType.SMS)),
                 () -> assertThrows(AlarmSendException.class,
-                        () -> new AlarmDeliveryPayload(null, "{}", List.of())
+                        () -> new AlarmDeliveryPayload(null, "{}", List.of(), null)
                                 .validateFor(AlarmMethodType.WEBHOOK)),
                 () -> assertThrows(AlarmSendException.class,
                         () -> new AlarmDeliveryPayload(
-                                null, "{}", List.of("https://a.test", "https://b.test"))
+                                null, "{}", List.of("https://a.test", "https://b.test"), null)
                                 .validateFor(AlarmMethodType.WEBHOOK))
         );
     }

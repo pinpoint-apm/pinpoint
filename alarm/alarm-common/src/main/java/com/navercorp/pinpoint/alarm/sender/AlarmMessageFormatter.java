@@ -40,6 +40,8 @@ import java.math.RoundingMode;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -72,6 +74,7 @@ public class AlarmMessageFormatter {
     private static final String BRAND_TEXT = "PINPOINT";
 
     private static final String HTML_BODY_TEMPLATE = "alarm/alarm-email";
+    private static final String CHANGE_NOTICE_TEMPLATE = "alarm/alarm-change-notice";
 
     /** Detail lines are truncated per line; plain text bodies are read on small screens. */
     private static final int PLAIN_DETAIL_MAX_CHARS = 100;
@@ -289,7 +292,7 @@ public class AlarmMessageFormatter {
      * build links ({@code <url|label>}) and mentions. A stray {@code <} would also run to the
      * {@code >} of the links at the end of the body.
      */
-    private static String escapeMrkdwn(String text, boolean mrkdwn) {
+    static String escapeMrkdwn(String text, boolean mrkdwn) {
         if (!mrkdwn) {
             return text;
         }
@@ -321,8 +324,11 @@ public class AlarmMessageFormatter {
     @NonNull
     private String buildCustomTemplate(AlarmRuleV2 rule, String customTemplate, MetricQueryResult metricResults, ZonedDateTime now) {
         String body = replaceVariables(customTemplate, rule, metricResults, now, UNLIMITED_DETAIL_BYTES, DetailStyle.FULL);
-        String escaped = HtmlUtils.htmlEscape(body);
-        return escaped.replace("\n", "<br>\n");
+        return htmlLines(body);
+    }
+
+    static String htmlLines(String text) {
+        return HtmlUtils.htmlEscape(text).replace("\n", "<br>\n");
     }
 
     /** One query can serve several conditions, such as {@code x > 100 OR x < 1}, so a key maps to all of them. */
@@ -413,6 +419,16 @@ public class AlarmMessageFormatter {
                 buildDetailLink(rule, metricResults.range()));
         context.setVariable("historyLink", buildHistoryLink(rule));
         return templateEngine.process(HTML_BODY_TEMPLATE, context);
+    }
+
+    public String formatChangeNoticeHtml(AlarmChangeNotice notice) {
+        Context context = new Context();
+        context.setVariable("logoDataUri", logoDataUri);
+        context.setVariable("brandText", BRAND_TEXT);
+        context.setVariable("notice", notice);
+        context.setVariable("changedAt",
+                Instant.ofEpochMilli(notice.changedAt()).atZone(ZoneId.systemDefault()).format(DT_FORMAT));
+        return templateEngine.process(CHANGE_NOTICE_TEMPLATE, context);
     }
 
     /** View row for the conditions table in the default HTML body; the conditions are {@code null} as in {@link Measured}. */
@@ -537,10 +553,11 @@ public class AlarmMessageFormatter {
     }
 
     /**
-     * Detail text comes from the monitored application, so control characters have to go:
-     * the plain and webhook bodies are line oriented and a newline forges a field.
+     * Detail text comes from the monitored application and names from users, so control
+     * characters have to go: the plain and webhook bodies are line oriented and a newline
+     * forges a field.
      */
-    private static String stripControlChars(String text) {
+    static String stripControlChars(String text) {
         String lineSafe = LINE_BREAKING_CHARS.matcher(text).replaceAll(" ");
         return INVISIBLE_CONTROLS.matcher(lineSafe).replaceAll("");
     }

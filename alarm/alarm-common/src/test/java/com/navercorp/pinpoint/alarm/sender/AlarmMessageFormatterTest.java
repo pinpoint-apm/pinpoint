@@ -68,6 +68,25 @@ class AlarmMessageFormatterTest {
     }
 
     @Test
+    void changeNoticeRendersItsValuesEscaped() {
+        AlarmChangeNotice notice = new AlarmChangeNotice(AlarmChangeNotice.Subject.RULE, "<b>cpu</b>", "changed",
+                List.of(new AlarmChangeNotice.Fact("Application", "app (JAVA)")),
+                List.of(AlarmChangeNotice.Change.of("Check interval", "60s", "300s"),
+                        AlarmChangeNotice.Change.changed("Conditions"),
+                        new AlarmChangeNotice.Change("Item \"x\"", null, "removed")),
+                "<i>mallory</i>", 0L);
+
+        String html = formatter.formatChangeNoticeHtml(notice);
+
+        assertThat(html)
+                .contains("Rule changed: &lt;b&gt;cpu&lt;/b&gt;", "When this rule fires has changed.",
+                        "app (JAVA)", "60s", "300s", ">changed<", ">removed<", ">-<", "&lt;i&gt;mallory&lt;/i&gt;",
+                        "If you did not expect this, check the rule and the account that changed it.",
+                        "data:image/png;base64,dGVzdC1sb2dv")
+                .doesNotContain("<b>cpu", "<i>mallory");
+    }
+
+    @Test
     void defaultTitleNamesTheApplication() {
         AlarmRuleV2 rule = createRule();
         String title = formatter.formatTitle(rule, null, metricResults(rule, 127.0));
