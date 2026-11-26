@@ -18,6 +18,7 @@ package com.navercorp.pinpoint.alarm.web.service;
 import com.navercorp.pinpoint.alarm.dao.AlarmRuleV2Dao;
 import com.navercorp.pinpoint.alarm.dao.AlarmTemplateDao;
 import com.navercorp.pinpoint.alarm.dao.AlarmTemplateItemDao;
+import com.navercorp.pinpoint.alarm.sender.AlarmChangeNotice;
 import com.navercorp.pinpoint.alarm.service.AlarmDataSourceRegistry;
 import com.navercorp.pinpoint.alarm.service.AlarmRuleDeleter;
 import com.navercorp.pinpoint.alarm.vo.AlarmApplication;
@@ -29,7 +30,6 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -58,6 +58,7 @@ public class AlarmTemplateService {
     private final AlarmRuleStamper ruleStamper;
     private final AlarmRuleDeleter ruleDeleter;
     private final AlarmDataSourceRegistry dataSourceRegistry;
+    private final AlarmChangeNoticeService notices;
 
     public AlarmTemplateService(AlarmRuleV2Dao ruleDao,
                                 AlarmTemplateDao templateDao,
@@ -67,7 +68,8 @@ public class AlarmTemplateService {
                                 AlarmConfigValidator configValidator,
                                 AlarmRuleStamper ruleStamper,
                                 AlarmRuleDeleter ruleDeleter,
-                                AlarmDataSourceRegistry dataSourceRegistry) {
+                                AlarmDataSourceRegistry dataSourceRegistry,
+                                AlarmChangeNoticeService notices) {
         this.ruleDao = Objects.requireNonNull(ruleDao, "ruleDao");
         this.templateDao = Objects.requireNonNull(templateDao, "templateDao");
         this.templateItemDao = Objects.requireNonNull(templateItemDao, "templateItemDao");
@@ -77,6 +79,7 @@ public class AlarmTemplateService {
         this.ruleStamper = Objects.requireNonNull(ruleStamper, "ruleStamper");
         this.ruleDeleter = Objects.requireNonNull(ruleDeleter, "ruleDeleter");
         this.dataSourceRegistry = Objects.requireNonNull(dataSourceRegistry, "dataSourceRegistry");
+        this.notices = Objects.requireNonNull(notices, "notices");
     }
 
     @Transactional(transactionManager = "transactionManager", rollbackFor = Exception.class)
@@ -146,6 +149,7 @@ public class AlarmTemplateService {
                 .collect(Collectors.toMap(AlarmTemplateItem::getId, Function.identity(),
                         (left, right) -> right, LinkedHashMap::new));
 
+        List<AlarmChangeNotice.Change> changes = new ArrayList<>();
         for (AlarmTemplateItem item : requestedItems) {
             configValidator.prepareItem(item);
             if (item.getId() == null) {
@@ -157,6 +161,10 @@ public class AlarmTemplateService {
                         "Template item does not belong to the template: itemId=" + item.getId());
             }
             configValidator.validateItemDataSourceChange(currentItem, item);
+            for (AlarmChangeNotice.Change change : notices.firingChanges(currentItem, item)) {
+                changes.add(new AlarmChangeNotice.Change(itemName(currentItem) + " / " + change.item(),
+                        change.before(), change.after()));
+            }
         }
         configValidator.validateCategoryChange(currentItems.values(),
                 configValidator.requireOneCategory(requestedItems));
@@ -174,7 +182,7 @@ public class AlarmTemplateService {
                 ? ruleDao.selectAppliedApplicationsForUpdate(template.getId())
                 : List.of();
 
-        Map<Long, AlarmTemplateItem> removedItems = new HashMap<>(currentItems);
+        Map<Long, AlarmTemplateItem> removedItems = new LinkedHashMap<>(currentItems);
         List<AlarmTemplateItem> addedItems = new ArrayList<>();
         for (AlarmTemplateItem item : requestedItems) {
             item.setTemplateId(template.getId());
@@ -195,6 +203,31 @@ public class AlarmTemplateService {
             // delete inside the request transaction.
             templateItemDao.markDeleted(removedItemId);
         }
+        for (AlarmTemplateItem removedItem : removedItems.values()) {
+            changes.add(new AlarmChangeNotice.Change(itemName(removedItem), null, "removed"));
+        }
+        if (!changes.isEmpty()) {
+            sendNotice(existing, List.of(), "changed", List.of(), changes);
+        }
+    }
+
+    private static String itemName(AlarmTemplateItem item) {
+        return "Item " + AlarmChangeNoticeService.nameOrId(item.getName(), item.getId());
+    }
+
+    /**
+     * @param application the bracketed part before the template, or none
+     */
+    private void sendNotice(AlarmTemplate template, List<String> application, String action,
+                            List<AlarmChangeNotice.Fact> facts, List<AlarmChangeNotice.Change> changes) {
+        List<String> scope = new ArrayList<>(application);
+        scope.add(AlarmChangeNoticeService.nameElseId(template.getName(), template.getId()));
+        List<AlarmChangeNotice.Fact> allFacts = new ArrayList<>();
+        allFacts.add(new AlarmChangeNotice.Fact("Template",
+                AlarmChangeNoticeService.nameOrId(template.getName(), template.getId())));
+        allFacts.addAll(facts);
+        notices.send(notices.recipientsOfTemplate(template.getId()), AlarmChangeNotice.Subject.TEMPLATE,
+                scope, null, action, allFacts, changes);
     }
 
     /**
@@ -225,6 +258,7 @@ public class AlarmTemplateService {
         // does, a deployment that deletes templates keeps their rules, local overrides,
         // state, history and suppressed outbox rows.
         markTemplateDeleted(id);
+        sendNotice(template, List.of(), "deleted", List.of(), List.of());
     }
 
     void markTemplateDeleted(Long id) {
@@ -282,6 +316,10 @@ public class AlarmTemplateService {
                         templateId, serviceName, applicationName, applicationType);
         for (AlarmRuleV2 rule : rules) {
             ruleDeleter.deleteRule(rule.getId());
+        }
+        if (!rules.isEmpty()) {
+            sendNotice(template, List.of(applicationName), "removed", List.of(new AlarmChangeNotice.Fact(
+                    "Removed from", applicationName + " (" + applicationType + ")")), List.of());
         }
     }
 }

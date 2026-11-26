@@ -18,6 +18,7 @@ package com.navercorp.pinpoint.alarm.web.service;
 import com.navercorp.pinpoint.alarm.dao.AlarmChannelBindingDao;
 import com.navercorp.pinpoint.alarm.dao.AlarmNotificationChannelDao;
 import com.navercorp.pinpoint.alarm.dao.AlarmRuleV2Dao;
+import com.navercorp.pinpoint.alarm.sender.AlarmNotificationChannelConfig;
 import com.navercorp.pinpoint.alarm.sender.AlarmNotificationChannelConfigParser;
 import com.navercorp.pinpoint.alarm.sender.WebhookAlarmSender;
 import com.navercorp.pinpoint.alarm.vo.AlarmApplication;
@@ -58,19 +59,22 @@ public class AlarmChannelService {
     private final AlarmNotificationChannelConfigParser channelConfigParser;
     private final AlarmBundleLocks locks;
     private final UserGroupMembershipValidator membershipValidator;
+    private final AlarmChangeNoticeService notices;
 
     public AlarmChannelService(AlarmNotificationChannelDao channelDao,
                                AlarmChannelBindingDao channelBindingDao,
                                AlarmRuleV2Dao ruleDao,
                                AlarmNotificationChannelConfigParser channelConfigParser,
                                AlarmBundleLocks locks,
-                               UserGroupMembershipValidator membershipValidator) {
+                               UserGroupMembershipValidator membershipValidator,
+                               AlarmChangeNoticeService notices) {
         this.channelDao = Objects.requireNonNull(channelDao, "channelDao");
         this.channelBindingDao = Objects.requireNonNull(channelBindingDao, "channelBindingDao");
         this.ruleDao = Objects.requireNonNull(ruleDao, "ruleDao");
         this.channelConfigParser = Objects.requireNonNull(channelConfigParser, "channelConfigParser");
         this.locks = Objects.requireNonNull(locks, "locks");
         this.membershipValidator = Objects.requireNonNull(membershipValidator, "membershipValidator");
+        this.notices = Objects.requireNonNull(notices, "notices");
     }
 
     // ---- Channel CRUD ----
@@ -85,7 +89,7 @@ public class AlarmChannelService {
         AlarmOwnerships.verifyServiceName(channel.getServiceName());
         validateChannelDestination(channel);
         validateChannelMembership(channel);
-        validateChannelConfig(channel);
+        parseConfig(channel);
         channelDao.insert(channel);
         return channel;
     }
@@ -114,8 +118,9 @@ public class AlarmChannelService {
                 || !Objects.equals(channel.getDestination(), currentChannel.getDestination())) {
             validateChannelMembership(channel);
         }
-        validateChannelConfig(channel);
+        AlarmNotificationChannelConfig config = parseConfig(channel);
         channelDao.update(channel);
+        notices.notifyChannelUpdated(currentChannel, channel, config);
     }
 
     @Transactional(transactionManager = "transactionManager", rollbackFor = Exception.class)
@@ -124,6 +129,7 @@ public class AlarmChannelService {
         AlarmNotificationChannel currentChannel = getChannelForUpdate(id);
         AlarmOwnerships.verifyChannel(currentChannel, serviceName);
         removeChannel(id);
+        notices.notifyChannelDeleted(currentChannel);
     }
 
     // User group deletion listeners run after commit, so alarm cleanup needs its own transaction.
@@ -186,7 +192,9 @@ public class AlarmChannelService {
         AlarmOwnerships.verifyTemplate(template, serviceName);
         AlarmNotificationChannel channel = getChannelForUpdate(channelId);
         AlarmOwnerships.verifyChannel(channel, serviceName);
-        channelBindingDao.delete(AlarmChannelOwnerType.TEMPLATE, templateId, channelId);
+        if (channelBindingDao.delete(AlarmChannelOwnerType.TEMPLATE, templateId, channelId) > 0) {
+            notices.notifyChannelUnlinkedFromTemplate(channel, template);
+        }
     }
 
     // ---- Rule-Channel mapping ----
@@ -220,7 +228,9 @@ public class AlarmChannelService {
         if (rule.getTemplateItemId() != null) {
             throw new IllegalArgumentException("Template-linked rule channels cannot be customized: ruleId=" + ruleId);
         }
-        channelBindingDao.delete(AlarmChannelOwnerType.RULE, ruleId, channelId);
+        if (channelBindingDao.delete(AlarmChannelOwnerType.RULE, ruleId, channelId) > 0) {
+            notices.notifyChannelUnlinkedFromRule(channel, ruleId);
+        }
     }
 
     private AlarmNotificationChannel getChannelForUpdate(Long id) {
@@ -240,8 +250,8 @@ public class AlarmChannelService {
         validateWebhookUrl(channel);
     }
 
-    private void validateChannelConfig(AlarmNotificationChannel channel) {
-        channelConfigParser.parse(channel.getMethodType(), channel.getConfig());
+    private AlarmNotificationChannelConfig parseConfig(AlarmNotificationChannel channel) {
+        return channelConfigParser.parse(channel.getMethodType(), channel.getConfig());
     }
 
     private void validateUserGroupDestination(AlarmNotificationChannel channel) {

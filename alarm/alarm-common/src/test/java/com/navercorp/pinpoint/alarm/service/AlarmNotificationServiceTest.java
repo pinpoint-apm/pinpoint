@@ -268,7 +268,7 @@ class AlarmNotificationServiceTest {
         }
 
         @Override public void insert(AlarmChannelBinding binding) { bindings.add(binding); }
-        @Override public void delete(AlarmChannelOwnerType ownerType, Long ownerId, Long channelId) { }
+        @Override public int delete(AlarmChannelOwnerType ownerType, Long ownerId, Long channelId) { return 0; }
         @Override public void deleteByOwner(AlarmChannelOwnerType ownerType, Long ownerId) { }
         @Override public void deleteByChannelId(Long channelId) { }
         @Override public void deleteRuleBindingsByRuleIds(java.util.List<Long> ruleIds) { }

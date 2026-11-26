@@ -31,7 +31,7 @@ import java.util.Objects;
  * Renders the message when the outbox row is created and resolves the group's email addresses
  * when it is sent, so a group edited in between reaches the members it has at delivery.
  * A group that resolves to nobody is a delivered notification with no addressee, not a
- * failure to retry.
+ * failure to retry. A change notice is the exception: its HTML is rendered when it is sent.
  */
 public class EmailAlarmSender implements AlarmSender {
 
@@ -61,8 +61,7 @@ public class EmailAlarmSender implements AlarmSender {
         // Not resolved here on purpose: who receives this is decided at send time, so a
         // group that is empty now must still enqueue. Gating on it would drop the delivery
         // before a member joins, and leave the event with no delivery result to audit.
-        String subject = messageFormatter.formatTitle(rule, channelConfig.title(), metricResults)
-                .replaceAll("[\r\n]", " ");
+        String subject = messageFormatter.formatTitle(rule, channelConfig.title(), metricResults);
         String htmlBody = messageFormatter.formatHtmlBody(rule, channelConfig.template(), metricResults);
         return AlarmDeliveryPayload.forEmail(subject, htmlBody, List.of(channel.getDestination()));
     }
@@ -78,11 +77,26 @@ public class EmailAlarmSender implements AlarmSender {
         }
 
         try {
-            emailDispatcher.send(emails, payload.subject(), payload.content());
+            emailDispatcher.send(emails, payload.subject(), content(delivery, payload));
             logger.info("Sent Email alarm: delivery_id={}, recipients={}", delivery.getId(), emails.size());
         } catch (Exception e) {
             logger.error("Failed to send Email alarm: delivery_id={}", delivery.getId(), e);
             throw new AlarmSendException("Failed to send Email alarm: delivery_id=" + delivery.getId(), e);
+        }
+    }
+
+    /**
+     * A notice that does not render still goes out, as the text stored with it.
+     */
+    private String content(AlarmNotificationOutbox delivery, AlarmDeliveryPayload payload) {
+        if (payload.notice() == null) {
+            return payload.content();
+        }
+        try {
+            return messageFormatter.formatChangeNoticeHtml(payload.notice());
+        } catch (RuntimeException e) {
+            logger.warn("Failed to render the change notice, sending its text: delivery_id={}", delivery.getId(), e);
+            return payload.content();
         }
     }
 }

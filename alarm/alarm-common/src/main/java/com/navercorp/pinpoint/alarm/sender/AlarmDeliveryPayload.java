@@ -20,40 +20,59 @@ import com.navercorp.pinpoint.alarm.vo.AlarmMethodType;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.regex.Pattern;
 
 /**
  * Immutable, transport-ready notification data stored in the outbox.
+ *
+ * @param notice an email change notice, rendered at send time; the content is its fallback
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record AlarmDeliveryPayload(String subject,
                                    String content,
-                                   List<String> destinations) {
+                                   List<String> destinations,
+                                   AlarmChangeNotice notice) {
+
+    private static final Pattern LINE_BREAKS = Pattern.compile("[\r\n]+");
 
     public AlarmDeliveryPayload {
         destinations = destinations == null ? null : List.copyOf(destinations);
     }
 
+    /**
+     * @param subject its line breaks become spaces: a mail header cannot hold them
+     */
     public static AlarmDeliveryPayload forEmail(String subject,
                                                 String content,
                                                 List<String> destinations) {
+        return forEmail(subject, content, destinations, null);
+    }
+
+    static AlarmDeliveryPayload forEmail(String subject,
+                                         String content,
+                                         List<String> destinations,
+                                         AlarmChangeNotice notice) {
         return new AlarmDeliveryPayload(
-                Objects.requireNonNull(subject, "subject"),
+                oneLine(Objects.requireNonNull(subject, "subject")),
                 Objects.requireNonNull(content, "content"),
-                destinationsOrEmpty(destinations));
+                destinationsOrEmpty(destinations),
+                notice);
     }
 
     public static AlarmDeliveryPayload forSms(String content, List<String> destinations) {
         return new AlarmDeliveryPayload(
                 null,
                 Objects.requireNonNull(content, "content"),
-                destinationsOrEmpty(destinations));
+                destinationsOrEmpty(destinations),
+                null);
     }
 
     public static AlarmDeliveryPayload forWebhook(String content, String destination) {
         return new AlarmDeliveryPayload(
                 null,
                 Objects.requireNonNull(content, "content"),
-                List.of(Objects.requireNonNull(destination, "destination")));
+                List.of(Objects.requireNonNull(destination, "destination")),
+                null);
     }
 
     public void validateFor(AlarmMethodType methodType) {
@@ -88,5 +107,9 @@ public record AlarmDeliveryPayload(String subject,
             throw new AlarmSendException(
                     "Missing " + methodType + " delivery payload field: " + fieldName);
         }
+    }
+
+    static String oneLine(String text) {
+        return LINE_BREAKS.matcher(text).replaceAll(" ");
     }
 }

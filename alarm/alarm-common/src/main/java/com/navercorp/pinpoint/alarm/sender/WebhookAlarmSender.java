@@ -65,7 +65,10 @@ public class WebhookAlarmSender implements AlarmSender {
         String title = messageFormatter.formatTitle(rule, channelConfig.title(), metricResults);
         String body = messageFormatter.formatWebhookBody(
                 rule, channelConfig.template(), metricResults, slack);
-        String content = buildPayload(slack, channelConfig, title, body);
+        // Slack renders one text block. The default title only repeats the headline of the
+        // default body, so it is dropped there; a custom title, or any title in front of a
+        // custom template, is the channel's own wording and stays.
+        String content = buildPayload(slack, slack && omitTitle(channelConfig) ? null : title, body);
         return AlarmDeliveryPayload.forWebhook(content, channel.getDestination());
     }
 
@@ -130,7 +133,7 @@ public class WebhookAlarmSender implements AlarmSender {
         }
     }
 
-    private static boolean isSlack(String format) {
+    static boolean isSlack(String format) {
         return "SLACK".equalsIgnoreCase(format);
     }
 
@@ -138,14 +141,13 @@ public class WebhookAlarmSender implements AlarmSender {
         return !StringUtils.hasText(channelConfig.title()) && !StringUtils.hasText(channelConfig.template());
     }
 
-    private String buildPayload(boolean slack, AlarmNotificationChannelConfig channelConfig,
-                                String title, String body) {
+    /**
+     * @param title left out of a Slack text when null
+     */
+    static String buildPayload(boolean slack, String title, String body) {
         ObjectNode payload = JsonNodeFactory.instance.objectNode();
         if (slack) {
-            // Slack renders one text block. The default title only repeats the headline of
-            // the default body, so it is dropped there; a custom title, or any title in
-            // front of a custom template, is the channel's own wording and stays.
-            payload.put("text", omitTitle(channelConfig) ? body : title + "\n" + body);
+            payload.put("text", title == null ? body : title + "\n" + body);
         } else {
             payload.put("title", title);
             payload.put("body", body);

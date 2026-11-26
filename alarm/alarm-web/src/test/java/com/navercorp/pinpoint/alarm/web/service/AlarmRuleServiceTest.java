@@ -37,10 +37,15 @@ import com.navercorp.pinpoint.alarm.vo.AlarmRuleLocalConfig;
 import com.navercorp.pinpoint.alarm.vo.AlarmRuleV2;
 import com.navercorp.pinpoint.alarm.vo.AlarmSeverity;
 import com.navercorp.pinpoint.alarm.vo.AlarmState;
+import com.navercorp.pinpoint.alarm.sender.AlarmDeliveryPayload;
+import com.navercorp.pinpoint.alarm.vo.AlarmNotificationOutbox;
+import com.navercorp.pinpoint.common.server.util.json.JsonRuntimeException;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -48,16 +53,23 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class AlarmRuleServiceTest extends AlarmServiceTestSupport {
+
+    /** The rule's channels; none unless a test adds some. */
+    private final RecordingChannelDao channelDao = new RecordingChannelDao(0, 0);
 
     @Test
     void createRuleRejectsADataSourceOfAnotherCategory() {
@@ -645,6 +657,295 @@ class AlarmRuleServiceTest extends AlarmServiceTestSupport {
     }
 
     @Test
+    void deleteRuleSendsANoticeToTheChannelsOfTheRule() {
+        channelDao.setChannels(List.of(webhookChannel(4L, "https://hooks.example.com/4")));
+        AlarmNotificationOutboxDao outboxDao = mock(AlarmNotificationOutboxDao.class);
+        AlarmRuleService service = newNoticeService(new RecordingRuleDao(true).withRuleDetails(standaloneDetails()),
+                outboxDao);
+
+        service.deleteRule(APPLICATION, 7L);
+
+        AlarmNotificationOutbox notice = insertedNotice(outboxDao);
+        assertEquals(4L, notice.getChannelId());
+        JsonNode content = content(notice);
+        assertEquals("[CHANGE][test-app] Rule deleted: cpu", content.path("title").asString());
+        assertTrue(content.path("body").asString().startsWith(
+                "Deleted by: alice\nService: DEFAULT\nRule: \"cpu\" (id 7)\nApplication: test-app (javascript)\n"), content.toString());
+    }
+
+    @Test
+    void deleteRuleWithoutChannelsSendsNothing() {
+        AlarmNotificationOutboxDao outboxDao = mock(AlarmNotificationOutboxDao.class);
+        AlarmRuleService service = newNoticeService(new RecordingRuleDao(true), outboxDao);
+
+        service.deleteRule(APPLICATION, 7L);
+
+        verify(outboxDao, never()).insert(any());
+    }
+
+    @Test
+    void disablingAnEnabledRuleSendsANotice() {
+        channelDao.setChannels(List.of(webhookChannel(4L, "https://hooks.example.com/4")));
+        AlarmNotificationOutboxDao outboxDao = mock(AlarmNotificationOutboxDao.class);
+        AlarmRuleService service = newNoticeService(
+                new RecordingRuleDao(true).withEnabled(true).withRuleDetails(standaloneDetails()), outboxDao);
+
+        service.updateEnabled(APPLICATION, 7L, false);
+
+        assertEquals("[CHANGE][test-app] Rule disabled: cpu",
+                content(insertedNotice(outboxDao)).path("title").asString());
+    }
+
+    @Test
+    void enablingOrDisablingAgainSendsNothing() {
+        channelDao.setChannels(List.of(webhookChannel(4L, "https://hooks.example.com/4")));
+        AlarmNotificationOutboxDao outboxDao = mock(AlarmNotificationOutboxDao.class);
+        AlarmRuleService service = newNoticeService(
+                new RecordingRuleDao(true).withEnabled(false).withRuleDetails(standaloneDetails()), outboxDao);
+
+        service.updateEnabled(APPLICATION, 7L, true);
+        service.updateEnabled(APPLICATION, 7L, false);
+
+        verify(outboxDao, never()).insert(any());
+    }
+
+    @Test
+    void updateRuleSendsANoticeNamingWhatChangesTheFiring() {
+        channelDao.setChannels(List.of(webhookChannel(4L, "https://hooks.example.com/4")));
+        AlarmNotificationOutboxDao outboxDao = mock(AlarmNotificationOutboxDao.class);
+        AlarmRuleService service = newNoticeService(new RecordingRuleDao(true).withRuleDetails(standaloneDetails()),
+                outboxDao);
+        AlarmRuleV2 rule = validRule(null);
+        rule.setCheckIntervalSec(180);
+        rule.getConditions().setThreshold(1_000_000.0);
+
+        service.updateRule(7L, rule);
+
+        JsonNode content = content(insertedNotice(outboxDao));
+        assertEquals("[CHANGE][test-app] Rule changed: cpu", content.path("title").asString());
+        String body = content.path("body").asString();
+        assertTrue(body.contains("Check interval: 60s -> 180s\nConditions changed\n"), body);
+        assertFalse(body.contains("Filters"), body);
+    }
+
+    @Test
+    void updateRuleSendsNothingWhenOnlyTheTextOrSeverityChanges() {
+        channelDao.setChannels(List.of(webhookChannel(4L, "https://hooks.example.com/4")));
+        AlarmNotificationOutboxDao outboxDao = mock(AlarmNotificationOutboxDao.class);
+        RecordingRuleDao ruleDao = new RecordingRuleDao(true).withRuleDetails(standaloneDetails());
+        AlarmRuleService service = newNoticeService(ruleDao, outboxDao);
+        AlarmRuleV2 rule = validRule(null);
+        rule.setName("renamed");
+        rule.setDescription("new text");
+        rule.setSeverity(AlarmSeverity.WARNING);
+
+        service.updateRule(7L, rule);
+
+        assertEquals(1, ruleDao.updatedRules.size());
+        verify(outboxDao, never()).insert(any());
+    }
+
+    @Test
+    void movingARuleUnderATemplateTellsTheChannelsItHadBefore() {
+        channelDao.setChannels(List.of(webhookChannel(4L, "https://hooks.example.com/4")));
+        AlarmNotificationOutboxDao outboxDao = mock(AlarmNotificationOutboxDao.class);
+        RecordingRuleDao ruleDao = new RecordingRuleDao(true).withRuleDetails(standaloneDetails());
+        AlarmRuleService service = newService(ruleDao, new RecordingTemplateDao(template(20L, SERVICE_NAME)),
+                new RecordingTemplateItemDao(item(10L, 20L)), new RecordingChannelBindingDao(),
+                stub(AlarmHistoryV2Dao.class), outboxDao, mock(AlarmStateDao.class));
+        AlarmRuleV2 rule = validRule(null);
+        rule.setTemplateItemId(10L);
+        rule.setSeverity(null);
+        rule.setCheckIntervalSec(null);
+        rule.setActionIntervalSec(null);
+        rule.setConditions(null);
+
+        service.updateRule(7L, rule);
+
+        AlarmNotificationOutbox notice = insertedNotice(outboxDao);
+        assertEquals(4L, notice.getChannelId());
+        String body = content(notice).path("body").asString();
+        assertTrue(body.contains("Template item: none -> \"item\" (id 10)\n"), body);
+    }
+
+    @Test
+    void deletingATemplateRuleSendsANoticeNamedAfterItsItem() {
+        channelDao.setChannels(List.of(webhookChannel(4L, "https://hooks.example.com/4")));
+        AlarmNotificationOutboxDao outboxDao = mock(AlarmNotificationOutboxDao.class);
+        AlarmRuleService service = newNoticeService(
+                new RecordingRuleDao(true).withTemplateItemId(10L).withRuleDetails(templateDetails()), outboxDao);
+
+        service.deleteRule(APPLICATION, 7L);
+
+        assertEquals("[CHANGE][test-app][template] Rule deleted: item",
+                content(insertedNotice(outboxDao)).path("title").asString());
+    }
+
+    @Test
+    void disablingATemplateRuleSendsANotice() {
+        channelDao.setChannels(List.of(webhookChannel(4L, "https://hooks.example.com/4")));
+        AlarmNotificationOutboxDao outboxDao = mock(AlarmNotificationOutboxDao.class);
+        AlarmRuleService service = newService(
+                new RecordingRuleDao(true).withTemplateItemId(10L).withEnabled(true).withRuleDetails(templateDetails()),
+                new RecordingTemplateDao(template(20L, SERVICE_NAME)), new RecordingTemplateItemDao(item(10L, 20L)),
+                new RecordingChannelBindingDao(), stub(AlarmHistoryV2Dao.class), outboxDao, mock(AlarmStateDao.class));
+
+        service.updateEnabled(APPLICATION, 7L, false);
+
+        assertEquals("[CHANGE][test-app][template] Rule disabled: item",
+                content(insertedNotice(outboxDao)).path("title").asString());
+    }
+
+    @Test
+    void overridingATemplateRuleSendsANoticeNamingWhatChangesTheFiring() {
+        channelDao.setChannels(List.of(webhookChannel(4L, "https://hooks.example.com/4")));
+        AlarmNotificationOutboxDao outboxDao = mock(AlarmNotificationOutboxDao.class);
+        AlarmRuleService service = newService(
+                new RecordingRuleDao(true).withTemplateItemId(10L).withRuleDetails(templateDetails()),
+                new RecordingTemplateDao(template(20L, SERVICE_NAME)), new RecordingTemplateItemDao(item(10L, 20L)),
+                new RecordingChannelBindingDao(), stub(AlarmHistoryV2Dao.class), outboxDao, mock(AlarmStateDao.class));
+        AlarmRuleV2 rule = validRule(null);
+        rule.setName(null);
+        rule.setTemplateItemId(10L);
+        rule.setSeverity(null);
+        rule.setCheckIntervalSec(180);
+        rule.setActionIntervalSec(null);
+        rule.setConditions(null);
+
+        service.updateRule(7L, rule);
+
+        JsonNode content = content(insertedNotice(outboxDao));
+        assertEquals("[CHANGE][test-app][template] Rule changed: item", content.path("title").asString());
+        String body = content.path("body").asString();
+        assertTrue(body.contains("Check interval: 60s -> 180s\n"), body);
+        assertFalse(body.contains("Conditions"), body);
+    }
+
+    @Test
+    void aLineBreakInTheRuleNameDoesNotAddALine() {
+        channelDao.setChannels(List.of(webhookChannel(4L, "https://hooks.example.com/4")));
+        AlarmNotificationOutboxDao outboxDao = mock(AlarmNotificationOutboxDao.class);
+        AlarmRuleDetails details = standaloneDetails();
+        details.getLocalConfig().setName("cpu\nDeleted by: bob");
+        AlarmRuleService service = newNoticeService(new RecordingRuleDao(true).withRuleDetails(details), outboxDao);
+
+        service.deleteRule(APPLICATION, 7L);
+
+        assertEquals("[CHANGE][test-app] Rule deleted: cpu Deleted by: bob",
+                content(insertedNotice(outboxDao)).path("title").asString());
+    }
+
+    @Test
+    void aRuleWhoseConfigDoesNotResolveCanStillBeDeletedAndFixed() {
+        AlarmRuleLocalConfig incomplete = new AlarmRuleLocalConfig();
+        incomplete.setRuleId(7L);
+        incomplete.setName("cpu");
+        AlarmRuleDetails details = new AlarmRuleDetails();
+        details.setRule(ruleRow(7L));
+        details.setLocalConfig(incomplete);
+        RecordingRuleDao ruleDao = new RecordingRuleDao(true).withEnabled(true).withRuleDetails(details);
+
+        List<JsonNode> notices = updateDisableAndDelete(ruleDao);
+
+        assertEquals(List.of(
+                "[CHANGE][test-app] Rule changed: cpu",
+                "[CHANGE][test-app] Rule disabled: cpu",
+                "[CHANGE][test-app] Rule deleted: cpu"),
+                notices.stream().map(notice -> notice.path("title").asString()).toList());
+        String changed = notices.get(0).path("body").asString();
+        assertFalse(changed.contains("interval"), changed);
+        assertFalse(changed.contains("Conditions"), changed);
+    }
+
+    @Test
+    void aRuleWhoseConfigDoesNotReadCanStillBeDeletedAndFixed() {
+        RecordingRuleDao ruleDao = new RecordingRuleDao(true) {
+            @Override
+            public AlarmRuleDetails selectRuleDetailsById(Long id) {
+                throw new JsonRuntimeException("Failed to deserialize alarm condition");
+            }
+        }.withEnabled(true);
+
+        List<JsonNode> notices = updateDisableAndDelete(ruleDao);
+
+        assertEquals(List.of(
+                "[CHANGE][test-app] Rule changed: id 7",
+                "[CHANGE][test-app] Rule disabled: id 7",
+                "[CHANGE][test-app] Rule deleted: id 7"),
+                notices.stream().map(notice -> notice.path("title").asString()).toList());
+    }
+
+    private List<JsonNode> updateDisableAndDelete(RecordingRuleDao ruleDao) {
+        channelDao.setChannels(List.of(webhookChannel(4L, "https://hooks.example.com/4")));
+        AlarmNotificationOutboxDao outboxDao = mock(AlarmNotificationOutboxDao.class);
+        AlarmRuleService service = newNoticeService(ruleDao, outboxDao);
+
+        service.updateRule(7L, validRule(null));
+        service.updateEnabled(APPLICATION, 7L, false);
+        service.deleteRule(APPLICATION, 7L);
+
+        assertEquals(1, ruleDao.updatedRules.size());
+        assertEquals(List.of(false), ruleDao.updatedEnabledValues);
+        ArgumentCaptor<AlarmNotificationOutbox> captor = ArgumentCaptor.forClass(AlarmNotificationOutbox.class);
+        verify(outboxDao, times(3)).insert(captor.capture());
+        return captor.getAllValues().stream().map(AlarmRuleServiceTest::content).toList();
+    }
+
+    /** What the rule table holds: the name, severity, intervals and conditions live elsewhere. */
+    private static AlarmRuleV2 ruleRow(Long id) {
+        AlarmRuleV2 row = new AlarmRuleV2();
+        row.setId(id);
+        row.setDataSource(TestAlarmDataSource.AGENT_STAT.name());
+        row.setApplicationType(AlarmApplication.TYPE_JAVASCRIPT);
+        row.setServiceName(SERVICE_NAME);
+        row.setApplicationName(APPLICATION_NAME);
+        row.setEnabled(true);
+        return row;
+    }
+
+    /** Rule 7 stamped from item 10 of template 20, with nothing overridden. */
+    private AlarmRuleDetails templateDetails() {
+        AlarmRuleV2 rule = validRule(7L);
+        rule.setTemplateItemId(10L);
+        AlarmRuleDetails details = new AlarmRuleDetails();
+        details.setRule(rule);
+        details.setTemplateItem(item(10L, 20L));
+        details.setTemplate(template(20L, SERVICE_NAME));
+        return details;
+    }
+
+    /** A standalone rule 7 named "cpu", stored as validRule saves it. */
+    private AlarmRuleDetails standaloneDetails() {
+        AlarmRuleLocalConfig localConfig = new AlarmRuleLocalConfig();
+        localConfig.setRuleId(7L);
+        localConfig.setName("cpu");
+        localConfig.setSeverity(AlarmSeverity.CRITICAL);
+        localConfig.setCheckIntervalSec(60);
+        localConfig.setActionIntervalSec(300);
+        localConfig.setConditions(validCondition());
+        AlarmRuleDetails details = new AlarmRuleDetails();
+        details.setRule(validRule(7L));
+        details.setLocalConfig(localConfig);
+        return details;
+    }
+
+    private AlarmRuleService newNoticeService(RecordingRuleDao ruleDao, AlarmNotificationOutboxDao outboxDao) {
+        return newService(ruleDao, stub(AlarmTemplateDao.class), stub(AlarmTemplateItemDao.class),
+                new RecordingChannelBindingDao(), mock(AlarmHistoryV2Dao.class), outboxDao, mock(AlarmStateDao.class));
+    }
+
+    private static AlarmNotificationOutbox insertedNotice(AlarmNotificationOutboxDao outboxDao) {
+        ArgumentCaptor<AlarmNotificationOutbox> captor = ArgumentCaptor.forClass(AlarmNotificationOutbox.class);
+        verify(outboxDao).insert(captor.capture());
+        return captor.getValue();
+    }
+
+    private static JsonNode content(AlarmNotificationOutbox notice) {
+        JsonMapper jsonMapper = new JsonMapper();
+        return jsonMapper.readTree(jsonMapper.readValue(notice.getPayload(), AlarmDeliveryPayload.class).content());
+    }
+
+    @Test
     void intervalOptionsAreAscendingSoRoundUpNeverPicksASmallerValue() {
         assertEquals(
                 AlarmValidationConstants.CHECK_INTERVAL_SEC_OPTIONS.stream().sorted().toList(),
@@ -684,6 +985,7 @@ class AlarmRuleServiceTest extends AlarmServiceTestSupport {
         AlarmStateDao stateDao = mock(AlarmStateDao.class);
         AlarmChannelBindingDao channelBindingDao = new RecordingChannelBindingDao();
         AlarmHistoryV2Dao historyDao = stub(AlarmHistoryV2Dao.class);
+        AlarmNotificationOutboxDao outboxDao = mock(AlarmNotificationOutboxDao.class);
         return new AlarmRuleService(
                 ruleDao,
                 localConfigDao,
@@ -699,7 +1001,8 @@ class AlarmRuleServiceTest extends AlarmServiceTestSupport {
                         DATA_SOURCE_REGISTRY),
                 new AlarmRuleStamper(ruleDao, stateDao),
                 new AlarmRuleDeleter(ruleDao, localConfigDao, channelBindingDao, historyDao,
-                        mock(AlarmNotificationOutboxDao.class), stateDao)
+                        outboxDao, stateDao),
+                notices(channelDao, channelBindingDao, outboxDao)
         );
     }
 
@@ -771,7 +1074,8 @@ class AlarmRuleServiceTest extends AlarmServiceTestSupport {
                         DATA_SOURCE_REGISTRY),
                 new AlarmRuleStamper(ruleDao, stateDao),
                 new AlarmRuleDeleter(ruleDao, localConfigDao, channelBindingDao, historyDao,
-                        outboxDao, stateDao)
+                        outboxDao, stateDao),
+                notices(channelDao, channelBindingDao, outboxDao)
         );
     }
 

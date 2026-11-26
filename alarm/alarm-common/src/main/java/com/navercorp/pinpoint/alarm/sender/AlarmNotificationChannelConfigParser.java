@@ -34,7 +34,8 @@ import java.util.Set;
 @Component
 public final class AlarmNotificationChannelConfigParser {
 
-    private static final Set<String> SUPPORTED_WEBHOOK_FORMATS = Set.of("DEFAULT", "SLACK");
+    private static final String DEFAULT_FORMAT = "DEFAULT";
+    private static final Set<String> SUPPORTED_WEBHOOK_FORMATS = Set.of(DEFAULT_FORMAT, "SLACK");
 
     private final ObjectReader configReader;
 
@@ -44,11 +45,21 @@ public final class AlarmNotificationChannelConfigParser {
                 .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
     }
 
+    /**
+     * @return a WEBHOOK config always carries a format, so a stored {@code {}} and
+     * {@code {"format":"DEFAULT"}} parse the same
+     */
     public AlarmNotificationChannelConfig parse(AlarmMethodType methodType, String config) {
-        if (config == null || config.isBlank()) {
-            return AlarmNotificationChannelConfig.empty();
+        String format = config == null || config.isBlank() ? null : parseFormat(methodType, config);
+        if (format == null && methodType == AlarmMethodType.WEBHOOK) {
+            format = DEFAULT_FORMAT;
         }
+        // A title and a template stored through the API are not used: nobody else can see or
+        // check what a channel sends then. The message is always the default one.
+        return new AlarmNotificationChannelConfig(format, null, null);
+    }
 
+    private String parseFormat(AlarmMethodType methodType, String config) {
         JsonNode root;
         try {
             root = configReader.readValue(config);
@@ -72,9 +83,7 @@ public final class AlarmNotificationChannelConfigParser {
                         "notification channel config format is only supported for WEBHOOK channels");
             }
         }
-        // A title and a template stored through the API are not used: nobody else can see or
-        // check what a channel sends then. The message is always the default one.
-        return new AlarmNotificationChannelConfig(format, null, null);
+        return format;
     }
 
     private String stringField(JsonNode root, String fieldName) {
