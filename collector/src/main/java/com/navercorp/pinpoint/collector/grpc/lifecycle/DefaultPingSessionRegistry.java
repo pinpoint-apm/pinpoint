@@ -81,6 +81,13 @@ public class DefaultPingSessionRegistry implements PingSessionRegistry {
     }
 
     @Override
+    public boolean contains(PingSession pingSession) {
+        Objects.requireNonNull(pingSession, "pingSession");
+
+        return map.containsEntry(pingSession.getTransportId(), pingSession);
+    }
+
+    @Override
     public List<PingSession> values() {
         List<PingSession> list = new ArrayList<>(32);
         Set<Long> keys = this.map.keySet();

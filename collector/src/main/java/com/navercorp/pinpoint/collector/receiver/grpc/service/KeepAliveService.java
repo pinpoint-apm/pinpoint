@@ -65,10 +65,7 @@ public class KeepAliveService {
     public void updateState() {
         final List<PingSession> lifecycles = pingSessionRegistry.values();
         for (PingSession lifecycle : lifecycles) {
-            boolean closeState = false;
-            AgentLifeCycleState agentLifeCycleState = AgentLifeCycleState.RUNNING;
-            AgentEventType agentEventType = AgentEventType.AGENT_PING;
-            updateState(lifecycle, closeState, agentLifeCycleState, agentEventType);
+            updateRunning(lifecycle, AgentLifeCycleState.RUNNING, AgentEventType.AGENT_PING);
         }
     }
 
@@ -118,15 +115,27 @@ public class KeepAliveService {
     }
 
     public void updateState(PingSession lifecycle, ManagedAgentLifeCycle managedAgentLifeCycle) {
-        boolean closeState = managedAgentLifeCycle.isClosedEvent();
-        AgentLifeCycleState agentLifeCycleState = managedAgentLifeCycle.getMappedState();
-        AgentEventType agentEventType = managedAgentLifeCycle.getMappedEvent();
-        updateState(lifecycle, closeState, agentLifeCycleState, agentEventType);
+        final AgentLifeCycleState agentLifeCycleState = managedAgentLifeCycle.getMappedState();
+        final AgentEventType agentEventType = managedAgentLifeCycle.getMappedEvent();
+        if (managedAgentLifeCycle.isClosedEvent()) {
+            updateState(lifecycle, System.currentTimeMillis(), lifecycle.nextEventIdAllocator(), true, agentLifeCycleState, agentEventType);
+        } else {
+            updateRunning(lifecycle, agentLifeCycleState, agentEventType);
+        }
     }
 
-    public void updateState(PingSession pingSession, boolean closeState, AgentLifeCycleState agentLifeCycleState, AgentEventType agentEventType) {
+    private void updateRunning(PingSession pingSession, AgentLifeCycleState agentLifeCycleState, AgentEventType agentEventType) {
+        // reserved before the check: a later close event gets a newer timestamp and a higher id
+        final long pingTimestamp = System.currentTimeMillis() - 1;
+        final long eventId = pingSession.nextEventIdAllocator();
+        // skip a closed session
+        if (!pingSessionRegistry.contains(pingSession)) {
+            return;
+        }
+        updateState(pingSession, pingTimestamp, eventId, false, agentLifeCycleState, agentEventType);
+    }
 
-        final long pingTimestamp = System.currentTimeMillis();
+    private void updateState(PingSession pingSession, long pingTimestamp, long eventId, boolean closeState, AgentLifeCycleState agentLifeCycleState, AgentEventType agentEventType) {
         final Header header = pingSession.getHeader();
         final long socketId = header.getSocketId();
         if (socketId == -1) {
@@ -138,7 +147,7 @@ public class KeepAliveService {
 
         try {
             final AgentProperty agentProperty = newChannelProperties(pingSession);
-            long eventIdentifier = AgentLifeCycleAsyncTaskService.createEventIdentifier((int) socketId, (int) pingSession.nextEventIdAllocator());
+            long eventIdentifier = AgentLifeCycleAsyncTaskService.createEventIdentifier((int) socketId, (int) eventId);
             this.agentLifeCycleAsyncTask.handleLifeCycleEvent(agentProperty, pingTimestamp, agentLifeCycleState, eventIdentifier);
             this.agentEventAsyncTask.handleEvent(agentProperty, pingTimestamp, agentEventType);
         } catch (UidNotFoundException e) {

@@ -59,7 +59,8 @@ public class HbaseAgentIdDao implements AgentIdDao {
         byte[] value = createStateValueBytes(eventTimestamp, agentLifeCycleState);
 
         final Put put = new Put(rowKey, true);
-        put.addColumn(DESCRIPTOR.getName(), AGENT_STATE_QUALIFIER, value);
+        // The cell timestamp is used so that a delayed event does not overwrite the latest value.
+        put.addColumn(DESCRIPTOR.getName(), AGENT_STATE_QUALIFIER, eventTimestamp, value);
 
         final TableName applicationIndexTableName = tableNameProvider.getTableName(DESCRIPTOR.getTable());
         hbaseTemplate.put(applicationIndexTableName, put);

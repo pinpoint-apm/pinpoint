@@ -65,6 +65,20 @@ class DefaultPingSessionRegistryTest {
 
 
     @Test
+    void contains() {
+        PingSessionRegistry registry = new DefaultPingSessionRegistry();
+        PingSession pingSession = newPingSession(1L, 0);
+
+        Assertions.assertFalse(registry.contains(pingSession));
+
+        registry.add(pingSession);
+        Assertions.assertTrue(registry.contains(pingSession));
+
+        registry.remove(pingSession);
+        Assertions.assertFalse(registry.contains(pingSession));
+    }
+
+    @Test
     void values() {
         PingSessionRegistry registry = new DefaultPingSessionRegistry();
 

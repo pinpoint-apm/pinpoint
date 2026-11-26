@@ -20,8 +20,10 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.Collections;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -30,6 +32,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class KeepAliveServiceTest {
@@ -158,11 +161,11 @@ class KeepAliveServiceTest {
         KeepAliveService keepAliveService = newKeepAliveService(fetcher(CompletableFuture.completedFuture(SERVICE_UID)));
         PingSession pingSession = newResolvedPingSession(SERVICE_UID);
 
-        keepAliveService.updateState(pingSession, true, AgentLifeCycleState.UNEXPECTED_SHUTDOWN, AgentEventType.AGENT_UNEXPECTED_CLOSE_BY_SERVER);
+        keepAliveService.updateState(pingSession, ManagedAgentLifeCycle.UNEXPECTED_CLOSE_BY_SERVER);
 
         ArgumentCaptor<AgentProperty> captor = ArgumentCaptor.forClass(AgentProperty.class);
         verify(agentLifeCycleAsyncTask).handleLifeCycleEvent(captor.capture(), anyLong(),
-                eq(AgentLifeCycleState.UNEXPECTED_SHUTDOWN), anyLong());
+                eq(ManagedAgentLifeCycle.UNEXPECTED_CLOSE_BY_SERVER.getMappedState()), anyLong());
         assertThat(captor.getValue().getServiceUid()).isEqualTo(SERVICE_UID);
         verify(agentEventAsyncTask).handleEvent(captor.capture(), anyLong(),
                 eq(AgentEventType.AGENT_UNEXPECTED_CLOSE_BY_SERVER));
@@ -173,7 +176,103 @@ class KeepAliveServiceTest {
         KeepAliveService keepAliveService = newKeepAliveService(fetcher(CompletableFuture.completedFuture(null)));
         PingSession pingSession = newPingSession();
 
-        keepAliveService.updateState(pingSession, true, AgentLifeCycleState.UNEXPECTED_SHUTDOWN, AgentEventType.AGENT_UNEXPECTED_CLOSE_BY_SERVER);
+        keepAliveService.updateState(pingSession, ManagedAgentLifeCycle.UNEXPECTED_CLOSE_BY_SERVER);
+
+        verifyNoInteractions(agentLifeCycleAsyncTask);
+        verifyNoInteractions(agentEventAsyncTask);
+    }
+
+    @Test
+    void keepAlive_registeredSession_writesRunning() {
+        KeepAliveService keepAliveService = newKeepAliveService(fetcher(CompletableFuture.completedFuture(SERVICE_UID)));
+        PingSession pingSession = newResolvedPingSession(SERVICE_UID);
+        when(pingSessionRegistry.values()).thenReturn(List.of(pingSession));
+        when(pingSessionRegistry.contains(pingSession)).thenReturn(true);
+
+        keepAliveService.updateState();
+
+        verify(agentLifeCycleAsyncTask).handleLifeCycleEvent(any(), anyLong(), eq(AgentLifeCycleState.RUNNING), anyLong());
+        verify(agentEventAsyncTask).handleEvent(any(), anyLong(), eq(AgentEventType.AGENT_PING));
+    }
+
+    @Test
+    void keepAlive_timestampIsOlderThanCloseAfterCheck() {
+        KeepAliveService keepAliveService = newKeepAliveService(fetcher(CompletableFuture.completedFuture(SERVICE_UID)));
+        PingSession pingSession = newResolvedPingSession(SERVICE_UID);
+        AtomicLong checkTime = new AtomicLong();
+        when(pingSessionRegistry.values()).thenReturn(List.of(pingSession));
+        // a close right after the check takes this time or later
+        when(pingSessionRegistry.contains(pingSession)).thenAnswer(invocation -> {
+            checkTime.set(System.currentTimeMillis());
+            return true;
+        });
+
+        keepAliveService.updateState();
+
+        ArgumentCaptor<Long> timestamp = ArgumentCaptor.forClass(Long.class);
+        verify(agentLifeCycleAsyncTask).handleLifeCycleEvent(any(), timestamp.capture(), eq(AgentLifeCycleState.RUNNING), anyLong());
+        assertThat(timestamp.getValue()).isLessThan(checkTime.get());
+    }
+
+    @Test
+    void keepAlive_eventIdIsLowerThanCloseAfterCheck() {
+        KeepAliveService keepAliveService = newKeepAliveService(fetcher(CompletableFuture.completedFuture(SERVICE_UID)));
+        PingSession pingSession = newResolvedPingSession(SERVICE_UID);
+        AtomicLong closeEventId = new AtomicLong();
+        when(pingSessionRegistry.values()).thenReturn(List.of(pingSession));
+        // a close right after the check allocates the next event id
+        when(pingSessionRegistry.contains(pingSession)).thenAnswer(invocation -> {
+            closeEventId.set(pingSession.nextEventIdAllocator());
+            return true;
+        });
+
+        keepAliveService.updateState();
+
+        ArgumentCaptor<Long> eventIdentifier = ArgumentCaptor.forClass(Long.class);
+        verify(agentLifeCycleAsyncTask).handleLifeCycleEvent(any(), anyLong(), eq(AgentLifeCycleState.RUNNING), eventIdentifier.capture());
+        long closeEventIdentifier = AgentLifeCycleAsyncTaskService.createEventIdentifier(
+                (int) pingSession.getHeader().getSocketId(), (int) closeEventId.get());
+        assertThat(eventIdentifier.getValue()).isLessThan(closeEventIdentifier);
+    }
+
+    @Test
+    void keepAlive_sessionClosedAfterSnapshot_skipsRunning() {
+        KeepAliveService keepAliveService = newKeepAliveService(fetcher(CompletableFuture.completedFuture(SERVICE_UID)));
+        PingSession pingSession = newResolvedPingSession(SERVICE_UID);
+        when(pingSessionRegistry.values()).thenReturn(List.of(pingSession));
+        when(pingSessionRegistry.contains(pingSession)).thenReturn(false);
+
+        keepAliveService.updateState();
+
+        verifyNoInteractions(agentLifeCycleAsyncTask);
+        verifyNoInteractions(agentEventAsyncTask);
+    }
+
+    @Test
+    void connect_timestampIsOlderThanCloseAfterCheck() {
+        KeepAliveService keepAliveService = newKeepAliveService(fetcher(CompletableFuture.completedFuture(SERVICE_UID)));
+        PingSession pingSession = newResolvedPingSession(SERVICE_UID);
+        AtomicLong checkTime = new AtomicLong();
+        // a close right after the check takes this time or later
+        when(pingSessionRegistry.contains(pingSession)).thenAnswer(invocation -> {
+            checkTime.set(System.currentTimeMillis());
+            return true;
+        });
+
+        keepAliveService.updateState(pingSession, ManagedAgentLifeCycle.RUNNING);
+
+        ArgumentCaptor<Long> timestamp = ArgumentCaptor.forClass(Long.class);
+        verify(agentLifeCycleAsyncTask).handleLifeCycleEvent(any(), timestamp.capture(), eq(AgentLifeCycleState.RUNNING), anyLong());
+        assertThat(timestamp.getValue()).isLessThan(checkTime.get());
+    }
+
+    @Test
+    void connect_closedSession_skipsRunning() {
+        KeepAliveService keepAliveService = newKeepAliveService(fetcher(CompletableFuture.completedFuture(SERVICE_UID)));
+        PingSession pingSession = newResolvedPingSession(SERVICE_UID);
+        when(pingSessionRegistry.contains(pingSession)).thenReturn(false);
+
+        keepAliveService.updateState(pingSession, ManagedAgentLifeCycle.RUNNING);
 
         verifyNoInteractions(agentLifeCycleAsyncTask);
         verifyNoInteractions(agentEventAsyncTask);
