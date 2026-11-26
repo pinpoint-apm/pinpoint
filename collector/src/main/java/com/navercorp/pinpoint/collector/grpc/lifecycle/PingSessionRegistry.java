@@ -28,6 +28,8 @@ public interface PingSessionRegistry {
 
     boolean remove(PingSession pingSession);
 
+    boolean contains(PingSession pingSession);
+
     List<PingSession> values();
 
     int size();
