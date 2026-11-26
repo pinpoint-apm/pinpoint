@@ -17,6 +17,9 @@
 package com.navercorp.pinpoint.web.applicationmap.service;
 
 import com.navercorp.pinpoint.applicationmap.rawdata.LinkDataDuplexMap;
+import com.navercorp.pinpoint.applicationmap.map.AcceptApplication;
+import com.navercorp.pinpoint.applicationmap.rawdata.LinkDataMap;
+import com.navercorp.pinpoint.web.security.ServerMapDataFilter;
 import com.navercorp.pinpoint.common.timeseries.time.Range;
 import com.navercorp.pinpoint.common.timeseries.window.TimeWindow;
 import com.navercorp.pinpoint.common.trace.HistogramSchema;
@@ -27,6 +30,7 @@ import com.navercorp.pinpoint.common.trace.ServiceTypeFactory;
 import com.navercorp.pinpoint.common.trace.ServiceTypeProperty;
 import com.navercorp.pinpoint.web.applicationmap.appender.server.DefaultServerGroupListFactory;
 import com.navercorp.pinpoint.web.applicationmap.appender.server.datasource.ServerGroupListDataSource;
+import com.navercorp.pinpoint.applicationmap.dao.HostApplicationMapDao;
 import com.navercorp.pinpoint.applicationmap.dao.MapAgentResponseDao;
 import com.navercorp.pinpoint.applicationmap.dao.MapResponseDao;
 import com.navercorp.pinpoint.applicationmap.histogram.Histogram;
@@ -34,6 +38,7 @@ import com.navercorp.pinpoint.web.applicationmap.histogram.NodeHistogram;
 import com.navercorp.pinpoint.web.applicationmap.link.LinkHistogramSummary;
 import com.navercorp.pinpoint.applicationmap.link.LinkKey;
 import com.navercorp.pinpoint.web.applicationmap.link.LinkName;
+import com.navercorp.pinpoint.web.applicationmap.map.ApplicationsMapCreatorFactory;
 import com.navercorp.pinpoint.web.applicationmap.map.LinkSelector;
 import com.navercorp.pinpoint.web.applicationmap.map.LinkSelectorFactory;
 import com.navercorp.pinpoint.web.applicationmap.map.LinkSelectorType;
@@ -56,11 +61,14 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -101,7 +109,11 @@ public class ResponseTimeHistogramServiceImplTest {
     }
 
     private @NonNull ResponseTimeHistogramService newResponseService() {
-        return new ResponseTimeHistogramServiceImpl(linkSelectorFactory, nodeHistogramService, serverInstanceDatasourceService, mapAgentResponseDao);
+        return new ResponseTimeHistogramServiceImpl(linkSelectorFactory, nodeHistogramService, serverInstanceDatasourceService, mapAgentResponseDao, Optional.empty());
+    }
+
+    private ResponseTimeHistogramService newResponseService(LinkSelectorFactory linkSelectorFactory, ServerMapDataFilter serverMapDataFilter) {
+        return new ResponseTimeHistogramServiceImpl(linkSelectorFactory, nodeHistogramService, serverInstanceDatasourceService, mapAgentResponseDao, Optional.of(serverMapDataFilter));
     }
 
     /**
@@ -580,15 +592,19 @@ public class ResponseTimeHistogramServiceImplTest {
         final long timestamp = System.currentTimeMillis();
         final TimeWindow timeWindow = new TimeWindow(Range.between(timestamp, timestamp + 60000));
 
-        when(linkSelectorFactory.createLinkSelector(eq(LinkSelectorType.UNIDIRECTIONAL), any(LinkDataMapProcessor.class), eq(LinkDataMapProcessor.NO_OP)))
-                .thenReturn(createCallerLinkSelector(List.of(new LinkKey(fromApplication, toApplication)), timestamp));
+        // other links of the from node are in the search result too
+        List<LinkKey> outLinkKeys = List.of(
+                new LinkKey(fromApplication, toApplication),
+                new LinkKey(fromApplication, new Application("other", ServiceType.STAND_ALONE)));
+        when(linkSelectorFactory.createLinkSelector(LinkSelectorType.UNIDIRECTIONAL))
+                .thenReturn(createLinkSelector(outLinkKeys, List.of(), timestamp));
 
         LinkHistogramSummary linkHistogramSummary = service.selectLinkHistogram(fromApplication, toApplication, timeWindow);
 
         Assertions.assertThat(linkHistogramSummary.getLinkName()).isEqualTo(LinkName.of(fromApplication, toApplication));
         assertHistogramValues(linkHistogramSummary.getHistogram(), 1);
         Assertions.assertThat(linkHistogramSummary.getLinkApplicationTimeHistogram().getHistogramList()).isNotEmpty();
-        verify(linkSelectorFactory, times(1)).createLinkSelector(any(), any(), any());
+        verify(linkSelectorFactory, times(1)).createLinkSelector(LinkSelectorType.UNIDIRECTIONAL);
     }
 
     /**
@@ -603,16 +619,14 @@ public class ResponseTimeHistogramServiceImplTest {
         final long timestamp = System.currentTimeMillis();
         final TimeWindow timeWindow = new TimeWindow(Range.between(timestamp, timestamp + 60000));
 
-        when(linkSelectorFactory.createLinkSelector(eq(LinkSelectorType.UNIDIRECTIONAL), any(LinkDataMapProcessor.class), eq(LinkDataMapProcessor.NO_OP)))
-                .thenReturn(createCallerLinkSelector(List.of(), timestamp));
-        when(linkSelectorFactory.createLinkSelector(eq(LinkSelectorType.UNIDIRECTIONAL), eq(LinkDataMapProcessor.NO_OP), any(LinkDataMapProcessor.class)))
-                .thenReturn(createCalleeLinkSelector(List.of(new LinkKey(fromApplication, toApplication)), timestamp));
+        when(linkSelectorFactory.createLinkSelector(LinkSelectorType.UNIDIRECTIONAL))
+                .thenReturn(createLinkSelector(List.of(), List.of(new LinkKey(fromApplication, toApplication)), timestamp));
 
         LinkHistogramSummary linkHistogramSummary = service.selectLinkHistogram(fromApplication, toApplication, timeWindow);
 
         assertHistogramValues(linkHistogramSummary.getHistogram(), 1);
         Assertions.assertThat(linkHistogramSummary.getLinkApplicationTimeHistogram().getHistogramList()).isNotEmpty();
-        verify(linkSelectorFactory, times(2)).createLinkSelector(any(), any(), any());
+        verify(linkSelectorFactory, times(2)).createLinkSelector(LinkSelectorType.UNIDIRECTIONAL);
     }
 
     /**
@@ -627,10 +641,8 @@ public class ResponseTimeHistogramServiceImplTest {
         final long timestamp = System.currentTimeMillis();
         final TimeWindow timeWindow = new TimeWindow(Range.between(timestamp, timestamp + 60000));
 
-        when(linkSelectorFactory.createLinkSelector(eq(LinkSelectorType.UNIDIRECTIONAL), any(LinkDataMapProcessor.class), eq(LinkDataMapProcessor.NO_OP)))
-                .thenReturn(createCallerLinkSelector(List.of(), timestamp));
-        when(linkSelectorFactory.createLinkSelector(eq(LinkSelectorType.UNIDIRECTIONAL), eq(LinkDataMapProcessor.NO_OP), any(LinkDataMapProcessor.class)))
-                .thenReturn(createCalleeLinkSelector(List.of(), timestamp));
+        when(linkSelectorFactory.createLinkSelector(LinkSelectorType.UNIDIRECTIONAL))
+                .thenReturn(createLinkSelector(List.of(), List.of(), timestamp));
 
         LinkHistogramSummary linkHistogramSummary = service.selectLinkHistogram(fromApplication, toApplication, timeWindow);
 
@@ -650,13 +662,176 @@ public class ResponseTimeHistogramServiceImplTest {
         final long timestamp = System.currentTimeMillis();
         final TimeWindow timeWindow = new TimeWindow(Range.between(timestamp, timestamp + 60000));
 
-        when(linkSelectorFactory.createLinkSelector(eq(LinkSelectorType.UNIDIRECTIONAL), eq(LinkDataMapProcessor.NO_OP), any(LinkDataMapProcessor.class)))
-                .thenReturn(createCalleeLinkSelector(List.of(new LinkKey(fromApplication, toApplication)), timestamp));
+        when(linkSelectorFactory.createLinkSelector(LinkSelectorType.UNIDIRECTIONAL))
+                .thenReturn(createLinkSelector(List.of(), List.of(new LinkKey(fromApplication, toApplication)), timestamp));
 
         LinkHistogramSummary linkHistogramSummary = service.selectLinkHistogram(fromApplication, toApplication, timeWindow);
 
         assertHistogramValues(linkHistogramSummary.getHistogram(), 1);
-        verify(linkSelectorFactory, times(1)).createLinkSelector(any(), any(), any());
+        verify(linkSelectorFactory, times(1)).createLinkSelector(LinkSelectorType.UNIDIRECTIONAL);
+    }
+
+    /**
+     * selectLinkHistogram with ServerMapDataFilter: every out search row is handed to the filter,
+     * and the link is answered with the link data it returns, which may name the applications differently
+     */
+    @Test
+    public void selectLinkHistogramDataFilterTest() {
+        final ServerMapDataFilter serverMapDataFilter = mock(ServerMapDataFilter.class);
+        ResponseTimeHistogramService service = newResponseService(linkSelectorFactory, serverMapDataFilter);
+
+        final Application fromApplication = new Application("was1", ServiceType.STAND_ALONE);
+        final Application toApplication = new Application("was2", ServiceType.STAND_ALONE);
+        final Application drawnToApplication = new Application("was2", ServiceType.UNAUTHORIZED);
+        final long timestamp = System.currentTimeMillis();
+        final TimeWindow timeWindow = new TimeWindow(Range.between(timestamp, timestamp + 60000));
+
+        List<LinkKey> outLinkKeys = List.of(
+                new LinkKey(fromApplication, toApplication),
+                new LinkKey(fromApplication, new Application("was3", ServiceType.STAND_ALONE)));
+        when(linkSelectorFactory.createLinkSelector(LinkSelectorType.UNIDIRECTIONAL))
+                .thenReturn(createLinkSelector(outLinkKeys, List.of(), timestamp));
+        when(serverMapDataFilter.linkDataFiltering(any(), eq(fromApplication), eq(toApplication))).thenAnswer(invocation -> {
+            LinkDataMap linkDataMap = invocation.getArgument(0);
+            Assertions.assertThat(linkDataMap.getLinkDataList()).hasSize(2);
+            LinkData stored = linkDataMap.getLinkData(new LinkKey(fromApplication, toApplication));
+            return LinkData.copyOf(fromApplication, drawnToApplication, stored.getLinkCallDataMap());
+        });
+
+        LinkHistogramSummary linkHistogramSummary = service.selectLinkHistogram(fromApplication, toApplication, timeWindow);
+
+        Assertions.assertThat(linkHistogramSummary.getLinkName()).isEqualTo(LinkName.of(fromApplication, drawnToApplication));
+        assertHistogramValues(linkHistogramSummary.getHistogram(), 1);
+        verify(linkSelectorFactory, times(1)).createLinkSelector(LinkSelectorType.UNIDIRECTIONAL);
+    }
+
+    /**
+     * selectLinkHistogram with ServerMapDataFilter: the filter finds nothing in the out search rows, so the in search rows are handed to it
+     */
+    @Test
+    public void selectLinkHistogramDataFilterInLinkFallbackTest() {
+        final ServerMapDataFilter serverMapDataFilter = mock(ServerMapDataFilter.class);
+        ResponseTimeHistogramService service = newResponseService(linkSelectorFactory, serverMapDataFilter);
+
+        final Application fromApplication = new Application("was1", ServiceType.UNAUTHORIZED);
+        final Application storedFromApplication = new Application("was1", ServiceType.STAND_ALONE);
+        final Application toApplication = new Application("was2", ServiceType.STAND_ALONE);
+        final long timestamp = System.currentTimeMillis();
+        final TimeWindow timeWindow = new TimeWindow(Range.between(timestamp, timestamp + 60000));
+
+        List<LinkKey> inLinkKeys = List.of(
+                new LinkKey(storedFromApplication, toApplication),
+                new LinkKey(new Application("was3", ServiceType.STAND_ALONE), toApplication));
+        when(linkSelectorFactory.createLinkSelector(LinkSelectorType.UNIDIRECTIONAL))
+                .thenReturn(createLinkSelector(List.of(), inLinkKeys, timestamp));
+        when(serverMapDataFilter.linkDataFiltering(any(), eq(fromApplication), eq(toApplication)))
+                .thenAnswer(invocation -> {
+                    LinkData stored = ((LinkDataMap) invocation.getArgument(0)).getLinkData(new LinkKey(storedFromApplication, toApplication));
+                    if (stored == null) {
+                        return null;
+                    }
+                    return LinkData.copyOf(fromApplication, toApplication, stored.getLinkCallDataMap());
+                });
+
+        LinkHistogramSummary linkHistogramSummary = service.selectLinkHistogram(fromApplication, toApplication, timeWindow);
+
+        Assertions.assertThat(linkHistogramSummary.getLinkName()).isEqualTo(LinkName.of(fromApplication, toApplication));
+        assertHistogramValues(linkHistogramSummary.getHistogram(), 1);
+        verify(linkSelectorFactory, times(2)).createLinkSelector(LinkSelectorType.UNIDIRECTIONAL);
+        verify(serverMapDataFilter, times(2)).linkDataFiltering(any(), any(), any());
+    }
+
+    /**
+     * selectLinkHistogram with ServerMapDataFilter: the filter finds nothing in both searches, so an empty link of the requested applications
+     */
+    @Test
+    public void selectLinkHistogramDataFilterEmptyTest() {
+        final ServerMapDataFilter serverMapDataFilter = mock(ServerMapDataFilter.class);
+        ResponseTimeHistogramService service = newResponseService(linkSelectorFactory, serverMapDataFilter);
+
+        final Application fromApplication = new Application("was1", ServiceType.STAND_ALONE);
+        final Application toApplication = new Application("was2", ServiceType.STAND_ALONE);
+        final long timestamp = System.currentTimeMillis();
+        final TimeWindow timeWindow = new TimeWindow(Range.between(timestamp, timestamp + 60000));
+
+        List<LinkKey> linkKeys = List.of(new LinkKey(fromApplication, toApplication));
+        when(linkSelectorFactory.createLinkSelector(LinkSelectorType.UNIDIRECTIONAL))
+                .thenReturn(createLinkSelector(linkKeys, linkKeys, timestamp));
+        when(serverMapDataFilter.linkDataFiltering(any(), eq(fromApplication), eq(toApplication))).thenReturn(null);
+
+        LinkHistogramSummary linkHistogramSummary = service.selectLinkHistogram(fromApplication, toApplication, timeWindow);
+
+        Assertions.assertThat(linkHistogramSummary.getLinkName()).isEqualTo(LinkName.of(fromApplication, toApplication));
+        assertHistogramValues(linkHistogramSummary.getHistogram(), 0);
+        verify(linkSelectorFactory, times(2)).createLinkSelector(LinkSelectorType.UNIDIRECTIONAL);
+        verify(serverMapDataFilter, times(2)).linkDataFiltering(any(), any(), any());
+    }
+
+    /**
+     * selectLinkHistogram with ServerMapDataFilter, WAS1 -> WAS2 behind an rpc host shared with WAS3:
+     * the filter gets the rows after the virtual links are resolved, so only the calls WAS2 accepted
+     */
+    @Test
+    public void selectLinkHistogramDataFilterVirtualLinkTest() {
+        final Application fromApplication = new Application("was1", ServiceType.STAND_ALONE);
+        final Application was2 = new Application("was2", ServiceType.STAND_ALONE);
+        final Application was3 = new Application("was3", ServiceType.STAND_ALONE);
+        final Application toApplication = new Application("was2", ServiceType.UNAUTHORIZED);
+        final String host = "api.test.com";
+        final ServiceType rpcServiceType = ServiceTypeFactory.of(9000, "TEST_RPC_CLIENT", ServiceTypeProperty.RECORD_STATISTICS);
+        final short rpcSlotTime = rpcServiceType.getHistogramSchema().getNormalSlot().getSlotTime();
+        final short wasSlotTime = ServiceType.STAND_ALONE.getHistogramSchema().getNormalSlot().getSlotTime();
+        final long timestamp = System.currentTimeMillis();
+        final TimeWindow timeWindow = new TimeWindow(Range.between(timestamp, timestamp + 60000));
+
+        LinkDataMap outLinkDataMap = new LinkDataMap();
+        outLinkDataMap.addLinkData(fromApplication, "agent1", new Application(host, rpcServiceType), host, timestamp, rpcSlotTime, 30);
+        LinkDataMap was2InLinkDataMap = new LinkDataMap();
+        was2InLinkDataMap.addLinkData(fromApplication, "agent1", was2, "agent2", timestamp, wasSlotTime, 10);
+        LinkDataMap was3InLinkDataMap = new LinkDataMap();
+        was3InLinkDataMap.addLinkData(fromApplication, "agent1", was3, "agent3", timestamp, wasSlotTime, 20);
+
+        LinkDataMapService linkDataMapService = mock(LinkDataMapService.class);
+        when(linkDataMapService.selectOutLinkDataMap(eq(fromApplication), any(TimeWindow.class))).thenReturn(outLinkDataMap);
+        when(linkDataMapService.selectInLinkDataMap(eq(was2), any(TimeWindow.class))).thenReturn(was2InLinkDataMap);
+        when(linkDataMapService.selectInLinkDataMap(eq(was3), any(TimeWindow.class))).thenReturn(was3InLinkDataMap);
+        HostApplicationMapDao hostApplicationMapDao = mock(HostApplicationMapDao.class);
+        when(hostApplicationMapDao.findAcceptApplicationName(eq(fromApplication), any(Range.class)))
+                .thenReturn(Set.of(new AcceptApplication(host, was2), new AcceptApplication(host, was3)));
+
+        ServerMapDataFilter serverMapDataFilter = mock(ServerMapDataFilter.class);
+        when(serverMapDataFilter.filterApplications(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(serverMapDataFilter.linkDataFiltering(any(), eq(fromApplication), eq(toApplication)))
+                .thenAnswer(invocation -> {
+                    LinkData stored = ((LinkDataMap) invocation.getArgument(0)).getLinkData(new LinkKey(fromApplication, was2));
+                    return LinkData.copyOf(fromApplication, toApplication, stored.getLinkCallDataMap());
+                });
+        LinkSelectorFactory realLinkSelectorFactory = new LinkSelectorFactory(linkDataMapService, new ApplicationsMapCreatorFactory(Runnable::run),
+                hostApplicationMapDao, Optional.of(serverMapDataFilter), () -> LinkDataMapProcessor.NO_OP);
+        ResponseTimeHistogramService service = newResponseService(realLinkSelectorFactory, serverMapDataFilter);
+
+        LinkHistogramSummary linkHistogramSummary = service.selectLinkHistogram(fromApplication, toApplication, timeWindow);
+
+        Assertions.assertThat(linkHistogramSummary.getLinkName()).isEqualTo(LinkName.of(fromApplication, toApplication));
+        Assertions.assertThat(linkHistogramSummary.getHistogram().getTotalCount()).isEqualTo(10);
+    }
+
+    // out search rows go to the source half, in search rows to the target half
+    private LinkSelector createLinkSelector(List<LinkKey> outLinkKeys, List<LinkKey> inLinkKeys, long timestamp) {
+        return (sourceApplications, timeWindow, outSearchDepth, inSearchDepth) -> {
+            LinkDataDuplexMap linkDataDuplexMap = new LinkDataDuplexMap();
+            if (outSearchDepth > 0) {
+                for (LinkKey linkKey : outLinkKeys) {
+                    linkDataDuplexMap.addSourceLinkData(createLinkData(linkKey.getFrom(), linkKey.getTo(), timestamp));
+                }
+            }
+            if (inSearchDepth > 0) {
+                for (LinkKey linkKey : inLinkKeys) {
+                    linkDataDuplexMap.addTargetLinkData(createLinkData(linkKey.getFrom(), linkKey.getTo(), timestamp));
+                }
+            }
+            return linkDataDuplexMap;
+        };
     }
 
     private LinkSelector createCallerLinkSelector(List<LinkKey> linkKeys, long timestamp) {

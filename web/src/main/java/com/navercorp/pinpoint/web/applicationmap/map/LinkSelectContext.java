@@ -86,6 +86,11 @@ public class LinkSelectContext {
         return true;
     }
 
+    // true if no direction is searched any further
+    public boolean isDepthOverflow() {
+        return outDepth.isDepthOverflow() && inDepth.isDepthOverflow();
+    }
+
     public List<Application> getNextApplications() {
         return new ArrayList<>(this.nextApplications);
     }

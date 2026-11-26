@@ -81,13 +81,24 @@ public class UnidirectionalLinkSelector implements LinkSelector {
             linkDataDuplexMap.addLinkDataDuplexMap(outboundMap);
             linkDataDuplexMap.addLinkDataDuplexMap(inboundMap);
 
-            outboundApplications = filterApplications(outboundLinkSelectContext.getNextApplications());
-            inboundApplications = filterApplications(inboundLinkSelectContext.getNextApplications());
+            List<Application> nextOutboundApplications = outboundLinkSelectContext.getNextApplications();
+            List<Application> nextInboundApplications = inboundLinkSelectContext.getNextApplications();
 
             outboundLinkSelectContext = outboundLinkSelectContext.advance();
             inboundLinkSelectContext = inboundLinkSelectContext.advance();
+
+            outboundApplications = filterNextApplications(nextOutboundApplications, outboundLinkSelectContext);
+            inboundApplications = filterNextApplications(nextInboundApplications, inboundLinkSelectContext);
         }
         return virtualLinkHandler.processVirtualLinks(linkDataDuplexMap, linkVisitChecker, timeWindow);
+    }
+
+    // nothing is searched from the applications found at the last depth
+    private List<Application> filterNextApplications(List<Application> applications, LinkSelectContext nextLinkSelectContext) {
+        if (nextLinkSelectContext.isDepthOverflow()) {
+            return Collections.emptyList();
+        }
+        return filterApplications(applications);
     }
 
     private List<Application> filterApplications(List<Application> applications) {

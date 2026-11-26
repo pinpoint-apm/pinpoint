@@ -18,6 +18,8 @@ package com.navercorp.pinpoint.web.security;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.WebSocketSession;
 
+import com.navercorp.pinpoint.applicationmap.rawdata.LinkData;
+import com.navercorp.pinpoint.applicationmap.rawdata.LinkDataMap;
 import com.navercorp.pinpoint.web.applicationmap.ApplicationMap;
 import com.navercorp.pinpoint.common.server.bo.Application;
 import com.navercorp.pinpoint.web.websocket.message.RequestMessage;
@@ -32,6 +34,13 @@ public interface ServerMapDataFilter {
     boolean filter(Application application);
 
     List<Application> filterApplications(List<Application> applications);
+
+    // true if the link between the two applications must be rejected
+    boolean filterLink(Application fromApplication, Application toApplication);
+
+    // the link data of the requested link as the server map shows it, or null if there is none
+    // linkDataMap is the search result of one side of the link
+    LinkData linkDataFiltering(LinkDataMap linkDataMap, Application fromApplication, Application toApplication);
     
     boolean filter(WebSocketSession webSocketSession, RequestMessage requestMessage);
     

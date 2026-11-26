@@ -138,6 +138,32 @@ public abstract class LinkSelectorTestBase {
         assertThat(linkData.getSourceLinkData(new LinkKey(APP_C, APP_E))).isNull();
     }
 
+    @Test
+    public void testServerMapDataFilter_skipsApplicationsOfTheLastDepth() {
+        final Application APP_A = new Application("APP_A", ServiceType.TEST_STAND_ALONE);
+        final Application APP_B = new Application("APP_B", ServiceType.TEST_STAND_ALONE);
+        final Application APP_C = new Application("APP_C", ServiceType.TEST_STAND_ALONE);
+        final short slotTime = ServiceType.TEST_STAND_ALONE.getHistogramSchema().getNormalSlot().getSlotTime();
+
+        LinkDataMap link_A = new LinkDataMap();
+        link_A.addLinkData(APP_A, "agentA", APP_B, "agentB", 1000, slotTime, 1);
+        link_A.addLinkData(APP_A, "agentA", APP_C, "agentC", 1000, slotTime, 1);
+
+        when(linkDataMapService.selectOutLinkDataMap(eq(APP_A), any(TimeWindow.class))).thenReturn(link_A);
+        when(hostApplicationMapDao.findAcceptApplicationName(any(Application.class), any(Range.class))).thenReturn(Set.of());
+
+        RecordingServerMapDataFilter filter = new RecordingServerMapDataFilter(Set.of());
+        LinkSelectorFactory factory = new LinkSelectorFactory(linkDataMapService, applicationsMapCreatorFactory, hostApplicationMapDao,
+                Optional.of(filter), () -> LinkDataMapProcessor.NO_OP);
+        LinkSelector linkSelector = factory.createLinkSelector(getLinkSelectorType());
+        LinkDataDuplexMap linkData = linkSelector.select(List.of(APP_A), timeWindow, 1, 0);
+
+        // APP_B and APP_C are never searched, so they are not checked
+        assertThat(filter.getListCalls()).containsExactly(List.of(APP_A));
+        assertThat(linkData.getSourceLinkData(new LinkKey(APP_A, APP_B))).isNotNull();
+        assertThat(linkData.getSourceLinkData(new LinkKey(APP_A, APP_C))).isNotNull();
+    }
+
     private static class RecordingServerMapDataFilter implements ServerMapDataFilter {
         private final Set<Application> rejected;
         private final List<List<Application>> listCalls = Collections.synchronizedList(new ArrayList<>());
@@ -167,6 +193,16 @@ public abstract class LinkSelectorTestBase {
                 }
             }
             return passed;
+        }
+
+        @Override
+        public boolean filterLink(Application fromApplication, Application toApplication) {
+            return false;
+        }
+
+        @Override
+        public LinkData linkDataFiltering(LinkDataMap linkDataMap, Application fromApplication, Application toApplication) {
+            return linkDataMap.getLinkData(new LinkKey(fromApplication, toApplication));
         }
 
         @Override

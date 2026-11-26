@@ -18,6 +18,7 @@ package com.navercorp.pinpoint.web.applicationmap.service;
 
 import com.navercorp.pinpoint.applicationmap.rawdata.LinkData;
 import com.navercorp.pinpoint.applicationmap.rawdata.LinkDataDuplexMap;
+import com.navercorp.pinpoint.applicationmap.rawdata.LinkDataMap;
 import com.navercorp.pinpoint.common.timeseries.time.Range;
 import com.navercorp.pinpoint.common.timeseries.window.TimeWindow;
 import com.navercorp.pinpoint.common.trace.ServiceType;
@@ -43,6 +44,7 @@ import com.navercorp.pinpoint.web.applicationmap.nodes.NodeList;
 import com.navercorp.pinpoint.web.applicationmap.nodes.NodeListFactory;
 import com.navercorp.pinpoint.web.applicationmap.nodes.ServerGroupList;
 import com.navercorp.pinpoint.applicationmap.rawdata.AgentHistogramList;
+import com.navercorp.pinpoint.web.security.ServerMapDataFilter;
 import com.navercorp.pinpoint.web.service.ServerInstanceDatasourceService;
 import com.navercorp.pinpoint.common.server.bo.Application;
 import com.navercorp.pinpoint.applicationmap.vo.ResponseTime;
@@ -53,6 +55,7 @@ import org.springframework.stereotype.Service;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * @author HyunGil Jeong
@@ -70,15 +73,18 @@ public class ResponseTimeHistogramServiceImpl implements ResponseTimeHistogramSe
     private final NodeHistogramService nodeHistogramService;
     private final MapAgentResponseDao mapAgentResponseDao;
 
+    private final ServerMapDataFilter serverMapDataFilter;
 
     public ResponseTimeHistogramServiceImpl(LinkSelectorFactory linkSelectorFactory,
                                             NodeHistogramService nodeHistogramService,
                                             ServerInstanceDatasourceService serverInstanceDatasourceService,
-                                            MapAgentResponseDao mapAgentResponseDao) {
+                                            MapAgentResponseDao mapAgentResponseDao,
+                                            Optional<ServerMapDataFilter> serverMapDataFilter) {
         this.linkSelectorFactory = Objects.requireNonNull(linkSelectorFactory, "linkSelectorFactory");
         this.nodeHistogramService = Objects.requireNonNull(nodeHistogramService, "nodeHistogramService");
         this.serverInstanceDatasourceService = Objects.requireNonNull(serverInstanceDatasourceService, "serverInstanceDatasourceService");
         this.mapAgentResponseDao = Objects.requireNonNull(mapAgentResponseDao, "mapAgentResponseDao");
+        this.serverMapDataFilter = Objects.requireNonNull(serverMapDataFilter, "serverMapDataFilter").orElse(null);
     }
 
     private ServerGroupListFactory createServerGroupListFactory(boolean isUseStatisticsAgentState) {
@@ -286,29 +292,41 @@ public class ResponseTimeHistogramServiceImpl implements ResponseTimeHistogramSe
 
     // out search rows are stored in the source half of LinkDataDuplexMap. LinkListFactory still tags them IN_LINK
     private Link selectOutLink(Application fromApplication, Application toApplication, TimeWindow timeWindow) {
-        LinkDataMapProcessor destinationApplicationFilter = new DestinationApplicationFilter(toApplication);
-        LinkSelector linkSelector = linkSelectorFactory.createLinkSelector(LinkSelectorType.UNIDIRECTIONAL, destinationApplicationFilter, LinkDataMapProcessor.NO_OP);
+        LinkSelector linkSelector = linkSelectorFactory.createLinkSelector(LinkSelectorType.UNIDIRECTIONAL);
         LinkDataDuplexMap linkDataDuplexMap = linkSelector.select(Collections.singletonList(fromApplication), timeWindow, 1, 0);
 
-        Link link = new Link(LinkDirection.OUT_LINK, new Node(fromApplication), new Node(toApplication), timeWindow.getWindowRange());
-        LinkData linkData = linkDataDuplexMap.getSourceLinkData(link.getLinkKey());
-        if (linkData != null) {
-            link.addOutLink(linkData.getLinkCallDataMap());
-        }
-        return link;
+        LinkData linkData = findLinkData(linkDataDuplexMap.getSourceLinkDataMap(), fromApplication, toApplication);
+        return createLink(LinkDirection.OUT_LINK, linkData, fromApplication, toApplication, timeWindow.getWindowRange());
     }
 
     // in search rows are stored in the target half of LinkDataDuplexMap
     private Link selectInLink(Application fromApplication, Application toApplication, TimeWindow timeWindow) {
-        LinkDataMapProcessor sourceApplicationFilter = new SourceApplicationFilter(fromApplication);
-        LinkSelector linkSelector = linkSelectorFactory.createLinkSelector(LinkSelectorType.UNIDIRECTIONAL, LinkDataMapProcessor.NO_OP, sourceApplicationFilter);
+        LinkSelector linkSelector = linkSelectorFactory.createLinkSelector(LinkSelectorType.UNIDIRECTIONAL);
         LinkDataDuplexMap linkDataDuplexMap = linkSelector.select(Collections.singletonList(toApplication), timeWindow, 0, 1);
 
-        Link link = new Link(LinkDirection.IN_LINK, new Node(fromApplication), new Node(toApplication), timeWindow.getWindowRange());
-        LinkData linkData = linkDataDuplexMap.getTargetLinkData(link.getLinkKey());
-        if (linkData != null) {
+        LinkData linkData = findLinkData(linkDataDuplexMap.getTargetLinkDataMap(), fromApplication, toApplication);
+        return createLink(LinkDirection.IN_LINK, linkData, fromApplication, toApplication, timeWindow.getWindowRange());
+    }
+
+    // the found link data names the applications as the server map draws them, which may differ from the requested ones
+    private Link createLink(LinkDirection direction, LinkData linkData, Application fromApplication, Application toApplication, Range range) {
+        if (linkData == null) {
+            return new Link(direction, new Node(fromApplication), new Node(toApplication), range);
+        }
+        final Link link = new Link(direction, new Node(linkData.getFromApplication()), new Node(linkData.getToApplication()), range);
+        if (direction == LinkDirection.OUT_LINK) {
+            link.addOutLink(linkData.getLinkCallDataMap());
+        } else {
             link.addInLink(linkData.getLinkCallDataMap());
         }
         return link;
+    }
+
+    // the search result is not filtered, so that serverMapDataFilter can find the link by its own rule
+    private LinkData findLinkData(LinkDataMap linkDataMap, Application fromApplication, Application toApplication) {
+        if (serverMapDataFilter == null) {
+            return linkDataMap.getLinkData(new LinkKey(fromApplication, toApplication));
+        }
+        return serverMapDataFilter.linkDataFiltering(linkDataMap, fromApplication, toApplication);
     }
 }
