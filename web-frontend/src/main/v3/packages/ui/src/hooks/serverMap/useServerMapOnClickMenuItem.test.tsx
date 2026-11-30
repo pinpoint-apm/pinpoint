@@ -6,9 +6,8 @@ import { serverMapDataAtom } from '@pinpoint-fe/ui/src/atoms';
 import { FilteredMapType as FilteredMap, GetServerMap } from '@pinpoint-fe/ui/src/constants';
 
 /**
- * 훅이 components 배럴에서 가져오는 두 값만 대신 세운다. 배럴을 그대로 불러오면 echarts를
- * 끌고 와 jest(CJS)에서 로드되지 않는다. 필터 형태를 만드는 규칙(`getDefaultFilters`)은
- * 그쪽 테스트가 보고, 여기서는 그 결과가 어떤 경로로 열리는지를 본다.
+ * 훅이 components 배럴에서 가져오는 두 값만 대신 세운다. 필터 형태를 만드는 규칙
+ * (`getDefaultFilters`)은 그쪽 테스트가 보고, 여기서는 그 결과가 어떤 경로로 열리는지를 본다.
  */
 const FILTER_TRANSACTION = 1;
 const FILTER_STATE: FilteredMap.FilterState = {

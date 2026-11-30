@@ -4,8 +4,8 @@ import { GetHeatmapAppData } from '@pinpoint-fe/ui/src/constants';
 import { DefaultValue } from './heatmapSettingDefault';
 import type { HeatmapChartProps } from './HeatmapChart';
 
-// echarts ships ESM only, which jest cannot load, and jsdom has no canvas. The chart stands in as a
-// button that reports a drag, so the test sees what HeatmapChartCore hands to it.
+// jsdom has no canvas. The chart stands in as a button that reports a drag, so the test sees what
+// HeatmapChartCore hands to it.
 vi.mock('./HeatmapChart', () => ({
   __esModule: true,
   default: ({

@@ -4,15 +4,6 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { END_POINTS } from '@pinpoint-fe/ui/src/constants';
 
-// reactQueryHelper transitively imports the ECharts ESM stack, which babel-jest cannot parse.
-// Only queryFn is needed here, so stub it with a plain fetch caller.
-vi.mock('./reactQueryHelper', () => ({
-  queryFn: (url: string) => async () => {
-    const response = await global.fetch(url);
-    return response.json();
-  },
-}));
-
 import { useGetServiceMap } from './useGetServiceMap';
 
 const createWrapper = () => {

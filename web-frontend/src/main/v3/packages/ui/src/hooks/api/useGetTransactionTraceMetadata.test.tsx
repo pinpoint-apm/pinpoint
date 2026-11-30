@@ -4,15 +4,6 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { END_POINTS } from '@pinpoint-fe/ui/src/constants';
 
-// reactQueryHelper transitively imports the ECharts (ESM) stack via ErrorToast,
-// which babel-jest does not transform. Mock queryFn with an equivalent fetch impl.
-vi.mock('./reactQueryHelper', () => ({
-  queryFn: (url: string) => async () => {
-    const response = await fetch(url);
-    return response.json();
-  },
-}));
-
 import {
   getTransactionTraceMetadataQueryOptions,
   useGetTransactionTraceMetadata,

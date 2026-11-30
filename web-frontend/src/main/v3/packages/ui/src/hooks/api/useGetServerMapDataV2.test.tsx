@@ -9,15 +9,6 @@ vi.mock('../searchParameters', () => ({
   useServerMapSearchParameters: vi.fn(),
 }));
 
-// reactQueryHelper transitively imports the ECharts (ESM) stack via ErrorToast,
-// which babel-jest does not transform. Mock queryFn with an equivalent fetch impl.
-vi.mock('./reactQueryHelper', () => ({
-  queryFn: (url: string) => async () => {
-    const response = await fetch(url);
-    return response.json();
-  },
-}));
-
 import { useServerMapSearchParameters } from '../searchParameters';
 import { useGetServerMapDataV2 } from './useGetServerMapDataV2';
 

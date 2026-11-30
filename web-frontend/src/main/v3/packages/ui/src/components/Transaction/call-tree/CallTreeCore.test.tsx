@@ -2,19 +2,6 @@ import { beforeAll, describe, expect, test, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { TransactionInfoType as TransactionInfo } from '@pinpoint-fe/ui/src/constants';
 
-// The ui lib barrel also loads the chart helpers, and echarts ships ESM only, which jest cannot
-// load. No chart is drawn here.
-vi.mock('echarts/core', () => ({ use: vi.fn() }));
-vi.mock('echarts/charts', () => ({}));
-vi.mock('echarts/components', () => ({}));
-vi.mock('echarts/renderers', () => ({}));
-vi.mock('echarts/features', () => ({}));
-
-// The code viewers reach the components barrel (through the copy button's toast), which loads
-// packages jest cannot parse. The SQL detail they draw is not under test.
-vi.mock('../../CollapsibleCodeViewer', () => ({ CollapsibleCodeViewer: () => null }));
-vi.mock('../../HighLightCode', () => ({ HighLightCode: () => null }));
-
 // jsdom has no layout, so the virtualizer would measure a 0px viewport and draw no rows.
 vi.mock('@tanstack/react-virtual', () => ({
   useVirtualizer: ({ count }: { count: number }) => ({
