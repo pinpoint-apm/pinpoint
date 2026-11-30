@@ -44,11 +44,7 @@ public class TraceIndexRowKeyEncoder implements RowKeyEncoder<SpanBo> {
 
     @Override
     public byte[] encodeRowKey(SpanBo span) {
-        final SpanOwner owner = span.getSpanOwner();
-        return encodeRowKey(hasher.getSaltKey().size(),
-                owner.getServiceUid().getUid(), owner.getApplicationName(), span.getApplicationServiceType(),
-                span.getCollectorAcceptTime(), owner.getAgentId(),
-                span.getSpanId(), span.getElapsed(), span.getErrCode());
+        return encodeRowKey(hasher.getSaltKey().size(), span);
     }
 
     @Override
