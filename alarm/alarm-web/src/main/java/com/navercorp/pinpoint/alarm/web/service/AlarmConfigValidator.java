@@ -92,7 +92,7 @@ class AlarmConfigValidator {
      * editing one back to the inherited value clears the override instead of freezing
      * a copy. Mirrors how {@code saveLocalConfig} drops an empty local config.
      */
-    void normalizeInheritedText(AlarmRuleV2 rule, AlarmTemplateItem templateItem) {
+    private void normalizeInheritedText(AlarmRuleV2 rule, AlarmTemplateItem templateItem) {
         if (templateItem == null) {
             return;
         }
@@ -118,7 +118,7 @@ class AlarmConfigValidator {
         roundUpIntervals(item);
     }
 
-    void validateItemConfig(AlarmTemplateItem item) {
+    private void validateItemConfig(AlarmTemplateItem item) {
         if (!StringUtils.hasText(item.getDataSource())) {
             throw new IllegalArgumentException("dataSource must not be blank");
         }
@@ -163,7 +163,7 @@ class AlarmConfigValidator {
         }
     }
 
-    void requireStandaloneConfig(AlarmRuleV2 rule) {
+    private void requireStandaloneConfig(AlarmRuleV2 rule) {
         if (!StringUtils.hasText(rule.getDataSource())) {
             throw new IllegalArgumentException("dataSource must not be blank");
         }
@@ -199,7 +199,7 @@ class AlarmConfigValidator {
         return categories.iterator().next();
     }
 
-    void validateConfig(String dataSource,
+    private void validateConfig(String dataSource,
                         AlarmCondition conditions,
                         List<AlarmFilter> filters) {
         AlarmDataSource resolved = dataSourceRegistry.get(dataSource);

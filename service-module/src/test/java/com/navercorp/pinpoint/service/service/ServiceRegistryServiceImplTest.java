@@ -11,11 +11,14 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DuplicateKeyException;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -159,7 +162,7 @@ class ServiceRegistryServiceImplTest {
     void deleteService_listenersRunBeforeServiceRow() {
         ServiceDeletionListener listener = mock(ServiceDeletionListener.class);
         ServiceRegistryServiceImpl service = new ServiceRegistryServiceImpl(
-                serviceRegistryDao, serviceUidGenerator, List.of(listener));
+                serviceRegistryDao, serviceUidGenerator, provider(listener));
         ServiceEntity existing = new ServiceEntity();
         existing.setUid(300);
         existing.setName("to-delete");
@@ -176,7 +179,7 @@ class ServiceRegistryServiceImplTest {
     void deleteService_listenerFailure_keepsService() {
         ServiceDeletionListener listener = mock(ServiceDeletionListener.class);
         ServiceRegistryServiceImpl service = new ServiceRegistryServiceImpl(
-                serviceRegistryDao, serviceUidGenerator, List.of(listener));
+                serviceRegistryDao, serviceUidGenerator, provider(listener));
         ServiceEntity existing = new ServiceEntity();
         existing.setUid(300);
         existing.setName("to-delete");
@@ -202,5 +205,10 @@ class ServiceRegistryServiceImplTest {
     void deleteService_nullName() {
         assertThatThrownBy(() -> serviceRegistryService.deleteService(null))
                 .isInstanceOf(NullPointerException.class);
+    }
+
+    private static ObjectProvider<ServiceDeletionListener> provider(ServiceDeletionListener listener) {
+        return new StaticListableBeanFactory(Map.of("listener", listener))
+                .getBeanProvider(ServiceDeletionListener.class);
     }
 }

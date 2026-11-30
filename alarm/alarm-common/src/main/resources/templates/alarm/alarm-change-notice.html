@@ -3,59 +3,59 @@
 <head>
     <title th:text="${notice.heading()}">Change</title>
 </head>
-<body style="margin:0;padding:0;background:#f1f5f9;font-family:Arial,sans-serif">
-<div style="max-width:600px;margin:24px auto;background:#fff;border-radius:8px;overflow:hidden;border:1px solid #e2e8f0">
+<body th:style="|margin:0;padding:0;background:${p.fill};font-family:Arial,sans-serif|">
+<div th:style="|max-width:600px;margin:24px auto;background:${p.white};border-radius:8px;overflow:hidden;border:1px solid ${p.border}|">
 
-    <div style="background:#469ae4;padding:14px 24px;text-align:left">
+    <div th:style="|background:${p.primary};padding:14px 24px;text-align:left|">
         <img th:if="${!logoDataUri.isBlank()}" th:src="${logoDataUri}" width="114" height="18" th:alt="${brandText}"
-             style="display:block;font-size:20px;font-weight:bold;color:#ffffff;font-family:Arial,sans-serif">
+             th:style="|display:block;font-size:20px;font-weight:bold;color:${p.white};font-family:Arial,sans-serif|">
         <span th:if="${logoDataUri.isBlank()}" th:text="${brandText}"
-              style="display:block;font-size:20px;font-weight:bold;color:#ffffff;font-family:Arial,sans-serif;line-height:18px"></span>
+              th:style="|display:block;font-size:20px;font-weight:bold;color:${p.white};font-family:Arial,sans-serif;line-height:18px|"></span>
     </div>
 
-    <div style="padding:20px 24px 12px 24px;border-bottom:1px solid #e2e8f0">
+    <div th:style="|padding:20px 24px 12px 24px;border-bottom:1px solid ${p.border}|">
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-            <span style="display:inline-block;background:#475569;color:#fff;font-size:11px;font-weight:bold;letter-spacing:1px;padding:3px 10px;border-radius:12px">CHANGE</span>
-            <span style="font-size:18px;font-weight:bold;color:#020817" th:text="${notice.heading()}"></span>
+            <span th:style="|display:inline-block;background:${p.change};color:${p.white};font-size:11px;font-weight:bold;letter-spacing:1px;padding:3px 10px;border-radius:12px|">CHANGE</span>
+            <span th:style="|font-size:18px;font-weight:bold;color:${p.foreground}|" th:text="${notice.heading()}"></span>
         </div>
-        <div style="color:#475569;font-size:13px;margin-top:6px" th:text="${notice.summary()}"></div>
+        <div th:style="|color:${p.textSecondary};font-size:13px;margin-top:6px|" th:text="${notice.summary()}"></div>
     </div>
 
     <div style="padding:24px">
 
         <table style="width:100%;border-collapse:collapse;font-size:14px">
             <tr th:each="fact : ${notice.facts()}">
-                <th scope="row" style="padding:6px 0;color:#64748b;width:130px;font-size:13px;font-weight:normal;text-align:left" th:text="${fact.label()}"></th>
-                <td style="padding:6px 0;font-size:13px;color:#0f172a" th:text="${fact.value()}"></td>
+                <th scope="row" th:style="|padding:6px 0;color:${p.muted};width:130px;font-size:13px;font-weight:normal;text-align:left|" th:text="${fact.label()}"></th>
+                <td th:style="|padding:6px 0;font-size:13px;color:${p.text}|" th:text="${fact.value()}"></td>
             </tr>
             <tr>
-                <th scope="row" style="padding:6px 0;color:#64748b;width:130px;font-size:13px;font-weight:normal;text-align:left">Changed by</th>
-                <td style="padding:6px 0;font-size:13px;color:#0f172a" th:text="${notice.changedBy()}"></td>
+                <th scope="row" th:style="|padding:6px 0;color:${p.muted};width:130px;font-size:13px;font-weight:normal;text-align:left|">Changed by</th>
+                <td th:style="|padding:6px 0;font-size:13px;color:${p.text}|" th:text="${notice.changedBy()}"></td>
             </tr>
             <tr>
-                <th scope="row" style="padding:6px 0;color:#64748b;width:130px;font-size:13px;font-weight:normal;text-align:left">Changed At</th>
-                <td style="padding:6px 0;font-size:13px;color:#0f172a" th:text="${changedAt}"></td>
+                <th scope="row" th:style="|padding:6px 0;color:${p.muted};width:130px;font-size:13px;font-weight:normal;text-align:left|">Changed At</th>
+                <td th:style="|padding:6px 0;font-size:13px;color:${p.text}|" th:text="${changedAt}"></td>
             </tr>
         </table>
 
         <div th:if="${!notice.changes().isEmpty()}" style="margin-top:20px">
-            <div style="font-size:12px;font-weight:bold;color:#475569;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px">What Changed</div>
-            <table style="width:100%;border-collapse:collapse;font-size:13px;background:#f8fafc;border-radius:6px;overflow:hidden">
+            <div th:style="|font-size:12px;font-weight:bold;color:${p.textSecondary};text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px|">What Changed</div>
+            <table th:style="|width:100%;border-collapse:collapse;font-size:13px;background:${p.subtleFill};border-radius:6px;overflow:hidden|">
                 <thead>
-                <tr style="background:#f1f5f9">
-                    <th style="text-align:left;padding:8px 12px;color:#334155">Item</th>
-                    <th style="text-align:left;padding:8px 12px;color:#334155">Before</th>
-                    <th style="text-align:left;padding:8px 12px;color:#334155">After</th>
+                <tr th:style="|background:${p.fill}|">
+                    <th th:style="|text-align:left;padding:8px 12px;color:${p.textStrong}|">Item</th>
+                    <th th:style="|text-align:left;padding:8px 12px;color:${p.textStrong}|">Before</th>
+                    <th th:style="|text-align:left;padding:8px 12px;color:${p.textStrong}|">After</th>
                 </tr>
                 </thead>
                 <tbody>
-                <tr th:each="change : ${notice.changes()}" style="border-top:1px solid #e2e8f0">
-                    <td style="padding:8px 12px;font-family:monospace;color:#0f172a" th:text="${change.item()}"></td>
-                    <td style="padding:8px 12px;color:#475569"
+                <tr th:each="change : ${notice.changes()}" th:style="|border-top:1px solid ${p.border}|">
+                    <td th:style="|padding:8px 12px;font-family:monospace;color:${p.text}|" th:text="${change.item()}"></td>
+                    <td th:style="|padding:8px 12px;color:${p.textSecondary}|"
                         th:text="${change.before() != null} ? ${change.before()} : '-'"></td>
-                    <td th:if="${change.before() != null}" style="padding:8px 12px;font-weight:bold;color:#020817"
+                    <td th:if="${change.before() != null}" th:style="|padding:8px 12px;font-weight:bold;color:${p.foreground}|"
                         th:text="${change.after()}"></td>
-                    <td th:if="${change.before() == null}" style="padding:8px 12px;color:#475569"
+                    <td th:if="${change.before() == null}" th:style="|padding:8px 12px;color:${p.textSecondary}|"
                         th:text="${change.after() != null} ? ${change.after()} : 'changed'"></td>
                 </tr>
                 </tbody>
@@ -64,8 +64,8 @@
 
     </div>
 
-    <div style="padding:16px 24px;background:#f8fafc;border-top:1px solid #e2e8f0">
-        <span style="font-size:12px;color:#64748b" th:text="${notice.footer()}"></span>
+    <div th:style="|padding:16px 24px;background:${p.subtleFill};border-top:1px solid ${p.border}|">
+        <span th:style="|font-size:12px;color:${p.muted}|" th:text="${notice.footer()}"></span>
     </div>
 
 </div>

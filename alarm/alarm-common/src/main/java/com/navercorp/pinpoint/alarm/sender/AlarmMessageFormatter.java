@@ -402,6 +402,7 @@ public class AlarmMessageFormatter {
 
         Context context = new Context();
         context.setVariable("logoDataUri", logoDataUri);
+        context.setVariable("p", AlarmEmailPalette.WEB);
         context.setVariable("brandText", BRAND_TEXT);
         context.setVariable("severityColor", severityColor(rule.getSeverity()));
         context.setVariable("severityName", rule.getSeverity() != null ? rule.getSeverity().name() : "UNKNOWN");
@@ -424,6 +425,7 @@ public class AlarmMessageFormatter {
     public String formatChangeNoticeHtml(AlarmChangeNotice notice) {
         Context context = new Context();
         context.setVariable("logoDataUri", logoDataUri);
+        context.setVariable("p", AlarmEmailPalette.WEB);
         context.setVariable("brandText", BRAND_TEXT);
         context.setVariable("notice", notice);
         context.setVariable("changedAt",
@@ -564,11 +566,11 @@ public class AlarmMessageFormatter {
 
     private static String severityColor(AlarmSeverity severity) {
         if (severity == null) {
-            return "#546e7a";
+            return AlarmEmailPalette.WEB.unknown();
         }
         return switch (severity) {
-            case CRITICAL -> "#b20011";
-            case WARNING -> "#ff9800";
+            case CRITICAL -> AlarmEmailPalette.WEB.critical();
+            case WARNING -> AlarmEmailPalette.WEB.warning();
         };
     }
 

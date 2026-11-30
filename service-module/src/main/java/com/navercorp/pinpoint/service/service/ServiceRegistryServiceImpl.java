@@ -7,8 +7,9 @@ import com.navercorp.pinpoint.service.dao.ServiceRegistryDao;
 import com.navercorp.pinpoint.common.server.uid.Service;
 import com.navercorp.pinpoint.service.dao.dto.ServiceEntity;
 import org.jspecify.annotations.NonNull;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.context.annotation.Lazy;
+import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.resilience.annotation.Retryable;
@@ -23,21 +24,22 @@ public class ServiceRegistryServiceImpl implements ServiceRegistryService {
 
     private final ServiceRegistryDao serviceRegistryDao;
     private final IdGenerator<ServiceUid> serviceUidGenerator;
-    private final List<ServiceDeletionListener> serviceDeletionListeners;
+    private final ObjectProvider<ServiceDeletionListener> serviceDeletionListeners;
 
     public ServiceRegistryServiceImpl(ServiceRegistryDao serviceRegistryDao,
                                       IdGenerator<ServiceUid> serviceUidGenerator) {
-        this(serviceRegistryDao, serviceUidGenerator, List.of());
+        this(serviceRegistryDao, serviceUidGenerator,
+                new StaticListableBeanFactory().getBeanProvider(ServiceDeletionListener.class));
     }
 
     @Autowired
     public ServiceRegistryServiceImpl(ServiceRegistryDao serviceRegistryDao,
                                       IdGenerator<ServiceUid> serviceUidGenerator,
-                                      @Lazy List<ServiceDeletionListener> serviceDeletionListeners) {
+                                      ObjectProvider<ServiceDeletionListener> serviceDeletionListeners) {
         this.serviceRegistryDao = Objects.requireNonNull(serviceRegistryDao, "serviceRegistryDao");
         this.serviceUidGenerator = Objects.requireNonNull(serviceUidGenerator, "serviceUidGenerator");
-        // Listeners reach back to this service through their own dependencies, so the
-        // lazy list resolves them on first delete instead of at construction.
+        // Listeners reach back to this service through their own dependencies, so they are
+        // looked up at delete time instead of at construction.
         this.serviceDeletionListeners = Objects.requireNonNull(serviceDeletionListeners, "serviceDeletionListeners");
     }
 
@@ -108,9 +110,7 @@ public class ServiceRegistryServiceImpl implements ServiceRegistryService {
             return;
         }
         Service deleted = toService(service);
-        for (ServiceDeletionListener listener : serviceDeletionListeners) {
-            listener.onServiceDelete(deleted);
-        }
+        serviceDeletionListeners.orderedStream().forEach(listener -> listener.onServiceDelete(deleted));
         serviceRegistryDao.deleteService(service.getUid());
     }
 
