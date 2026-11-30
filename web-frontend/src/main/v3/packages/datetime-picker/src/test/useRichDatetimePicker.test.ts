@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { useRichDatetimePicker } from '../components/hooks/useRichDatetimePicker';
 import { subMinutes, addDays } from 'date-fns';
@@ -7,16 +8,16 @@ import { SEAM_TOKEN } from '../constants/patterns';
 import { getZonedEndOfDay, getZonedStartOfDay, setZonedTimeOfDay } from '../utils/date';
 
 // Mock dependencies
-jest.mock('../utils/useCaptureKeydown', () => ({
-  useCaptureKeydown: jest.fn(),
+vi.mock('../utils/useCaptureKeydown', () => ({
+  useCaptureKeydown: vi.fn(),
 }));
 
-jest.mock('usehooks-ts', () => ({
-  useOnClickOutside: jest.fn(),
+vi.mock('usehooks-ts', () => ({
+  useOnClickOutside: vi.fn(),
 }));
 
-jest.mock('../utils/useUpdateEffect', () => ({
-  useUpdateEffect: jest.fn(),
+vi.mock('../utils/useUpdateEffect', () => ({
+  useUpdateEffect: vi.fn(),
 }));
 
 describe('useRichDatetimePicker', () => {
@@ -25,12 +26,12 @@ describe('useRichDatetimePicker', () => {
   const now = new Date();
   const startDate = subMinutes(now, 5);
   const endDate = now;
-  const mockGetFormattedDate = jest.fn((from: Date, to: Date) => {
+  const mockGetFormattedDate = vi.fn((from: Date, to: Date) => {
     return `${from.toISOString()} ${SEAM_TOKEN} ${to.toISOString()}`;
   });
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   describe('초기화', () => {
@@ -144,7 +145,7 @@ describe('useRichDatetimePicker', () => {
 
   describe('handleDraftDatePickerChange (draft만 갱신)', () => {
     it('draft만 갱신하고 커밋값(from/to)/onChange/open은 건드리지 않아야 함', () => {
-      const onChangeMock = jest.fn();
+      const onChangeMock = vi.fn();
       const { result } = renderHook(() =>
         useRichDatetimePicker({
           defaultOpen: true,
@@ -217,7 +218,7 @@ describe('useRichDatetimePicker', () => {
 
   describe('handleApply (draft 커밋)', () => {
     it('draft를 커밋하고 onChange 호출 후 닫아야 함', () => {
-      const onChangeMock = jest.fn();
+      const onChangeMock = vi.fn();
       const { result } = renderHook(() =>
         useRichDatetimePicker({
           defaultOpen: true,
@@ -247,7 +248,7 @@ describe('useRichDatetimePicker', () => {
     });
 
     it('start만 선택된 draft는 end를 그 날의 끝으로 보정해 커밋해야 함', () => {
-      const onChangeMock = jest.fn();
+      const onChangeMock = vi.fn();
       const { result } = renderHook(() =>
         useRichDatetimePicker({
           defaultOpen: true,
@@ -309,8 +310,8 @@ describe('useRichDatetimePicker', () => {
     });
 
     it('validateDatePickerRange가 false면 커밋하지 않아야 함', () => {
-      const validateDatePickerRangeMock = jest.fn(() => false);
-      const onChangeMock = jest.fn();
+      const validateDatePickerRangeMock = vi.fn(() => false);
+      const onChangeMock = vi.fn();
       const { result } = renderHook(() =>
         useRichDatetimePicker({
           defaultOpen: true,
@@ -354,7 +355,7 @@ describe('useRichDatetimePicker', () => {
     const day = (iso: string) => getZonedStartOfDay(new Date(iso), TZ);
 
     it('드래프트가 없으면 empty 사유를 남기고 패널을 유지해야 함', () => {
-      const onChangeMock = jest.fn();
+      const onChangeMock = vi.fn();
       const { result } = renderHook(() =>
         useRichDatetimePicker({ ...base, onChange: onChangeMock }),
       );
@@ -369,7 +370,7 @@ describe('useRichDatetimePicker', () => {
     });
 
     it('시작이 종료보다 늦으면 reversed로 막아야 함', () => {
-      const onChangeMock = jest.fn();
+      const onChangeMock = vi.fn();
       const { result } = renderWithDraft({ ...base, onChange: onChangeMock }, [
         day('2026-07-20T00:00:00Z'),
         getZonedEndOfDay(day('2026-07-10T00:00:00Z'), TZ),
@@ -385,7 +386,7 @@ describe('useRichDatetimePicker', () => {
     });
 
     it('minDate 밖이면 out-of-bounds로 막아야 함', () => {
-      const onChangeMock = jest.fn();
+      const onChangeMock = vi.fn();
       const { result } = renderWithDraft(
         { ...base, minDate: day('2026-07-15T00:00:00Z'), onChange: onChangeMock },
         [day('2026-07-10T00:00:00Z'), getZonedEndOfDay(day('2026-07-20T00:00:00Z'), TZ)],
@@ -400,7 +401,7 @@ describe('useRichDatetimePicker', () => {
     });
 
     it('내장 검증이 consumer 검증보다 먼저 돈다', () => {
-      const validate = jest.fn(() => true);
+      const validate = vi.fn(() => true);
       const { result } = renderWithDraft({ ...base, validateDatePickerRange: validate }, [
         day('2026-07-20T00:00:00Z'),
         getZonedEndOfDay(day('2026-07-10T00:00:00Z'), TZ),
@@ -479,7 +480,7 @@ describe('useRichDatetimePicker', () => {
     });
 
     it('퀵레인지도 consumer 검증에 걸리면 커밋하지 않아야 함', () => {
-      const onChangeMock = jest.fn();
+      const onChangeMock = vi.fn();
       const { result } = renderHook(() =>
         useRichDatetimePicker({
           ...base,
@@ -501,7 +502,7 @@ describe('useRichDatetimePicker', () => {
     });
 
     it('퀵레인지에는 내장 min/max 검증을 걸지 않는다', () => {
-      const onChangeMock = jest.fn();
+      const onChangeMock = vi.fn();
       const { result } = renderHook(() =>
         useRichDatetimePicker({
           ...base,
@@ -547,7 +548,7 @@ describe('useRichDatetimePicker', () => {
 
   describe('handlePanelChange', () => {
     it('패널을 닫고 onChange를 호출해야 함', () => {
-      const onChangeMock = jest.fn();
+      const onChangeMock = vi.fn();
       const { result } = renderHook(() =>
         useRichDatetimePicker({
           onChange: onChangeMock,

@@ -22,7 +22,7 @@
     "noFallthroughCasesInSwitch": true,
 
     /* */
-    "types": ["vite-plugin-svgr/client", "jest", "node"],
+    "types": ["vite-plugin-svgr/client", "node"],
     "esModuleInterop": true
   },
   "include": ["src"],

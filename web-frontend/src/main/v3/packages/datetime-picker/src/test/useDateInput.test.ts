@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { useDateInput } from '../components/hooks/useDateInput';
 import { subMinutes, addDays } from 'date-fns';
@@ -67,7 +68,7 @@ describe('useDateInput', () => {
   const changeEvent = (value: string) =>
     ({ target: { value } }) as React.ChangeEvent<HTMLInputElement>;
 
-  const enterEvent = { code: 'Enter', preventDefault: jest.fn() } as unknown as React.KeyboardEvent;
+  const enterEvent = { code: 'Enter', preventDefault: vi.fn() } as unknown as React.KeyboardEvent;
 
   const type = (result: { current: ReturnType<typeof useDateInput> }, value: string) =>
     act(() => {
@@ -134,7 +135,7 @@ describe('useDateInput', () => {
 
   describe('handleKeyDownInput', () => {
     it('Enter 키가 눌리고 입력이 유효하면 onChange를 호출해야 함', () => {
-      const onChangeMock = jest.fn();
+      const onChangeMock = vi.fn();
       const { result } = renderHook(() => useDateInput(defaultParams));
 
       type(result, '45m');
@@ -148,7 +149,7 @@ describe('useDateInput', () => {
     });
 
     it('커밋 텍스트는 trim된 문자열이어야 함 (검증 대상과 동일)', () => {
-      const onChangeMock = jest.fn();
+      const onChangeMock = vi.fn();
       const { result } = renderHook(() => useDateInput(defaultParams));
 
       type(result, '  45m  ');
@@ -162,7 +163,7 @@ describe('useDateInput', () => {
     });
 
     it('입력이 유효하지 않으면 onChange를 호출하지 않아야 함', () => {
-      const onChangeMock = jest.fn();
+      const onChangeMock = vi.fn();
       const { result } = renderHook(() => useDateInput(defaultParams));
 
       type(result, 'invalid input');
@@ -176,7 +177,7 @@ describe('useDateInput', () => {
     });
 
     it('빈 입력으로 커밋하려 하면 empty로 막아야 함', () => {
-      const onChangeMock = jest.fn();
+      const onChangeMock = vi.fn();
       const { result } = renderHook(() => useDateInput(defaultParams));
 
       act(() => {
@@ -188,7 +189,7 @@ describe('useDateInput', () => {
     });
 
     it('Enter 키가 아니면 false를 반환해야 함', () => {
-      const onChangeMock = jest.fn();
+      const onChangeMock = vi.fn();
       const { result } = renderHook(() => useDateInput(defaultParams));
 
       const spaceEvent = { code: 'Space' } as unknown as React.KeyboardEvent;
