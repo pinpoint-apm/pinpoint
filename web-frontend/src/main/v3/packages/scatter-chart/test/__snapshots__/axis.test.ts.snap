@@ -1,6 +1,6 @@
-// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`Test for Axis should check axis options are setted by setOption  1`] = `
+exports[`Test for Axis > should check axis options are setted by setOption  1`] = `
 [
   {
     "props": {
@@ -376,7 +376,7 @@ exports[`Test for Axis should check axis options are setted by setOption  1`] = 
 ]
 `;
 
-exports[`Test for Axis should check axis options are setted by setOption  2`] = `
+exports[`Test for Axis > should check axis options are setted by setOption  2`] = `
 [
   {
     "props": {
@@ -3300,7 +3300,7 @@ exports[`Test for Axis should check axis options are setted by setOption  2`] = 
 ]
 `;
 
-exports[`Test for Axis should check axis options are setted by setOption  3`] = `
+exports[`Test for Axis > should check axis options are setted by setOption  3`] = `
 [
   {
     "props": {
@@ -5962,7 +5962,7 @@ exports[`Test for Axis should check axis options are setted by setOption  3`] = 
 ]
 `;
 
-exports[`Test for Axis should check axis options are setted by setOption  4`] = `
+exports[`Test for Axis > should check axis options are setted by setOption  4`] = `
 [
   {
     "props": {
@@ -11717,7 +11717,7 @@ exports[`Test for Axis should check axis options are setted by setOption  4`] = 
 ]
 `;
 
-exports[`Test for Axis should check axis options are setted by setOption  5`] = `
+exports[`Test for Axis > should check axis options are setted by setOption  5`] = `
 [
   {
     "props": {
@@ -12093,7 +12093,7 @@ exports[`Test for Axis should check axis options are setted by setOption  5`] = 
 ]
 `;
 
-exports[`Test for Axis should check initOption is setted 1`] = `
+exports[`Test for Axis > should check initOption is setted 1`] = `
 [
   {
     "props": {
@@ -12291,7 +12291,7 @@ exports[`Test for Axis should check initOption is setted 1`] = `
 ]
 `;
 
-exports[`Test for Axis should check initOption is setted 2`] = `
+exports[`Test for Axis > should check initOption is setted 2`] = `
 [
   {
     "props": {
@@ -13749,7 +13749,7 @@ exports[`Test for Axis should check initOption is setted 2`] = `
 ]
 `;
 
-exports[`Test for Axis should check initOption is setted 3`] = `
+exports[`Test for Axis > should check initOption is setted 3`] = `
 [
   {
     "props": {
@@ -15076,7 +15076,7 @@ exports[`Test for Axis should check initOption is setted 3`] = `
 ]
 `;
 
-exports[`Test for Axis should check initOption is setted 4`] = `
+exports[`Test for Axis > should check initOption is setted 4`] = `
 [
   {
     "props": {
@@ -18537,7 +18537,7 @@ exports[`Test for Axis should check initOption is setted 4`] = `
 ]
 `;
 
-exports[`Test for Axis should check initOption is setted 5`] = `
+exports[`Test for Axis > should check initOption is setted 5`] = `
 [
   {
     "props": {

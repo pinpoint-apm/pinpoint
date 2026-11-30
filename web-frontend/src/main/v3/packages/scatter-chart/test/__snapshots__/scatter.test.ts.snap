@@ -1,6 +1,6 @@
-// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`Test for Scatter Test for Scatter Method should check data rendered by \`render\` method 1`] = `
+exports[`Test for Scatter > Test for Scatter Method > should check data rendered by \`render\` method 1`] = `
 [
   {
     "props": {
@@ -376,7 +376,7 @@ exports[`Test for Scatter Test for Scatter Method should check data rendered by 
 ]
 `;
 
-exports[`Test for Scatter Test for Scatter Method should check data rendered by \`render\` method with append flag is true 1`] = `
+exports[`Test for Scatter > Test for Scatter Method > should check data rendered by \`render\` method with append flag is true 1`] = `
 [
   {
     "props": {
