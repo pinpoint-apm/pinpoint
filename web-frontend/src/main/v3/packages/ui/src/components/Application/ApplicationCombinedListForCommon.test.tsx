@@ -1,12 +1,13 @@
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { ApplicationType } from '@pinpoint-fe/ui/src/constants';
 
-const mockIsDefaultService = jest.fn();
-const mockOnClickApplication = jest.fn();
+const mockIsDefaultService = vi.fn();
+const mockOnClickApplication = vi.fn();
 let mockToastCount = 0;
-const mockToast = jest.fn((_props: unknown) => ({ id: `toast-${++mockToastCount}` }));
-const mockDismiss = jest.fn();
+const mockToast = vi.fn((_props: unknown) => ({ id: `toast-${++mockToastCount}` }));
+const mockDismiss = vi.fn();
 
 type ChildrenProps = { children?: React.ReactNode };
 type ListMockProps = {
@@ -16,36 +17,36 @@ type ListMockProps = {
   onMouseEnter?: (index: number, application: ApplicationType) => void;
 };
 
-jest.mock('@pinpoint-fe/ui/src/hooks', () => ({
+vi.mock('@pinpoint-fe/ui/src/hooks', () => ({
   useIsDefaultService: () => mockIsDefaultService(),
 }));
 
-jest.mock('@pinpoint-fe/ui/src/lib', () => ({
+vi.mock('@pinpoint-fe/ui/src/lib', () => ({
   useToast: () => ({ toast: mockToast, dismiss: mockDismiss }),
 }));
 
-jest.mock('i18next', () => ({
+vi.mock('i18next', () => ({
   t: (key: string) => key,
 }));
 
 // 별(★)은 아이콘이라 텍스트로 찾을 수 없다. 개수를 셀 수 있게 표식만 남긴다.
-jest.mock('react-icons/lu', () => ({
+vi.mock('react-icons/lu', () => ({
   LuStar: () => <span data-testid="star" />,
   LuStarOff: () => <span data-testid="star-off" />,
 }));
 
-jest.mock('./ServerIcon', () => ({
+vi.mock('./ServerIcon', () => ({
   ServerIcon: () => null,
 }));
 
-jest.mock('../ui/toaster', () => ({
+vi.mock('../ui/toaster', () => ({
   Toaster: () => null,
 }));
 
 // 팝오버는 열림 상태를 관리할 뿐이라 이 테스트의 관심사가 아니다. 내용은 항상 그린다.
 // 키보드 이벤트는 팝오버 본문에서 받으므로 그 핸들러만 그대로 잇는다.
 // 닫힘은 바깥 클릭 대신 버튼 하나로 흉내 낸다.
-jest.mock('../ui', () => ({
+vi.mock('../ui', () => ({
   Popover: ({
     children,
     onOpenChange,
@@ -72,7 +73,7 @@ jest.mock('../ui', () => ({
   Separator: () => <hr />,
 }));
 
-jest.mock('../VirtualList', () => ({
+vi.mock('../VirtualList', () => ({
   ListItemSkeleton: () => null,
   VirtualSearchList: ({
     children,
@@ -83,8 +84,8 @@ jest.mock('../VirtualList', () => ({
 
 // 가상 목록은 화면 크기에 기대므로, 받은 항목을 그대로 펼치는 것으로 대신한다.
 // 걸러진 결과를 부모에게 돌려주는 것까지 흉내 낸다 — 키보드 선택이 그 결과를 읽기 때문이다.
-jest.mock('./ApplicationList', () => {
-  const { useEffect } = jest.requireActual('react') as typeof import('react');
+vi.mock('./ApplicationList', async () => {
+  const { useEffect } = await vi.importActual<typeof import('react')>('react');
 
   const APPLICATION_LIST: ApplicationType[] = [
     { applicationName: 'app-in-list', serviceType: 'SPRING_BOOT', code: 1210 },
@@ -157,7 +158,7 @@ const getPopoverContent = () => screen.getByTestId('popover-content');
 
 describe('ApplicationCombinedListForCommon favorite list', () => {
   afterEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   // DEFAULT service는 기존 동작 그대로다.

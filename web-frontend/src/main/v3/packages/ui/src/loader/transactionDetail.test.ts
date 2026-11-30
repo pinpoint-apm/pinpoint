@@ -1,20 +1,21 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { makeArgs } from './__fixtures__/loaderArgs';
 import { transactionDetailRouteLoader } from './transactionDetail';
 import { APP_PATH } from '@pinpoint-fe/ui/src/constants';
 
-jest.mock('react-router', () => ({
+vi.mock('react-router', async (importOriginal) => ({
   // 경로에서 serviceName을 읽을 때 라우트 매칭(`matchRoutes`)을 쓰므로 실제 모듈을 둔다.
-  ...jest.requireActual('react-router'),
+  ...(await importOriginal<typeof import('react-router')>()),
   redirect: (url: string) => ({ __isRedirect: true, url }),
 }));
 
 describe('transactionDetailRouteLoader', () => {
   beforeEach(() => {
-    jest.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   test('returns null when no application param is provided', () => {

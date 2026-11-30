@@ -1,16 +1,17 @@
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { getDefaultStore } from 'jotai';
 import { forbiddenPathAtom, markCurrentPathForbiddenAtom } from '@pinpoint-fe/ui/src/atoms';
 import { enterForbiddenNotice } from '../api/reactQueryHelper';
 import { useIsForbiddenPath } from './useIsForbiddenPath';
 
-const mockLeaveNotice = jest.fn();
-jest.mock('../api/reactQueryHelper', () => ({
-  enterForbiddenNotice: jest.fn(() => mockLeaveNotice),
+const mockLeaveNotice = vi.fn();
+vi.mock('../api/reactQueryHelper', () => ({
+  enterForbiddenNotice: vi.fn(() => mockLeaveNotice),
 }));
 
-jest.mock('react-router', () => ({
-  ...jest.requireActual('react-router'),
+vi.mock('react-router', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('react-router')>()),
   // 경로 변경을 구독하는 용도로만 쓰이므로 판정에는 관여하지 않는다(판정은 getCurrentRouterPath).
   useLocation: () => ({ pathname: globalThis.location.pathname }),
 }));
@@ -66,7 +67,7 @@ describe('useIsForbiddenPath', () => {
   // 안내가 떠 있는 동안 아무도 보지 않는 403 조회를 치운다. 그래야 같은 조회를 쓰는 다음 화면이
   // 캐시의 에러를 그대로 받지 않고 다시 묻는다. 안내가 사라지면 그 표시도 거둔다.
   test('enters the notice while the page shows it, and leaves it on unmount', () => {
-    jest.mocked(enterForbiddenNotice).mockClear();
+    vi.mocked(enterForbiddenNotice).mockClear();
     mockLeaveNotice.mockClear();
 
     renderAt('/inspector/app-name@TOMCAT');

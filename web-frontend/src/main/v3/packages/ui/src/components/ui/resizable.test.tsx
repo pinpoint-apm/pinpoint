@@ -1,3 +1,4 @@
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 /**
  * ResizablePanelGroup / ResizablePanel / ResizableHandle 의 동작 테스트.
  *
@@ -15,7 +16,7 @@ import {
   toPanelPercent,
 } from './resizableElements';
 
-jest.mock('../../lib', () => ({
+vi.mock('../../lib', () => ({
   cn: (...args: unknown[]) => args.filter((a) => typeof a === 'string').join(' '),
 }));
 

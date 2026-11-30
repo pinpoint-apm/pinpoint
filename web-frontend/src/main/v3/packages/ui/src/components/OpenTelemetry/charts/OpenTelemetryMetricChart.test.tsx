@@ -1,23 +1,24 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { Chart, MetricValue, MetricValueGroup } from '@pinpoint-fe/ui/src/constants';
 import { CHART_SERIES_COLORS } from '../../../lib/colors';
 
 // echarts 자체와 인스턴스 라이프사이클 훅은 모킹해, OpenTelemetryMetricChart 가 chart.setOption 에
 // 넘기는 옵션(순수 변환 로직)만 검증한다. (실제 렌더/canvas 는 이 테스트의 관심사가 아니다)
-const mockSetOption = jest.fn();
+const mockSetOption = vi.fn();
 const mockChartRef = { current: null as HTMLDivElement | null };
 const mockChartInstanceRef = { current: { setOption: mockSetOption } };
 
-jest.mock('echarts/core', () => ({ use: jest.fn() }));
-jest.mock('echarts/charts', () => ({ BarChart: {}, LineChart: {} }));
-jest.mock('echarts/components', () => ({
+vi.mock('echarts/core', () => ({ use: vi.fn() }));
+vi.mock('echarts/charts', () => ({ BarChart: {}, LineChart: {} }));
+vi.mock('echarts/components', () => ({
   GridComponent: {},
   TooltipComponent: {},
   LegendComponent: {},
   GraphicComponent: {},
 }));
-jest.mock('echarts/renderers', () => ({ CanvasRenderer: {} }));
-jest.mock('../../../lib/charts/useEChartsInstance', () => ({
+vi.mock('echarts/renderers', () => ({ CanvasRenderer: {} }));
+vi.mock('../../../lib/charts/useEChartsInstance', () => ({
   useEChartsInstance: () => ({
     chartRef: mockChartRef,
     chartInstanceRef: mockChartInstanceRef,

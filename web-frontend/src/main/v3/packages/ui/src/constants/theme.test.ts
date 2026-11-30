@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { colors, screenPixels, screens, toPixels } from './theme';
 
 describe('toPixels', () => {

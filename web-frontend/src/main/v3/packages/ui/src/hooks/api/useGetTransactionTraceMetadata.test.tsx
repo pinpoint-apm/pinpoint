@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, test, vi, type Mock } from 'vitest';
 import React from 'react';
 import { renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -5,7 +6,7 @@ import { END_POINTS } from '@pinpoint-fe/ui/src/constants';
 
 // reactQueryHelper transitively imports the ECharts (ESM) stack via ErrorToast,
 // which babel-jest does not transform. Mock queryFn with an equivalent fetch impl.
-jest.mock('./reactQueryHelper', () => ({
+vi.mock('./reactQueryHelper', () => ({
   queryFn: (url: string) => async () => {
     const response = await fetch(url);
     return response.json();
@@ -28,11 +29,11 @@ const createWrapper = () => {
 
 describe('useGetTransactionTraceMetadata', () => {
   beforeEach(() => {
-    global.fetch = jest.fn();
+    global.fetch = vi.fn();
   });
 
   afterEach(() => {
-    jest.resetAllMocks();
+    vi.resetAllMocks();
   });
 
   test('should fetch metadata by traceId when traceId is provided', async () => {
@@ -41,7 +42,7 @@ describe('useGetTransactionTraceMetadata', () => {
       complete: true,
       resultFrom: 0,
     };
-    (global.fetch as jest.Mock).mockResolvedValueOnce({
+    (global.fetch as Mock).mockResolvedValueOnce({
       ok: true,
       json: async () => response,
     });
@@ -52,7 +53,7 @@ describe('useGetTransactionTraceMetadata', () => {
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data).toEqual(response);
-    const [url] = (global.fetch as jest.Mock).mock.calls[0];
+    const [url] = (global.fetch as Mock).mock.calls[0];
     expect(url).toBe(`${END_POINTS.TRANSACTION_TRACE_METADATA}?traceId=t1`);
   });
 

@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, test, vi, type Mock } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import { getDefaultStore } from 'jotai';
 import { serverMapDataAtom } from '@pinpoint-fe/ui/src/atoms';
@@ -31,16 +32,16 @@ const apply = (serviceName?: string) => {
 
   result.current([nodeFilterState]);
 
-  return (window.open as jest.Mock).mock.calls[0][0] as string;
+  return (window.open as Mock).mock.calls[0][0] as string;
 };
 
 describe('useFilterWizardOnClickApply', () => {
   beforeEach(() => {
-    window.open = jest.fn();
+    window.open = vi.fn();
   });
 
   afterEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     act(() => getDefaultStore().set(serverMapDataAtom, undefined));
   });
 
@@ -126,7 +127,7 @@ describe('useFilterWizardOnClickApply', () => {
 
       result.current([linkFilterState]);
 
-      return (window.open as jest.Mock).mock.calls[0][0] as string;
+      return (window.open as Mock).mock.calls[0][0] as string;
     };
 
     test('picks the source application and carries the hint (servermap, 2-part key)', () => {
@@ -154,8 +155,8 @@ describe('useFilterWizardOnClickApply', () => {
       setLink('FRONT^TOMCAT~ACL-PORTAL-DEV^SPRING_BOOT');
       const serverMapUrl = applyLinkFilter();
 
-      jest.clearAllMocks();
-      window.open = jest.fn();
+      vi.clearAllMocks();
+      window.open = vi.fn();
 
       setLink('DEFAULT^FRONT^TOMCAT~DEFAULT^ACL-PORTAL-DEV^SPRING_BOOT');
       const serviceMapUrl = applyLinkFilter('DEFAULT');
@@ -219,7 +220,7 @@ describe('useFilterWizardOnClickApply', () => {
       },
     ]);
 
-    const url = (window.open as jest.Mock).mock.calls[0][0] as string;
+    const url = (window.open as Mock).mock.calls[0][0] as string;
     expect(url.startsWith('/filteredMap/demo-shop-front/Shopping-Api@SPRING_BOOT?')).toBe(true);
     expect(url).toContain('%22fs%22:%22demo-shop-front%22');
     expect(url).toContain('%22ts%22:%22demo-shop-commerce%22');

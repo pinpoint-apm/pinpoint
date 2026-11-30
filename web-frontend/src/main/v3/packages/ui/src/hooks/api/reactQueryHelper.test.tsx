@@ -1,15 +1,18 @@
+import { beforeEach, describe, expect, test, vi, type Mock } from 'vitest';
 import type { Query } from '@tanstack/react-query';
 
 // ErrorToast transitively pulls the ECharts (ESM) stack that babel-jest does not
 // transform, so stub it out. These mocks must run before reactQueryHelper (and the
 // mocked react-toastify) are imported, so those imports are placed after them.
-jest.mock('../../components/Error/ErrorToast', () => ({ ErrorToast: () => null }));
-jest.mock('react-toastify', () => ({ toast: { error: jest.fn() } }));
-jest.mock('@pinpoint-fe/ui/src/atoms', () => {
+vi.mock('../../components/Error/ErrorToast', () => ({ ErrorToast: () => null }));
+vi.mock('react-toastify', () => ({ toast: { error: vi.fn() } }));
+vi.mock('@pinpoint-fe/ui/src/atoms', async () => {
   // serviceNameFetchInterceptor가 읽는 atom들도 함께 제공해야 한다(실제 atom이어야 store 읽기가 동작).
-  const { atom } = require('jotai');
+  const { atom } = await vi.importActual<typeof import('jotai')>('jotai');
   // 권한 아톰은 판정 규칙(경로 도장)까지 검증 대상이므로 실제 모듈을 그대로 쓴다.
-  const permission = jest.requireActual('@pinpoint-fe/ui/src/atoms/permission');
+  const permission = await vi.importActual<typeof import('@pinpoint-fe/ui/src/atoms/permission')>(
+    '@pinpoint-fe/ui/src/atoms/permission',
+  );
   return {
     ...permission,
     toastCountAtom: atom(0),
@@ -71,14 +74,14 @@ const cachedQuery = (queryKey: unknown[], observers: number) => {
 
 describe('reactQueryHelper global query error handling', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   test('shows a global error toast for a failed query', () => {
     handleGlobalQueryError(new Error('boom'), makeQuery({ queryHash: 'hash-1' }));
 
     expect(toast.error).toHaveBeenCalledTimes(1);
-    const options = (toast.error as jest.Mock).mock.calls[0][1];
+    const options = (toast.error as Mock).mock.calls[0][1];
     // toastId is keyed on the query hash so repeated polling failures dedupe instead of stacking.
     expect(options.toastId).toBe('hash-1');
     expect(options.autoClose).toBe(false);
@@ -99,7 +102,7 @@ describe('reactQueryHelper global query error handling', () => {
   test('showGlobalErrorToast forwards the toastId option', () => {
     showGlobalErrorToast(new Error('x'), { toastId: 'abc' });
 
-    expect((toast.error as jest.Mock).mock.calls[0][1].toastId).toBe('abc');
+    expect((toast.error as Mock).mock.calls[0][1].toastId).toBe('abc');
   });
 });
 
@@ -139,7 +142,7 @@ describe('page level 403', () => {
   const store = getDefaultStore();
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     store.set(forbiddenPathAtom, undefined);
     window.history.replaceState({}, '', '/inspector/app-name@TOMCAT');
   });
@@ -353,7 +356,7 @@ describe('retryUnlessForbidden', () => {
 });
 
 describe('queryFn', () => {
-  const fetchMock = jest.fn(() =>
+  const fetchMock = vi.fn(() =>
     Promise.resolve({ ok: true, json: () => Promise.resolve({}) } as Response),
   );
 
@@ -379,7 +382,7 @@ describe('queryFn', () => {
 });
 
 describe('request / requestJson', () => {
-  const fetchMock = jest.fn();
+  const fetchMock = vi.fn();
 
   beforeEach(() => {
     fetchMock.mockReset();
@@ -388,7 +391,7 @@ describe('request / requestJson', () => {
 
   // body가 없는 성공 응답(DELETE 등)도 있으므로 request는 body를 읽지 않는다.
   test('request resolves with the response without reading the body', async () => {
-    const json = jest.fn();
+    const json = vi.fn();
     const response = { ok: true, status: 204, json } as unknown as Response;
     fetchMock.mockResolvedValueOnce(response);
 

@@ -1,31 +1,32 @@
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { AlarmV2Template } from '@pinpoint-fe/ui/src/constants/types';
 import { useAlarmV2RuleSave, useAlarmV2TemplateSave } from './useAlarmV2Saves';
 
 /** When a bundle save stops to ask, and what it does once it runs. */
 
-jest.mock('react-i18next', () => ({
+vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
 
-const mockToast = { success: jest.fn(), error: jest.fn() };
-jest.mock('@pinpoint-fe/ui/src/components/Toast', () => ({
+const mockToast = { success: vi.fn(), error: vi.fn() };
+vi.mock('@pinpoint-fe/ui/src/components/Toast', () => ({
   useReactToastifyToast: () => mockToast,
 }));
 
-const mockNavigate = jest.fn();
-jest.mock('react-router', () => ({ useNavigate: () => mockNavigate }));
+const mockNavigate = vi.fn();
+vi.mock('react-router', () => ({ useNavigate: () => mockNavigate }));
 
-const mockInvalidateQueries = jest.fn().mockResolvedValue(undefined);
-jest.mock('@tanstack/react-query', () => ({
+const mockInvalidateQueries = vi.fn().mockResolvedValue(undefined);
+vi.mock('@tanstack/react-query', () => ({
   useQueryClient: () => ({ invalidateQueries: mockInvalidateQueries }),
 }));
 
-const mockSaveRuleAsync = jest.fn();
-const mockSaveTemplateAsync = jest.fn();
-const mockLinkChannelAsync = jest.fn();
-jest.mock('@pinpoint-fe/ui/src/hooks/api', () => ({
-  useAlarmV2RuleMutation: jest.fn(),
+const mockSaveRuleAsync = vi.fn();
+const mockSaveTemplateAsync = vi.fn();
+const mockLinkChannelAsync = vi.fn();
+vi.mock('@pinpoint-fe/ui/src/hooks/api', () => ({
+  useAlarmV2RuleMutation: vi.fn(),
   useAlarmV2TemplateMutation: () => ({
     mutateAsync: mockSaveTemplateAsync,
     isPending: false,
@@ -38,7 +39,7 @@ const appliedTemplate = (usedRuleCount: number) =>
   ({ id: 10, name: 'Response basics', usedRuleCount }) as AlarmV2Template.TemplateData;
 
 const setup = (overrides: Partial<Parameters<typeof useAlarmV2TemplateSave>[0]> = {}) => {
-  const closeView = jest.fn();
+  const closeView = vi.fn();
   const { result } = renderHook(() =>
     useAlarmV2TemplateSave({
       applicationName: 'Shopping-Web',
@@ -53,7 +54,7 @@ const setup = (overrides: Partial<Parameters<typeof useAlarmV2TemplateSave>[0]> 
 
 describe('useAlarmV2TemplateSave', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     mockSaveTemplateAsync.mockResolvedValue({ id: 10 });
     mockLinkChannelAsync.mockResolvedValue(undefined);
   });
@@ -160,7 +161,7 @@ describe('useAlarmV2RuleSave', () => {
   >[0];
 
   const setupRule = (overrides: Partial<Parameters<typeof useAlarmV2RuleSave>[0]> = {}) => {
-    const closeView = jest.fn();
+    const closeView = vi.fn();
     const { result } = renderHook(() =>
       useAlarmV2RuleSave({
         serviceName: 'my-service',
@@ -178,7 +179,7 @@ describe('useAlarmV2RuleSave', () => {
   };
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     mockSaveRuleAsync.mockResolvedValue({ id: 7 });
     mockLinkChannelAsync.mockResolvedValue(undefined);
   });

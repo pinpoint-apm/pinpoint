@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import type { TFunction } from 'i18next';
 import { AlarmV2Rule } from '@pinpoint-fe/ui/src/constants/types';
 import { conditionMetrics, formatCondition, formatIntervalShort } from './formatCondition';

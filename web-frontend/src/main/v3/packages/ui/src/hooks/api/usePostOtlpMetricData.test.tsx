@@ -1,10 +1,11 @@
+import { afterEach, beforeEach, describe, expect, test, vi, type Mock } from 'vitest';
 import React from 'react';
 import { renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { END_POINTS } from '@pinpoint-fe/ui/src/constants';
 
-jest.mock('./reactQueryHelper', () => {
-  const parseResponseError = jest.fn(async () => {
+vi.mock('./reactQueryHelper', () => {
+  const parseResponseError = vi.fn(async () => {
     throw new Error('parsed error');
   });
   const request = async (url: string, init?: RequestInit) => {
@@ -34,15 +35,15 @@ const createWrapper = () => {
 
 describe('usePostOtlpMetricData', () => {
   beforeEach(() => {
-    global.fetch = jest.fn();
+    global.fetch = vi.fn();
   });
 
   afterEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   test('POSTs the body as JSON to the otlp metric data endpoint', async () => {
-    (global.fetch as jest.Mock).mockResolvedValueOnce({
+    (global.fetch as Mock).mockResolvedValueOnce({
       ok: true,
       json: async () => ({ metricValues: [] }),
     });
@@ -64,7 +65,7 @@ describe('usePostOtlpMetricData', () => {
   });
 
   test('rejects through parseResponseError when the response is not ok', async () => {
-    (global.fetch as jest.Mock).mockResolvedValueOnce({ ok: false, json: async () => ({}) });
+    (global.fetch as Mock).mockResolvedValueOnce({ ok: false, json: async () => ({}) });
 
     const { result } = renderHook(() => usePostOtlpMetricData(), { wrapper: createWrapper() });
 

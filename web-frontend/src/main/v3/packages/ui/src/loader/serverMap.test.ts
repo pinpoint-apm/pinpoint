@@ -1,17 +1,18 @@
+import { afterEach, beforeEach, describe, expect, test, vi, type Mock } from 'vitest';
 import { makeArgs } from './__fixtures__/loaderArgs';
 import { serverMapRouteLoader } from './serverMap';
 
-jest.mock('react-router', () => ({
+vi.mock('react-router', async (importOriginal) => ({
   // 경로에서 serviceName을 읽을 때 라우트 매칭(`matchRoutes`)을 쓰므로 실제 모듈을 둔다.
-  ...jest.requireActual('react-router'),
+  ...(await importOriginal<typeof import('react-router')>()),
   redirect: (url: string) => ({ __isRedirect: true, url }),
 }));
 
 // servicemap이 꺼진 상태가 이 화면이 살아 있는 조건이다. 켜져 있으면 메뉴에서 감춰지므로
 // 로더가 servicemap으로 옮긴다(맨 아래 describe).
-jest.mock('@pinpoint-fe/ui/src/hooks', () => ({
-  getConfiguration: jest.fn(() => Promise.resolve({})),
-  getRequestService: jest.fn(() => 'DEFAULT'),
+vi.mock('@pinpoint-fe/ui/src/hooks', () => ({
+  getConfiguration: vi.fn(() => Promise.resolve({})),
+  getRequestService: vi.fn(() => 'DEFAULT'),
 }));
 
 import { getConfiguration, getRequestService } from '@pinpoint-fe/ui/src/hooks';
@@ -22,12 +23,12 @@ const VALID = 'from=2023-11-10-14-30-00&to=2023-11-10-15-00-00';
 
 describe('serverMapRouteLoader', () => {
   beforeEach(() => {
-    (getConfiguration as jest.Mock).mockResolvedValue({});
-    (getRequestService as jest.Mock).mockReturnValue('DEFAULT');
+    (getConfiguration as Mock).mockResolvedValue({});
+    (getRequestService as Mock).mockReturnValue('DEFAULT');
   });
 
   afterEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   test('returns the application when from/to are in the canonical date format', async () => {
@@ -76,7 +77,7 @@ describe('serverMapRouteLoader', () => {
   });
 
   test('still resolves when configuration fetch fails', async () => {
-    (getConfiguration as jest.Mock).mockRejectedValueOnce(new Error('backend down'));
+    (getConfiguration as Mock).mockRejectedValueOnce(new Error('backend down'));
     const result = await serverMapRouteLoader(
       makeArgs(`http://localhost${BASE}?${VALID}`, { application: APP }),
     );
@@ -86,7 +87,7 @@ describe('serverMapRouteLoader', () => {
   // servicemap이 켜지면 이 화면은 메뉴에서 감춰진다. URL로 직접 들어와도 그리지 않는다.
   describe('when serviceMap is enabled', () => {
     beforeEach(() => {
-      (getConfiguration as jest.Mock).mockResolvedValue({
+      (getConfiguration as Mock).mockResolvedValue({
         'experimental.enableServiceMap.value': true,
       });
     });
@@ -112,7 +113,7 @@ describe('serverMapRouteLoader', () => {
     // DEFAULT가 아닌 service는 기준 application이 없지만, 화면이 경로에서 지우기 전에 읽어 그
     // 노드를 선택해 둔다(알람의 View Details 링크 등). 그래서 실어 보낸다. (이슈 #11280)
     test('keeps the application for a non-DEFAULT service', async () => {
-      (getRequestService as jest.Mock).mockReturnValue('blogService');
+      (getRequestService as Mock).mockReturnValue('blogService');
 
       const result = (await serverMapRouteLoader(
         makeArgs(`http://localhost${BASE}?${VALID}`, { application: APP }),

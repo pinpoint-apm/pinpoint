@@ -1,14 +1,15 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from '@testing-library/react';
 import { AgentActiveData } from './AgentActiveTable';
 
 // echarts 자체와 인스턴스 라이프사이클 훅은 모킹해, AgentActiveChart 가 chart.setOption 에 넘기는
 // 옵션(순수 변환 로직)과 클릭 핸들러만 검증한다. (실제 렌더/canvas 는 이 테스트의 관심사가 아니다)
-const mockSetOption = jest.fn();
-const mockZrOn = jest.fn();
-const mockZrOff = jest.fn();
+const mockSetOption = vi.fn();
+const mockZrOn = vi.fn();
+const mockZrOff = vi.fn();
 const mockZr = { on: mockZrOn, off: mockZrOff };
-const mockContainPixel = jest.fn(() => true);
-const mockConvertFromPixel = jest.fn(() => 0);
+const mockContainPixel = vi.fn(() => true);
+const mockConvertFromPixel = vi.fn(() => 0);
 const mockChartRef = { current: null as HTMLDivElement | null };
 const mockChartInstanceRef = {
   current: {
@@ -19,15 +20,15 @@ const mockChartInstanceRef = {
   },
 };
 
-jest.mock('echarts/core', () => ({ use: jest.fn() }));
-jest.mock('echarts/charts', () => ({ BarChart: {} }));
-jest.mock('echarts/components', () => ({
+vi.mock('echarts/core', () => ({ use: vi.fn() }));
+vi.mock('echarts/charts', () => ({ BarChart: {} }));
+vi.mock('echarts/components', () => ({
   GridComponent: {},
   TooltipComponent: {},
   LegendComponent: {},
 }));
-jest.mock('echarts/renderers', () => ({ CanvasRenderer: {} }));
-jest.mock('../../lib/charts/useEChartsInstance', () => ({
+vi.mock('echarts/renderers', () => ({ CanvasRenderer: {} }));
+vi.mock('../../lib/charts/useEChartsInstance', () => ({
   useEChartsInstance: () => ({
     chartRef: mockChartRef,
     chartInstanceRef: mockChartInstanceRef,
@@ -185,7 +186,7 @@ describe('AgentActiveChart', () => {
 
   describe('click toggle (column background, not just the bar)', () => {
     it('toggles the server at the clicked column via a zrender click on the grid', () => {
-      const setClicked = jest.fn();
+      const setClicked = vi.fn();
       mockConvertFromPixel.mockReturnValue(1); // clicked column index → server 'b'
       render(
         <AgentActiveChart
@@ -203,7 +204,7 @@ describe('AgentActiveChart', () => {
     });
 
     it('ignores clicks outside the grid (e.g. legend/blank area)', () => {
-      const setClicked = jest.fn();
+      const setClicked = vi.fn();
       mockContainPixel.mockReturnValue(false);
       render(
         <AgentActiveChart

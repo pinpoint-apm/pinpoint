@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, test, vi, type MockInstance } from 'vitest';
 import {
   getLocalStorageValue,
   removeLocalStorageValue,
@@ -93,10 +94,10 @@ describe('Test localStorage utils', () => {
 
   // sandbox iframe(MCP Apps 등)은 저장소 접근 자체를 막아 window.localStorage 가 throw 한다.
   describe('Test blocked storage', () => {
-    let localStorageSpy: jest.SpyInstance;
+    let localStorageSpy: MockInstance;
 
     beforeEach(() => {
-      localStorageSpy = jest.spyOn(window, 'localStorage', 'get').mockImplementation(() => {
+      localStorageSpy = vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => {
         throw new DOMException('Access is denied', 'SecurityError');
       });
     });

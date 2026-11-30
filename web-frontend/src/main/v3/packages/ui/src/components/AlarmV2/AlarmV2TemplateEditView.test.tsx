@@ -1,3 +1,4 @@
+import { describe, expect, test, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AlarmV2Template } from '@pinpoint-fe/ui/src/constants/types';
@@ -5,23 +6,23 @@ import { AlarmV2TemplateEditView } from './AlarmV2TemplateEditView';
 
 /** What the editor saves as the name when the viewer leaves the field empty. */
 
-jest.mock('react-i18next', () => ({
+vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } }),
 }));
 
 // `lib` re-exports the chart helpers, and they read a canvas at import time.
-jest.mock('@pinpoint-fe/ui/src/lib/charts', () => ({}));
+vi.mock('@pinpoint-fe/ui/src/lib/charts', () => ({}));
 
 // The toast module brings its library's stylesheet, which no test can read.
-jest.mock('@pinpoint-fe/ui/src/components/Toast', () => ({
-  useReactToastifyToast: () => ({ success: jest.fn(), error: jest.fn() }),
+vi.mock('@pinpoint-fe/ui/src/components/Toast', () => ({
+  useReactToastifyToast: () => ({ success: vi.fn(), error: vi.fn() }),
 }));
 
 // The rule card reaches the package root, and that pulls in the whole component tree.
 // A bundle with no items still opens one empty card, and the editor asks that card to
 // validate itself through `formHandleRef`, so the stand-in answers through the same prop.
-jest.mock('@pinpoint-fe/ui/src/components/AlarmV2/AlarmV2RuleForm', () => {
-  const react = jest.requireActual('react');
+vi.mock('@pinpoint-fe/ui/src/components/AlarmV2/AlarmV2RuleForm', async () => {
+  const react = await vi.importActual<typeof import('react')>('react');
   return {
     AlarmV2RuleForm: ({ formHandleRef }: { formHandleRef?: (handle: unknown) => void }) => {
       react.useEffect(() => {
@@ -36,11 +37,11 @@ jest.mock('@pinpoint-fe/ui/src/components/AlarmV2/AlarmV2RuleForm', () => {
   };
 });
 
-jest.mock('@pinpoint-fe/ui/src/hooks/api', () => ({
+vi.mock('@pinpoint-fe/ui/src/hooks/api', () => ({
   useAlarmV2DataSourcesQuery: () => ({ data: [] }),
   useAlarmV2MetricsQuery: () => ({ data: [] }),
 }));
-jest.mock('@pinpoint-fe/ui/src/hooks/utility/useAlarmV2CatalogLabels', () => ({
+vi.mock('@pinpoint-fe/ui/src/hooks/utility/useAlarmV2CatalogLabels', () => ({
   useAlarmV2CatalogLabels: () => ({
     dataSourceLabel: (x: string) => x,
     metricLabel: (x: string) => x,
@@ -60,14 +61,14 @@ const saveButton = () =>
   screen.getAllByRole('button').find((b) => b.textContent === 'COMMON.SAVE') as HTMLButtonElement;
 
 const renderView = (props: Record<string, unknown> = {}) => {
-  const onSubmit = jest.fn();
+  const onSubmit = vi.fn();
   render(
     <AlarmV2TemplateEditView
       template={emptyBundle}
       channels={[]}
       linkedChannelIds={[]}
       onSubmit={onSubmit}
-      onCancel={jest.fn()}
+      onCancel={vi.fn()}
       {...props}
     />,
   );

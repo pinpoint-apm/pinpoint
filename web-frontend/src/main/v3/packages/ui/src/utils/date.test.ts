@@ -1,3 +1,4 @@
+import { describe, expect, test, vi } from 'vitest';
 import { subDays } from 'date-fns';
 import {
   isValidDateRange,
@@ -13,13 +14,13 @@ import {
 } from './date';
 
 // Mock format utils
-jest.mock('./format', () => ({
-  format: jest.fn((date, formatStr) => {
+vi.mock('./format', () => ({
+  format: vi.fn((date, formatStr) => {
     if (formatStr) return formatStr;
     return date.toISOString();
   }),
-  getCurrentFormat: jest.fn(() => 'yyyy.MM.dd HH:mm:ss'),
-  getTimezone: jest.fn(() => 'Asia/Seoul'),
+  getCurrentFormat: vi.fn(() => 'yyyy.MM.dd HH:mm:ss'),
+  getTimezone: vi.fn(() => 'Asia/Seoul'),
 }));
 
 describe('Test date utils', () => {
@@ -256,7 +257,7 @@ describe('Test date utils', () => {
     });
 
     test('Return false for invalid timezone', () => {
-      const consoleSpy = jest.spyOn(console, 'error').mockImplementation();
+      const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
       const result = isValidTimezone('Invalid/Timezone');
       expect(result).toBe(false);
       consoleSpy.mockRestore();

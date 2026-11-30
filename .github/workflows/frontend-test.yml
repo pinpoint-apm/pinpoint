@@ -25,8 +25,8 @@ jobs:
         working-directory: ./web-frontend/src/main/v3
         run: yarn install --frozen-lockfile
 
-      # The build only type-checks what the app imports, and the ui tests run through babel-jest,
-      # which strips types. This is the only place test files are type-checked.
+      # The build only type-checks what the app imports, and Vitest transforms test files without
+      # type-checking them. This is the only place test files are type-checked.
       - name: Type check
         working-directory: ./web-frontend/src/main/v3
         run: yarn typecheck

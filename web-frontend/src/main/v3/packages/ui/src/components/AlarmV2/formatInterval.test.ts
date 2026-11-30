@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import type { TFunction } from 'i18next';
 import {
   ACTION_INTERVAL_SEC_OPTIONS,

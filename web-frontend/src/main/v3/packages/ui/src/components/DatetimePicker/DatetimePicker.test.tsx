@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import React from 'react';
 import { act, render, screen } from '@testing-library/react';
 import { RichDatetimePickerProps } from '@pinpoint-fe/datetime-picker';
@@ -6,14 +7,14 @@ let mockTimezone = 'Asia/Seoul';
 let pickerProps: RichDatetimePickerProps;
 
 // 실제 picker 대신 받은 라벨을 그대로 그린다. 감싸는 쪽이 어떤 라벨을 내려주는지만 본다.
-jest.mock('@pinpoint-fe/datetime-picker', () => ({
+vi.mock('@pinpoint-fe/datetime-picker', () => ({
   RichDatetimePicker: (props: RichDatetimePickerProps) => {
     pickerProps = props;
     return <div data-testid="label">{props.displayedInput}</div>;
   },
 }));
-jest.mock('react-fast-marquee', () => ({ __esModule: true, default: () => null }));
-jest.mock('@pinpoint-fe/ui/src/hooks', () => ({
+vi.mock('react-fast-marquee', () => ({ __esModule: true, default: () => null }));
+vi.mock('@pinpoint-fe/ui/src/hooks', () => ({
   useSearchParameters: () => ({
     application: { applicationName: 'app', serviceType: 'TOMCAT' },
   }),
@@ -22,11 +23,11 @@ jest.mock('@pinpoint-fe/ui/src/hooks', () => ({
   useTimezone: () => [mockTimezone],
 }));
 // 실제 `lib`는 ECharts(ESM)까지 끌고 와 jest가 읽지 못한다. 여기서 쓰는 것은 `cn`뿐이다.
-jest.mock('../../lib', () => ({
+vi.mock('../../lib', () => ({
   cn: (...classNames: unknown[]) => classNames.filter(Boolean).join(' '),
 }));
-jest.mock('../Toast', () => ({ useReactToastifyToast: () => ({ warn: jest.fn() }) }));
-jest.mock('../ui', () => {
+vi.mock('../Toast', () => ({ useReactToastifyToast: () => ({ warn: vi.fn() }) }));
+vi.mock('../ui', () => {
   const Pass = ({ children }: { children?: React.ReactNode }) => <>{children}</>;
   return {
     Button: ({ children }: { children?: React.ReactNode }) => <button>{children}</button>,
@@ -49,7 +50,7 @@ const FIVE_MINUTES_KEY = { from: '2026-10-08-16-18-03', to: '2026-10-08-16-23-03
 
 /** URL이 바뀐 것처럼 from/to만 다시 내려준다. 호출부들은 `formattedDates`를 그대로 URL에 싣는다. */
 const renderPicker = () => {
-  const onChange = jest.fn();
+  const onChange = vi.fn();
   const utils = render(<DatetimePicker {...BEFORE} onChange={onChange} />);
   const navigate = (range: { from: string; to: string }) =>
     utils.rerender(<DatetimePicker {...range} onChange={onChange} />);

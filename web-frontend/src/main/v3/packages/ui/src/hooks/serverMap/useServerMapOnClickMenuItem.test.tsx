@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, test, vi, type Mock } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import { getDefaultStore } from 'jotai';
 import { Edge } from '@pinpoint-fe/server-map';
@@ -37,7 +38,7 @@ const EMPTY_FILTER_STATE: FilteredMap.FilterState = {
 
 let mockFilterState = FILTER_STATE;
 
-jest.mock('@pinpoint-fe/ui/src/components', () => ({
+vi.mock('@pinpoint-fe/ui/src/components', () => ({
   SERVERMAP_MENU_FUNCTION_TYPE: { FILTER_TRANSACTION: 1, FILTER_WIZARD: 2, MERGE: 3 },
   getDefaultFilters: () => mockFilterState,
 }));
@@ -89,18 +90,18 @@ const clickFilterTransaction = (serviceName?: string) => {
 const openFilteredMap = (serviceName?: string) => {
   clickFilterTransaction(serviceName);
 
-  return (window.open as jest.Mock).mock.calls[0][0] as string;
+  return (window.open as Mock).mock.calls[0][0] as string;
 };
 
 describe('useServerMapOnClickMenuItem', () => {
   beforeEach(() => {
-    window.open = jest.fn();
+    window.open = vi.fn();
     mockFilterState = FILTER_STATE;
     setServerMapData(true);
   });
 
   afterEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     act(() => getDefaultStore().set(serverMapDataAtom, undefined));
   });
 

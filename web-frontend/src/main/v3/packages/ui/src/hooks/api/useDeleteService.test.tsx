@@ -1,10 +1,11 @@
+import { afterEach, beforeEach, describe, expect, test, vi, type Mock } from 'vitest';
 // The hook reaches reactQueryHelper for requestJson, and that pulls ErrorToast ->
 // the ECharts (ESM) stack babel-jest does not transform. Stubbed the same way
 // reactQueryHelper.test.tsx does, so the mocks must precede the imports below.
-jest.mock('../../components/Error/ErrorToast', () => ({ ErrorToast: () => null }));
-jest.mock('react-toastify', () => ({ toast: { error: jest.fn() } }));
-jest.mock('@pinpoint-fe/ui/src/atoms', () => {
-  const { atom } = require('jotai');
+vi.mock('../../components/Error/ErrorToast', () => ({ ErrorToast: () => null }));
+vi.mock('react-toastify', () => ({ toast: { error: vi.fn() } }));
+vi.mock('@pinpoint-fe/ui/src/atoms', async () => {
+  const { atom } = await vi.importActual<typeof import('jotai')>('jotai');
   return {
     toastCountAtom: atom(0),
     selectedServiceAtom: atom('DEFAULT'),
@@ -30,15 +31,15 @@ const createWrapper = () => {
 
 describe('useDeleteService', () => {
   beforeEach(() => {
-    global.fetch = jest.fn();
+    global.fetch = vi.fn();
   });
 
   afterEach(() => {
-    jest.resetAllMocks();
+    vi.resetAllMocks();
   });
 
   test('sends a DELETE request with the params as a query string and resolves on SUCCESS', async () => {
-    (global.fetch as jest.Mock).mockResolvedValueOnce({
+    (global.fetch as Mock).mockResolvedValueOnce({
       ok: true,
       json: async () => ({ result: 'SUCCESS' }),
     });
@@ -48,14 +49,14 @@ describe('useDeleteService', () => {
     const data = await result.current.mutateAsync({ serviceName: 'my-service' } as never);
 
     expect(data).toEqual({ result: 'SUCCESS' });
-    const [calledUrl, init] = (global.fetch as jest.Mock).mock.calls[0];
+    const [calledUrl, init] = (global.fetch as Mock).mock.calls[0];
     expect(calledUrl).toContain(END_POINTS.SERVICE);
     expect(calledUrl).toContain('serviceName=my-service');
     expect(init).toEqual(expect.objectContaining({ method: 'DELETE' }));
   });
 
   test('rejects when the HTTP response is not ok', async () => {
-    (global.fetch as jest.Mock).mockResolvedValueOnce({
+    (global.fetch as Mock).mockResolvedValueOnce({
       ok: false,
       json: async () => ({ result: 'FAIL', message: 'nope' }),
     });
@@ -69,7 +70,7 @@ describe('useDeleteService', () => {
   });
 
   test('rejects when the payload result is not SUCCESS even if the response is ok', async () => {
-    (global.fetch as jest.Mock).mockResolvedValueOnce({
+    (global.fetch as Mock).mockResolvedValueOnce({
       ok: true,
       json: async () => ({ result: 'FAIL' }),
     });
@@ -82,7 +83,7 @@ describe('useDeleteService', () => {
   });
 
   test('rejects with an Error carrying the status code when the error body is not JSON', async () => {
-    (global.fetch as jest.Mock).mockResolvedValueOnce({
+    (global.fetch as Mock).mockResolvedValueOnce({
       ok: false,
       status: 502,
       json: async () => {
@@ -100,7 +101,7 @@ describe('useDeleteService', () => {
   });
 
   test('rejects with an Error using the server message when the result is not SUCCESS', async () => {
-    (global.fetch as jest.Mock).mockResolvedValueOnce({
+    (global.fetch as Mock).mockResolvedValueOnce({
       ok: true,
       json: async () => ({ result: 'FAIL', message: 'already exists' }),
     });

@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { APP_SETTING_KEYS } from '@pinpoint-fe/ui/src/constants';
 
 // format.test.ts 는 date-fns-tz 를 모킹해서 format() 의 분기(포맷 선택, 유효성)를 본다.
@@ -5,8 +6,8 @@ import { APP_SETTING_KEYS } from '@pinpoint-fe/ui/src/constants';
 // 라이브러리를 올릴 때 화면의 시각 표기가 조용히 바뀌는 것을 잡는 것이 목적이라,
 // 여기서는 date-fns / date-fns-tz 를 모킹하지 않는다.
 const mockSettings: Record<string, unknown> = {};
-jest.mock('./localStorage', () => ({
-  getLocalStorageValue: jest.fn((key: string) => mockSettings[key]),
+vi.mock('./localStorage', () => ({
+  getLocalStorageValue: vi.fn((key: string) => mockSettings[key]),
 }));
 
 import { format } from './format';

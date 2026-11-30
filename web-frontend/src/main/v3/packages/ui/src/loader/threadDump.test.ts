@@ -1,30 +1,31 @@
+import { afterEach, beforeEach, describe, expect, test, vi, type Mock } from 'vitest';
 import { makeArgs } from './__fixtures__/loaderArgs';
 import { threadDumpRouteLoader } from './threadDump';
 import { APP_PATH } from '@pinpoint-fe/ui/src/constants';
 
-jest.mock('react-router', () => ({
+vi.mock('react-router', async (importOriginal) => ({
   // 경로에서 serviceName을 읽을 때 라우트 매칭(`matchRoutes`)을 쓰므로 실제 모듈을 둔다.
-  ...jest.requireActual('react-router'),
+  ...(await importOriginal<typeof import('react-router')>()),
   redirect: (url: string) => ({ __isRedirect: true, url }),
 }));
 
-jest.mock('@pinpoint-fe/ui/src/hooks', () => ({
-  getConfiguration: jest.fn(() => Promise.resolve({})),
+vi.mock('@pinpoint-fe/ui/src/hooks', () => ({
+  getConfiguration: vi.fn(() => Promise.resolve({})),
   // enableServiceMap이 꺼진 상태 — serviceName 세그먼트를 붙이지 않는다.
-  getRequestService: jest.fn(() => undefined),
+  getRequestService: vi.fn(() => undefined),
 }));
 
 import { getConfiguration, getRequestService } from '@pinpoint-fe/ui/src/hooks';
 
 describe('threadDumpRouteLoader', () => {
   beforeEach(() => {
-    jest.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
-    jest.clearAllMocks();
-    (getRequestService as jest.Mock).mockReturnValue(undefined);
+    vi.restoreAllMocks();
+    vi.clearAllMocks();
+    (getRequestService as Mock).mockReturnValue(undefined);
   });
 
   test('redirects to serverMap when no application is provided', async () => {
@@ -71,7 +72,7 @@ describe('threadDumpRouteLoader', () => {
   });
 
   test('fills in the current service when the path does not carry one', async () => {
-    (getRequestService as jest.Mock).mockReturnValue('svc');
+    (getRequestService as Mock).mockReturnValue('svc');
     const result = await threadDumpRouteLoader(
       makeArgs('http://localhost/threadDump/TestApp@SPRING_BOOT?agentId=myAgent'),
     );
@@ -82,7 +83,7 @@ describe('threadDumpRouteLoader', () => {
   });
 
   test('still returns the application when configuration fetch fails', async () => {
-    (getConfiguration as jest.Mock).mockRejectedValueOnce(new Error('backend down'));
+    (getConfiguration as Mock).mockRejectedValueOnce(new Error('backend down'));
     const result = await threadDumpRouteLoader(
       makeArgs('http://localhost/threadDump/TestApp@SPRING_BOOT?agentId=myAgent'),
     );

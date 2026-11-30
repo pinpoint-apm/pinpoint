@@ -1,3 +1,4 @@
+import { describe, expect, test } from 'vitest';
 import { isRegexString } from './regexp';
 
 describe('Test regexp utils', () => {

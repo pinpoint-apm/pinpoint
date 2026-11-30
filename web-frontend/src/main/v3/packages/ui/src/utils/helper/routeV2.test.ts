@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   getV2Url,
   getV2ApplicationUrl,
@@ -9,8 +10,8 @@ import { getApplicationPath } from './route';
 import { APP_PATH, ApplicationType } from '@pinpoint-fe/ui/src/constants';
 
 // Mock route helper
-jest.mock('./route', () => ({
-  getApplicationPath: jest.fn((path: string) => (application?: ApplicationType) => {
+vi.mock('./route', () => ({
+  getApplicationPath: vi.fn((path: string) => (application?: ApplicationType) => {
     if (application?.applicationName && application?.serviceType) {
       return `${path}/${application.applicationName}@${application.serviceType}`;
     }
@@ -19,12 +20,12 @@ jest.mock('./route', () => ({
 }));
 
 // Mock date utils
-jest.mock('../date', () => ({
-  getParsedDateRange: jest.fn(({ from, to }: { from: string; to: string }) => ({
+vi.mock('../date', () => ({
+  getParsedDateRange: vi.fn(({ from, to }: { from: string; to: string }) => ({
     from: new Date(from),
     to: new Date(to),
   })),
-  convertToTimeUnit: jest.fn((ms: number) => {
+  convertToTimeUnit: vi.fn((ms: number) => {
     if (ms < 60000) return 'm';
     if (ms < 3600000) return 'h';
     if (ms < 86400000) return 'd';
@@ -34,7 +35,7 @@ jest.mock('../date', () => ({
 
 describe('Test routeV2 helper utils', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   describe('Test "getV2Url"', () => {

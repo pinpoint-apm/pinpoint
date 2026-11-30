@@ -1,14 +1,15 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { useTabFocus } from './useTabFocus';
 
 describe('useTabFocus', () => {
   beforeEach(() => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     Object.defineProperty(document, 'hidden', { get: () => false, configurable: true });
   });
 
   afterEach(() => {
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   test('initializes as focused (true) when document is visible', () => {
@@ -33,7 +34,7 @@ describe('useTabFocus', () => {
     act(() => {
       Object.defineProperty(document, 'hidden', { get: () => true, configurable: true });
       document.dispatchEvent(new Event('visibilitychange'));
-      jest.advanceTimersByTime(1001);
+      vi.advanceTimersByTime(1001);
     });
 
     expect(result.current).toBe(false);
@@ -45,7 +46,7 @@ describe('useTabFocus', () => {
     act(() => {
       Object.defineProperty(document, 'hidden', { get: () => true, configurable: true });
       document.dispatchEvent(new Event('visibilitychange'));
-      jest.advanceTimersByTime(1001);
+      vi.advanceTimersByTime(1001);
     });
 
     expect(result.current).toBe(false);
@@ -70,7 +71,7 @@ describe('useTabFocus', () => {
     act(() => {
       Object.defineProperty(document, 'hidden', { get: () => false, configurable: true });
       document.dispatchEvent(new Event('visibilitychange'));
-      jest.advanceTimersByTime(2001);
+      vi.advanceTimersByTime(2001);
     });
 
     // Should still be true because the timer was cancelled
@@ -78,7 +79,7 @@ describe('useTabFocus', () => {
   });
 
   test('removes visibilitychange listener on unmount', () => {
-    const removeSpy = jest.spyOn(document, 'removeEventListener');
+    const removeSpy = vi.spyOn(document, 'removeEventListener');
     const { unmount } = renderHook(() => useTabFocus());
 
     unmount();

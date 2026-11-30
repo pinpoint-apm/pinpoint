@@ -1,8 +1,9 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { render } from '@testing-library/react';
 import { GetServiceMap } from '@pinpoint-fe/ui/src/constants';
 
-const mockUseGetServiceMap = jest.fn();
-const mockIsDefaultService = jest.fn();
+const mockUseGetServiceMap = vi.fn();
+const mockIsDefaultService = vi.fn();
 const mockQueryOption = {
   inbound: 3,
   outbound: 2,
@@ -10,7 +11,7 @@ const mockQueryOption = {
   bidirectional: true,
 };
 
-jest.mock('@pinpoint-fe/ui/src/hooks', () => ({
+vi.mock('@pinpoint-fe/ui/src/hooks', () => ({
   useGetServiceMap: (...args: unknown[]) => mockUseGetServiceMap(...args),
   useIsDefaultService: () => mockIsDefaultService(),
   useExperimentals: () => ({ statisticsAgentState: { value: true } }),
@@ -22,11 +23,11 @@ jest.mock('@pinpoint-fe/ui/src/hooks', () => ({
 }));
 
 // cytoscape를 끌고 오는 실제 map은 이 테스트의 관심사가 아니다. 조회 파라미터만 본다.
-jest.mock('../ServerMap/ServerMapCore', () => ({
+vi.mock('../ServerMap/ServerMapCore', () => ({
   ServerMapCore: () => null,
 }));
 
-jest.mock('react-i18next', () => ({
+vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
 
@@ -40,7 +41,7 @@ describe('ServiceMapFetcher', () => {
   });
 
   afterEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   // DEFAULT service는 고른 application 하나를 기준으로 map을 그리므로 조회 조건 박스가 있고,

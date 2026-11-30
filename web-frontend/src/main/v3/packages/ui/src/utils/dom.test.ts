@@ -1,3 +1,4 @@
+import { describe, expect, test } from 'vitest';
 import { hasParentWithId } from './dom';
 
 describe('Test dom utils', () => {

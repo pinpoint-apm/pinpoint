@@ -1,10 +1,11 @@
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { getDefaultStore } from 'jotai';
 import { forbiddenPathAtom, markCurrentPathForbiddenAtom } from '@pinpoint-fe/ui/src/atoms';
 import { useClearForbiddenOnPathChange } from './useClearForbiddenOnPathChange';
 
-jest.mock('react-router', () => ({
-  ...jest.requireActual('react-router'),
+vi.mock('react-router', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('react-router')>()),
   useLocation: () => ({ pathname: globalThis.location.pathname }),
 }));
 

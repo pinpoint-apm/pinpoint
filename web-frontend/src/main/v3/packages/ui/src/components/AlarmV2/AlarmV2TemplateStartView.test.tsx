@@ -1,3 +1,4 @@
+import { describe, expect, test, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AlarmV2TemplatePreset } from '@pinpoint-fe/ui/src/constants/types';
@@ -5,14 +6,14 @@ import { AlarmV2TemplateStartView } from './AlarmV2TemplateStartView';
 
 /** What the picker hands the editor: the items, and a name when one source was picked. */
 
-jest.mock('react-i18next', () => ({
+vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } }),
 }));
 
 // `lib` re-exports the chart helpers, and they read a canvas at import time.
-jest.mock('@pinpoint-fe/ui/src/lib/charts', () => ({}));
+vi.mock('@pinpoint-fe/ui/src/lib/charts', () => ({}));
 
-jest.mock('@pinpoint-fe/ui/src/hooks/api', () => ({
+vi.mock('@pinpoint-fe/ui/src/hooks/api', () => ({
   useAlarmV2DataSourcesQuery: () => ({
     data: [
       { value: 'APPLICATION_RESPONSE', category: 'APM' },
@@ -20,7 +21,7 @@ jest.mock('@pinpoint-fe/ui/src/hooks/api', () => ({
     ],
   }),
 }));
-jest.mock('@pinpoint-fe/ui/src/hooks/utility/useAlarmV2CatalogLabels', () => ({
+vi.mock('@pinpoint-fe/ui/src/hooks/utility/useAlarmV2CatalogLabels', () => ({
   useAlarmV2CatalogLabels: () => ({
     dataSourceLabel: (x: string) => x,
     metricLabel: (x: string) => x,
@@ -46,10 +47,8 @@ const preset = (name: string, ruleName: string, dataSource = 'APPLICATION_RESPON
     ],
   }) as unknown as AlarmV2TemplatePreset.PresetData;
 
-const renderView = (presets: AlarmV2TemplatePreset.PresetData[], onContinue = jest.fn()) => {
-  render(
-    <AlarmV2TemplateStartView presets={presets} onContinue={onContinue} onCancel={jest.fn()} />,
-  );
+const renderView = (presets: AlarmV2TemplatePreset.PresetData[], onContinue = vi.fn()) => {
+  render(<AlarmV2TemplateStartView presets={presets} onContinue={onContinue} onCancel={vi.fn()} />);
   return onContinue;
 };
 

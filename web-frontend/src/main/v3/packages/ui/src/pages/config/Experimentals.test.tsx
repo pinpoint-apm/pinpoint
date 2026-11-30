@@ -1,10 +1,11 @@
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { getDefaultStore } from 'jotai';
 import { configurationAtom } from '@pinpoint-fe/ui/src/atoms';
 import { Configuration, EXPERIMENTAL_CONFIG_KEYS } from '@pinpoint-fe/ui/src/constants';
 import { ExperimentalPage } from './Experimentals';
 
-jest.mock('react-i18next', () => ({
+vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
 

@@ -1,10 +1,11 @@
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 // The hook reaches reactQueryHelper for parseResponseError, and that pulls ErrorToast ->
 // the ECharts (ESM) stack babel-jest does not transform. Stubbed the same way
 // reactQueryHelper.test.tsx does, so the mocks must precede the imports below.
-jest.mock('../../components/Error/ErrorToast', () => ({ ErrorToast: () => null }));
-jest.mock('react-toastify', () => ({ toast: { error: jest.fn() } }));
-jest.mock('@pinpoint-fe/ui/src/atoms', () => {
-  const { atom } = require('jotai');
+vi.mock('../../components/Error/ErrorToast', () => ({ ErrorToast: () => null }));
+vi.mock('react-toastify', () => ({ toast: { error: vi.fn() } }));
+vi.mock('@pinpoint-fe/ui/src/atoms', async () => {
+  const { atom } = await vi.importActual<typeof import('jotai')>('jotai');
   return {
     toastCountAtom: atom(0),
     selectedServiceAtom: atom('DEFAULT'),
@@ -35,11 +36,11 @@ const renderMutation = () =>
 
 describe('useAlarmV2RuleMutation', () => {
   beforeEach(() => {
-    global.fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ id: 1 }) });
+    global.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ id: 1 }) });
   });
 
   afterEach(() => {
-    jest.resetAllMocks();
+    vi.resetAllMocks();
   });
 
   // Same-named applications of different types are told apart by the type, so a write
@@ -55,7 +56,7 @@ describe('useAlarmV2RuleMutation', () => {
 
     await result.current.mutateAsync(variable as never);
 
-    const [calledUrl, init] = (global.fetch as jest.Mock).mock.calls[0];
+    const [calledUrl, init] = (global.fetch as Mock).mock.calls[0];
     expect(calledUrl).toBe(`${BASE}/5?applicationName=app&applicationType=java`);
     expect(init.method).toBe(httpMethod);
   });

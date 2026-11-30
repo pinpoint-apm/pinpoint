@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { AlarmV2Rule } from '@pinpoint-fe/ui/src/constants/types';
 import { applyMetric, makeDefaultLeaf, MetricOption } from './metricOption';
 

@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { useChartType } from './useChartType';
 
 describe('useChartType', () => {

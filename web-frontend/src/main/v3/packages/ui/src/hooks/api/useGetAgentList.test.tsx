@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, test, vi, type Mock } from 'vitest';
 import React from 'react';
 import { renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -5,7 +6,7 @@ import { END_POINTS } from '@pinpoint-fe/ui/src/constants';
 
 // reactQueryHelper transitively imports the ECharts (ESM) stack via ErrorToast,
 // which babel-jest does not transform. Mock queryFn with an equivalent fetch impl.
-jest.mock('./reactQueryHelper', () => ({
+vi.mock('./reactQueryHelper', () => ({
   queryFn: (url: string) => async () => {
     const response = await fetch(url);
     return response.json();
@@ -34,15 +35,15 @@ const params = {
 
 describe('useGetAgentList', () => {
   beforeEach(() => {
-    global.fetch = jest.fn();
+    global.fetch = vi.fn();
   });
 
   afterEach(() => {
-    jest.resetAllMocks();
+    vi.resetAllMocks();
   });
 
   test('fetches the agent list with the application name in the query', async () => {
-    (global.fetch as jest.Mock).mockResolvedValue({
+    (global.fetch as Mock).mockResolvedValue({
       ok: true,
       json: async () => [{ agentId: 'agent-1' }],
     });
@@ -50,14 +51,14 @@ describe('useGetAgentList', () => {
     renderHook(() => useGetAgentList(params), { wrapper: createWrapper() });
 
     await waitFor(() => expect(global.fetch).toHaveBeenCalled());
-    const calledUrl = (global.fetch as jest.Mock).mock.calls[0][0] as string;
+    const calledUrl = (global.fetch as Mock).mock.calls[0][0] as string;
     expect(calledUrl).toContain(END_POINTS.AGENT_LIST);
     expect(calledUrl).toContain('applicationName=TestApp');
     expect(calledUrl).toContain('serviceTypeName=SPRING_BOOT');
   });
 
   test('returns the agents sorted by agentId', async () => {
-    (global.fetch as jest.Mock).mockResolvedValue({
+    (global.fetch as Mock).mockResolvedValue({
       ok: true,
       json: async () => [{ agentId: 'zeta' }, { agentId: 'alpha' }, { agentId: 'mike' }],
     });

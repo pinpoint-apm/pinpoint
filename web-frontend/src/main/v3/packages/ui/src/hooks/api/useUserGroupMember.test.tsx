@@ -1,10 +1,11 @@
+import { afterEach, beforeEach, describe, expect, test, vi, type Mock } from 'vitest';
 import React from 'react';
 import { renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { END_POINTS } from '@pinpoint-fe/ui/src/constants';
 
-jest.mock('./reactQueryHelper', () => {
-  const parseResponseError = jest.fn(async () => {
+vi.mock('./reactQueryHelper', () => {
+  const parseResponseError = vi.fn(async () => {
     throw new Error('parsed error');
   });
   const request = async (url: string, init?: RequestInit) => {
@@ -38,17 +39,17 @@ const createWrapper = () => {
 
 describe('useUserGroupMember mutations', () => {
   beforeEach(() => {
-    global.fetch = jest.fn();
+    global.fetch = vi.fn();
   });
 
   afterEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   test('usePostUserGroupMember POSTs and invokes onCompleteSubmit', async () => {
-    (global.fetch as jest.Mock).mockResolvedValueOnce({ ok: true, json: async () => ({}) });
-    const onCompleteSubmit = jest.fn();
-    const onError = jest.fn();
+    (global.fetch as Mock).mockResolvedValueOnce({ ok: true, json: async () => ({}) });
+    const onCompleteSubmit = vi.fn();
+    const onError = vi.fn();
 
     const { result } = renderHook(() => usePostUserGroupMember({ onCompleteSubmit, onError }), {
       wrapper: createWrapper(),
@@ -65,9 +66,9 @@ describe('useUserGroupMember mutations', () => {
   });
 
   test('usePostUserGroupMember invokes onError when the request fails', async () => {
-    (global.fetch as jest.Mock).mockResolvedValueOnce({ ok: false, json: async () => ({}) });
-    const onCompleteSubmit = jest.fn();
-    const onError = jest.fn();
+    (global.fetch as Mock).mockResolvedValueOnce({ ok: false, json: async () => ({}) });
+    const onCompleteSubmit = vi.fn();
+    const onError = vi.fn();
 
     const { result } = renderHook(() => usePostUserGroupMember({ onCompleteSubmit, onError }), {
       wrapper: createWrapper(),
@@ -80,8 +81,8 @@ describe('useUserGroupMember mutations', () => {
   });
 
   test('useDeleteUserGroupMember DELETEs and invokes onCompleteRemove', async () => {
-    (global.fetch as jest.Mock).mockResolvedValueOnce({ ok: true, json: async () => ({}) });
-    const onCompleteRemove = jest.fn();
+    (global.fetch as Mock).mockResolvedValueOnce({ ok: true, json: async () => ({}) });
+    const onCompleteRemove = vi.fn();
 
     const { result } = renderHook(() => useDeleteUserGroupMember({ onCompleteRemove }), {
       wrapper: createWrapper(),

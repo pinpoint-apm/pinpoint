@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { getDefaultStore } from 'jotai';
 import {
@@ -13,8 +14,8 @@ import {
 
 // 이 훅은 `useLocation()`을 다시 렌더시키는 구독으로만 쓰고, 경로 값 자체는
 // `window.location`에서 읽는다(아톰이 도장 찍는 곳과 같은 출처).
-jest.mock('react-router', () => ({
-  ...jest.requireActual('react-router'),
+vi.mock('react-router', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('react-router')>()),
   useLocation: () => ({ pathname: globalThis.location.pathname }),
 }));
 

@@ -1,9 +1,10 @@
+import { describe, expect, test, vi } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import { useTransactionSearchParameters } from './useTransactionSearchParameters';
 
 const mockLocation = { pathname: '', search: '' };
-jest.mock('react-router', () => ({
-  ...jest.requireActual('react-router'),
+vi.mock('react-router', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('react-router')>()),
   useLocation: () => mockLocation,
 }));
 

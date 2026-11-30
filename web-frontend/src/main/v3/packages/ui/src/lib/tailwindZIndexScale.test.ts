@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import path from 'path';
 import { zIndex } from '../constants/theme';
 import { cn } from './utils';

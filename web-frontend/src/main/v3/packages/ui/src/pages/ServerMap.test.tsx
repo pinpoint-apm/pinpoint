@@ -1,3 +1,4 @@
+import { describe, expect, test, vi } from 'vitest';
 import React from 'react';
 import { act, render, screen } from '@testing-library/react';
 import { createStore, Provider, useAtomValue, useSetAtom } from 'jotai';
@@ -18,12 +19,12 @@ import { ServerMapPage } from './ServerMap';
  * map과 우측 패널은 각자 테스트가 있으므로 표지로 바꾸고, 페이지가 세운 선택만 본다.
  */
 
-jest.mock('react-i18next', () => ({
+vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
 
 // 루트 barrel은 패키지 전체(cytoscape, echarts …)를 끌어온다. 이 테스트에는 필요 없다.
-jest.mock('@pinpoint-fe/ui', () => ({
+vi.mock('@pinpoint-fe/ui', () => ({
   MainHeader: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   DatetimePicker: () => null,
   FilterWizard: () => null,
@@ -35,24 +36,28 @@ jest.mock('@pinpoint-fe/ui', () => ({
   ),
 }));
 
-jest.mock('@pinpoint-fe/ui/src/components/ServerMap/ServerMapChartBoard', () => ({
+vi.mock('@pinpoint-fe/ui/src/components/ServerMap/ServerMapChartBoard', () => ({
   ServerMapChartsBoard: () => null,
 }));
 
 // hooks barrel도 차트 라이브러리까지 끌어온다. 페이지가 쓰는 훅만 그 파일에서 직접 읽는다.
-jest.mock('@pinpoint-fe/ui/src/hooks', () => ({
+vi.mock('@pinpoint-fe/ui/src/hooks', async () => ({
   useConfiguration: () => ({}),
-  useServerMapSearchParameters: jest.requireActual(
-    '@pinpoint-fe/ui/src/hooks/searchParameters/useServerMapSearchParameters',
+  useServerMapSearchParameters: (
+    await vi.importActual<
+      typeof import('@pinpoint-fe/ui/src/hooks/searchParameters/useServerMapSearchParameters')
+    >('@pinpoint-fe/ui/src/hooks/searchParameters/useServerMapSearchParameters')
   ).useServerMapSearchParameters,
 }));
 
-jest.mock('@pinpoint-fe/ui/src/hooks/serverMap', () => ({
-  useServerMapCurrentTarget: jest.requireActual(
-    '@pinpoint-fe/ui/src/hooks/serverMap/useServerMapCurrentTarget',
+vi.mock('@pinpoint-fe/ui/src/hooks/serverMap', async () => ({
+  useServerMapCurrentTarget: (
+    await vi.importActual<
+      typeof import('@pinpoint-fe/ui/src/hooks/serverMap/useServerMapCurrentTarget')
+    >('@pinpoint-fe/ui/src/hooks/serverMap/useServerMapCurrentTarget')
   ).useServerMapCurrentTarget,
-  useFilterWizardOnClickApply: () => jest.fn(),
-  useServerMapOnClickMenuItem: () => jest.fn(),
+  useFilterWizardOnClickApply: () => vi.fn(),
+  useServerMapOnClickMenuItem: () => vi.fn(),
 }));
 
 const SERVICE = 'blogService';

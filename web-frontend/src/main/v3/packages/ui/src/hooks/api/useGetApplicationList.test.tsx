@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, test, vi, type Mock } from 'vitest';
 import React from 'react';
 import { renderHook, waitFor, act } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -8,7 +9,7 @@ import { selectedServiceAtom, DEFAULT_SERVICE } from '@pinpoint-fe/ui/src/atoms/
 
 // useGetApplicationList imports queryFn from reactQueryHelper, which transitively pulls in the
 // ECharts ESM stack. Stub the module with the same fetch behaviour so babel-jest does not choke.
-jest.mock('./reactQueryHelper', () => ({
+vi.mock('./reactQueryHelper', () => ({
   queryFn: (url: string) => async () => {
     const response = await fetch(url);
     if (!response.ok) {
@@ -44,30 +45,30 @@ const configWithServiceMap = (enable: boolean) =>
 
 describe('useGetApplicationList', () => {
   beforeEach(() => {
-    global.fetch = jest.fn();
+    global.fetch = vi.fn();
     getDefaultStore().set(configurationAtom, configWithServiceMap(true));
     getDefaultStore().set(selectedServiceAtom, DEFAULT_SERVICE);
     window.history.replaceState({}, '', '/');
   });
 
   afterEach(() => {
-    jest.resetAllMocks();
+    vi.resetAllMocks();
   });
 
   test('fetches the application list from the applications endpoint', async () => {
-    (global.fetch as jest.Mock).mockResolvedValue(okResponse([{ applicationName: 'A' }]));
+    (global.fetch as Mock).mockResolvedValue(okResponse([{ applicationName: 'A' }]));
 
     const { result } = renderHook(() => useGetApplicationList(), { wrapper: createWrapper() });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect((global.fetch as jest.Mock).mock.calls[0][0]).toBe(END_POINTS.APPLICATION_LIST);
+    expect((global.fetch as Mock).mock.calls[0][0]).toBe(END_POINTS.APPLICATION_LIST);
     expect(result.current.data).toEqual([{ applicationName: 'A' }]);
   });
 
   test('leaves ETag revalidation to the browser HTTP cache', async () => {
     // 백엔드가 Vary + no-cache를 보내므로 훅이 If-None-Match를 직접 실을 필요가 없다.
     // 브라우저 캐시를 끄는 cache: 'no-store'도 붙이지 않아야 자동 재검증이 동작한다.
-    (global.fetch as jest.Mock).mockResolvedValue(okResponse([{ applicationName: 'A' }]));
+    (global.fetch as Mock).mockResolvedValue(okResponse([{ applicationName: 'A' }]));
 
     const { result } = renderHook(() => useGetApplicationList(), { wrapper: createWrapper() });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
@@ -76,8 +77,8 @@ describe('useGetApplicationList', () => {
       await result.current.refetch();
     });
 
-    await waitFor(() => expect((global.fetch as jest.Mock).mock.calls.length).toBe(2));
-    for (const [, init] of (global.fetch as jest.Mock).mock.calls as [
+    await waitFor(() => expect((global.fetch as Mock).mock.calls.length).toBe(2));
+    for (const [, init] of (global.fetch as Mock).mock.calls as [
       RequestInfo | URL,
       RequestInit | undefined,
     ][]) {
@@ -89,7 +90,7 @@ describe('useGetApplicationList', () => {
   });
 
   test('refetchWithClearCache requests the endpoint with clearCache=true', async () => {
-    (global.fetch as jest.Mock).mockResolvedValue(okResponse([{ applicationName: 'A' }]));
+    (global.fetch as Mock).mockResolvedValue(okResponse([{ applicationName: 'A' }]));
 
     const { result } = renderHook(() => useGetApplicationList(), { wrapper: createWrapper() });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
@@ -100,9 +101,7 @@ describe('useGetApplicationList', () => {
 
     await waitFor(() =>
       expect(
-        (global.fetch as jest.Mock).mock.calls.some((c) =>
-          (c[0] as string).includes('clearCache=true'),
-        ),
+        (global.fetch as Mock).mock.calls.some((c) => (c[0] as string).includes('clearCache=true')),
       ).toBe(true),
     );
   });
@@ -118,7 +117,7 @@ describe('useGetApplicationList', () => {
   });
 
   test('refetches the list when the selected service changes', async () => {
-    (global.fetch as jest.Mock)
+    (global.fetch as Mock)
       .mockResolvedValueOnce(okResponse([{ applicationName: 'A' }]))
       .mockResolvedValueOnce(okResponse([{ applicationName: 'B' }]));
 
@@ -130,14 +129,14 @@ describe('useGetApplicationList', () => {
       getDefaultStore().set(selectedServiceAtom, 'service-b');
     });
 
-    await waitFor(() => expect((global.fetch as jest.Mock).mock.calls.length).toBe(2));
+    await waitFor(() => expect((global.fetch as Mock).mock.calls.length).toBe(2));
     await waitFor(() => expect(result.current.data).toEqual([{ applicationName: 'B' }]));
   });
 
   test('is not scoped by service when enableServiceMap is off', async () => {
     getDefaultStore().set(configurationAtom, configWithServiceMap(false));
     getDefaultStore().set(selectedServiceAtom, 'service-b');
-    (global.fetch as jest.Mock).mockResolvedValue(okResponse([{ applicationName: 'A' }]));
+    (global.fetch as Mock).mockResolvedValue(okResponse([{ applicationName: 'A' }]));
 
     const { result } = renderHook(() => useGetApplicationList(), { wrapper: createWrapper() });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
@@ -151,7 +150,7 @@ describe('useGetApplicationList', () => {
     // ServerMap도 예외가 아니라 선택된 service로 조회되므로, 그 service 캐시를 써야 한다.
     window.history.replaceState({}, '', '/serverMap/app-name@TOMCAT');
     getDefaultStore().set(selectedServiceAtom, 'service-b');
-    (global.fetch as jest.Mock).mockResolvedValue(okResponse([{ applicationName: 'A' }]));
+    (global.fetch as Mock).mockResolvedValue(okResponse([{ applicationName: 'A' }]));
 
     const { result } = renderHook(() => useGetApplicationList(), { wrapper: createWrapper() });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));

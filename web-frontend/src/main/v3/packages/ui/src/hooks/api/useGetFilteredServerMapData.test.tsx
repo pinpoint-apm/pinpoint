@@ -1,15 +1,16 @@
+import { afterEach, beforeEach, describe, expect, test, vi, type Mock } from 'vitest';
 import React from 'react';
 import { renderHook, waitFor, act } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { END_POINTS } from '@pinpoint-fe/ui/src/constants';
 
-jest.mock('../searchParameters', () => ({
-  useFilteredMapParameters: jest.fn(),
+vi.mock('../searchParameters', () => ({
+  useFilteredMapParameters: vi.fn(),
 }));
 
 // reactQueryHelper transitively imports the ECharts (ESM) stack via ErrorToast,
 // which babel-jest does not transform. Mock queryFn with an equivalent fetch impl.
-jest.mock('./reactQueryHelper', () => ({
+vi.mock('./reactQueryHelper', () => ({
   queryFn: (url: string) => async () => {
     const response = await fetch(url);
     return response.json();
@@ -39,16 +40,16 @@ const baseParams = {
 
 describe('useGetFilteredServerMapData', () => {
   beforeEach(() => {
-    global.fetch = jest.fn();
-    (useFilteredMapParameters as jest.Mock).mockReturnValue(baseParams);
+    global.fetch = vi.fn();
+    (useFilteredMapParameters as Mock).mockReturnValue(baseParams);
   });
 
   afterEach(() => {
-    jest.resetAllMocks();
+    vi.resetAllMocks();
   });
 
   test('fetches the filtered server map with application and filter in the query', async () => {
-    (global.fetch as jest.Mock).mockResolvedValue({
+    (global.fetch as Mock).mockResolvedValue({
       ok: true,
       json: async () => ({ applicationMapData: {} }),
     });
@@ -59,7 +60,7 @@ describe('useGetFilteredServerMapData', () => {
 
     await waitFor(() => expect(global.fetch).toHaveBeenCalled());
 
-    const calledUrl = (global.fetch as jest.Mock).mock.calls[0][0] as string;
+    const calledUrl = (global.fetch as Mock).mock.calls[0][0] as string;
     expect(calledUrl).toContain(END_POINTS.FILTERED_SERVER_MAP_DATA);
     expect(calledUrl).toContain('applicationName=TestApp');
     expect(calledUrl).toContain('serviceTypeName=SPRING_BOOT');
@@ -77,7 +78,7 @@ describe('useGetFilteredServerMapData', () => {
   });
 
   test('does not fetch when the filter is missing', async () => {
-    (useFilteredMapParameters as jest.Mock).mockReturnValue({
+    (useFilteredMapParameters as Mock).mockReturnValue({
       ...baseParams,
       searchParameters: { filter: undefined, hint: '' },
     });

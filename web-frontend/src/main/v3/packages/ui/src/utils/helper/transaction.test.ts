@@ -1,3 +1,4 @@
+import { describe, expect, test, vi } from 'vitest';
 import {
   getTransactionListQueryString,
   getTransactionDetailQueryString,
@@ -6,8 +7,8 @@ import {
 } from './transaction';
 
 // Mock route helper
-jest.mock('./route', () => ({
-  getTransactionDetailPath: jest.fn(() => '/transaction/detail'),
+vi.mock('./route', () => ({
+  getTransactionDetailPath: vi.fn(() => '/transaction/detail'),
 }));
 
 describe('Test transaction helper utils', () => {

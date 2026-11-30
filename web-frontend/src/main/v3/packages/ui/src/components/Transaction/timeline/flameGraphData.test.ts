@@ -1,3 +1,4 @@
+import { describe, expect, test } from 'vitest';
 import { TraceViewerData } from '@pinpoint-fe/ui/src/constants';
 import { genFlameGraphData } from './flameGraphData';
 

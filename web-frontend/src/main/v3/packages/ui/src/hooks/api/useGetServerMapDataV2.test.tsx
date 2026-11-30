@@ -1,16 +1,17 @@
+import { afterEach, beforeEach, describe, expect, test, vi, type Mock } from 'vitest';
 import React from 'react';
 import { renderHook, waitFor, act } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { END_POINTS } from '@pinpoint-fe/ui/src/constants';
 
 // Control the URL/atom-derived search parameters directly.
-jest.mock('../searchParameters', () => ({
-  useServerMapSearchParameters: jest.fn(),
+vi.mock('../searchParameters', () => ({
+  useServerMapSearchParameters: vi.fn(),
 }));
 
 // reactQueryHelper transitively imports the ECharts (ESM) stack via ErrorToast,
 // which babel-jest does not transform. Mock queryFn with an equivalent fetch impl.
-jest.mock('./reactQueryHelper', () => ({
+vi.mock('./reactQueryHelper', () => ({
   queryFn: (url: string) => async () => {
     const response = await fetch(url);
     return response.json();
@@ -38,16 +39,16 @@ const baseSearchParams = {
 
 describe('useGetServerMapDataV2', () => {
   beforeEach(() => {
-    global.fetch = jest.fn();
-    (useServerMapSearchParameters as jest.Mock).mockReturnValue(baseSearchParams);
+    global.fetch = vi.fn();
+    (useServerMapSearchParameters as Mock).mockReturnValue(baseSearchParams);
   });
 
   afterEach(() => {
-    jest.resetAllMocks();
+    vi.resetAllMocks();
   });
 
   test('fetches the server map with the application and time range in the query', async () => {
-    (global.fetch as jest.Mock).mockResolvedValue({
+    (global.fetch as Mock).mockResolvedValue({
       ok: true,
       json: async () => ({ applicationMapData: {} }),
     });
@@ -59,7 +60,7 @@ describe('useGetServerMapDataV2', () => {
 
     await waitFor(() => expect(global.fetch).toHaveBeenCalled());
 
-    const calledUrl = (global.fetch as jest.Mock).mock.calls[0][0] as string;
+    const calledUrl = (global.fetch as Mock).mock.calls[0][0] as string;
     expect(calledUrl).toContain(END_POINTS.SERVER_MAP_DATA_V2);
     expect(calledUrl).toContain('applicationName=TestApp');
     expect(calledUrl).toContain('serviceTypeName=SPRING_BOOT');
@@ -80,7 +81,7 @@ describe('useGetServerMapDataV2', () => {
   });
 
   test('does not fetch when no application is selected', async () => {
-    (useServerMapSearchParameters as jest.Mock).mockReturnValue({
+    (useServerMapSearchParameters as Mock).mockReturnValue({
       ...baseSearchParams,
       application: null,
     });

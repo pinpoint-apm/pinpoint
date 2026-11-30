@@ -1,31 +1,32 @@
+import { afterEach, beforeEach, describe, expect, test, vi, type Mock } from 'vitest';
 import { makeArgs } from './__fixtures__/loaderArgs';
 import { realtimeLoader } from './realtime';
 
-jest.mock('react-router', () => ({
+vi.mock('react-router', async (importOriginal) => ({
   // 경로에서 serviceName을 읽을 때 라우트 매칭(`matchRoutes`)을 쓰므로 실제 모듈을 둔다.
-  ...jest.requireActual('react-router'),
+  ...(await importOriginal<typeof import('react-router')>()),
   redirect: (url: string) => ({ __isRedirect: true, url }),
 }));
 
 // servicemap이 꺼진 상태가 이 화면이 살아 있는 조건이다. 켜져 있으면 메뉴에서 감춰지므로
 // 로더가 servicemap 실시간 보기로 옮긴다(맨 아래 테스트).
-jest.mock('@pinpoint-fe/ui/src/hooks', () => ({
-  getConfiguration: jest.fn(() => Promise.resolve({})),
-  getRequestService: jest.fn(() => 'DEFAULT'),
+vi.mock('@pinpoint-fe/ui/src/hooks', () => ({
+  getConfiguration: vi.fn(() => Promise.resolve({})),
+  getRequestService: vi.fn(() => 'DEFAULT'),
 }));
 
 import { getConfiguration, getRequestService } from '@pinpoint-fe/ui/src/hooks';
 
 describe('realtimeLoader', () => {
   beforeEach(() => {
-    (getConfiguration as jest.Mock).mockResolvedValue({});
-    (getRequestService as jest.Mock).mockReturnValue('DEFAULT');
-    jest.spyOn(console, 'error').mockImplementation(() => {});
+    (getConfiguration as Mock).mockResolvedValue({});
+    (getRequestService as Mock).mockReturnValue('DEFAULT');
+    vi.spyOn(console, 'error').mockImplementation(() => {});
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
-    jest.clearAllMocks();
+    vi.restoreAllMocks();
+    vi.clearAllMocks();
   });
 
   test('returns application when application is present and no query params', async () => {
@@ -65,7 +66,7 @@ describe('realtimeLoader', () => {
 
   // servicemap이 켜지면 이 화면은 메뉴에서 감춰진다. URL로 직접 들어와도 그리지 않는다.
   test('redirects to the serviceMap realtime page when serviceMap is enabled', async () => {
-    (getConfiguration as jest.Mock).mockResolvedValue({
+    (getConfiguration as Mock).mockResolvedValue({
       'experimental.enableServiceMap.value': true,
     });
 

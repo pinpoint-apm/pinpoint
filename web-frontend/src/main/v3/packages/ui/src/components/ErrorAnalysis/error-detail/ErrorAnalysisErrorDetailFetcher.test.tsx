@@ -1,25 +1,26 @@
+import { beforeEach, describe, expect, test, vi, type Mock } from 'vitest';
 import React from 'react';
 import { render } from '@testing-library/react';
 import { ErrorAnalysisTransactionInfo } from '@pinpoint-fe/ui/src/constants';
 
 // The utils barrel also loads the chart helpers, and echarts ships ESM only, which jest cannot
 // load. No chart is drawn here.
-jest.mock('echarts/core', () => ({ use: jest.fn() }));
-jest.mock('echarts/charts', () => ({}));
-jest.mock('echarts/components', () => ({}));
-jest.mock('echarts/renderers', () => ({}));
-jest.mock('echarts/features', () => ({}));
+vi.mock('echarts/core', () => ({ use: vi.fn() }));
+vi.mock('echarts/charts', () => ({}));
+vi.mock('echarts/components', () => ({}));
+vi.mock('echarts/renderers', () => ({}));
+vi.mock('echarts/features', () => ({}));
 
 const mockData: { current: ErrorAnalysisTransactionInfo.ErrorData[] } = { current: [] };
 
-jest.mock('@pinpoint-fe/ui/src/hooks', () => ({
+vi.mock('@pinpoint-fe/ui/src/hooks', () => ({
   useGetErrorAnalysisTransactionInfoData: () => ({ data: mockData.current }),
   useRequestService: () => 'DEFAULT',
   useTimezone: () => ['UTC'],
 }));
 // The code viewer and the copy button reach packages jest cannot parse; they are not under test.
-jest.mock('../..', () => ({ CollapsibleCodeViewer: () => null }));
-jest.mock('../../Button', () => ({
+vi.mock('../..', () => ({ CollapsibleCodeViewer: () => null }));
+vi.mock('../../Button', () => ({
   ClipboardCopyButton: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
 }));
 
@@ -43,8 +44,8 @@ const errorInfo = {
 };
 
 const scrolled = () =>
-  (Element.prototype.scrollIntoView as jest.Mock).mock.contexts.map((el: Element) =>
-    el.textContent?.includes('IllegalArgumentException')
+  (Element.prototype.scrollIntoView as Mock).mock.contexts.map((el) =>
+    (el as Element).textContent?.includes('IllegalArgumentException')
       ? 'IllegalArgumentException'
       : 'NestedServletException',
   );
@@ -52,7 +53,7 @@ const scrolled = () =>
 describe('ErrorAnalysisErrorDetailFetcher', () => {
   beforeEach(() => {
     // jsdom has no layout, so it does not implement scrolling.
-    Element.prototype.scrollIntoView = jest.fn();
+    Element.prototype.scrollIntoView = vi.fn();
     mockData.current = [
       card(0, 'org.springframework.web.util.NestedServletException', 'Request processing failed'),
       card(1, 'java.lang.IllegalArgumentException', 'bad id'),

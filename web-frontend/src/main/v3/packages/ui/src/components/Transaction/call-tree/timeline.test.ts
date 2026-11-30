@@ -1,3 +1,4 @@
+import { describe, expect, test } from 'vitest';
 import { computeParallelGroups, getSteppedInTimelineAxis, isTimelineWorkRow } from './timeline';
 import { TransactionInfoType as TransactionInfo } from '@pinpoint-fe/ui/src/constants';
 

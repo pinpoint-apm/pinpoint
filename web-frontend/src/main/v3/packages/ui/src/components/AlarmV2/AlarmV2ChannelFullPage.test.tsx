@@ -1,3 +1,4 @@
+import { beforeEach, expect, test, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
@@ -5,29 +6,29 @@ import { AlarmV2ChannelFullPage } from './AlarmV2ChannelFullPage';
 
 /** Which user groups the channel editor offers. */
 
-jest.mock('react-i18next', () => ({
+vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
 
 // `lib` re-exports the chart helpers, and they read a canvas at import time.
-jest.mock('@pinpoint-fe/ui/src/lib/charts', () => ({}));
+vi.mock('@pinpoint-fe/ui/src/lib/charts', () => ({}));
 
 // The package root pulls in the whole component tree.
-jest.mock('@pinpoint-fe/ui', () => ({
+vi.mock('@pinpoint-fe/ui', () => ({
   LoadingButton: () => <button />,
 }));
 
-jest.mock('@pinpoint-fe/ui/src/components/Toast', () => ({
-  useReactToastifyToast: () => ({ success: jest.fn(), error: jest.fn() }),
+vi.mock('@pinpoint-fe/ui/src/components/Toast', () => ({
+  useReactToastifyToast: () => ({ success: vi.fn(), error: vi.fn() }),
 }));
 
-jest.mock('@tanstack/react-query', () => ({
-  useQueryClient: () => ({ invalidateQueries: jest.fn() }),
+vi.mock('@tanstack/react-query', () => ({
+  useQueryClient: () => ({ invalidateQueries: vi.fn() }),
 }));
 
 let mockConfiguration: { userId?: string; alarmChannelMemberCheck?: boolean } | undefined;
 const mockUserGroupParams: unknown[] = [];
-jest.mock('@pinpoint-fe/ui/src/hooks', () => ({
+vi.mock('@pinpoint-fe/ui/src/hooks', () => ({
   useConfiguration: () => mockConfiguration,
   useGetUserGroup: (params: unknown, options: { enabled: boolean }) => {
     if (options.enabled) mockUserGroupParams.push(params);
@@ -35,15 +36,15 @@ jest.mock('@pinpoint-fe/ui/src/hooks', () => ({
   },
 }));
 
-jest.mock('@pinpoint-fe/ui/src/hooks/api', () => ({
-  useAlarmV2ChannelMutation: () => ({ mutate: jest.fn(), isPending: false }),
+vi.mock('@pinpoint-fe/ui/src/hooks/api', () => ({
+  useAlarmV2ChannelMutation: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 
 const renderPage = (destination: string) =>
   render(
     <MemoryRouter>
       <AlarmV2ChannelFullPage
-        onClose={jest.fn()}
+        onClose={vi.fn()}
         applicationName="Shopping-Web"
         currentTargetChannel={{ id: 4, channelName: 'ops', methodType: 'EMAIL', destination }}
         channelsData={[]}

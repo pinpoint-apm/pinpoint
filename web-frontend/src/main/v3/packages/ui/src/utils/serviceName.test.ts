@@ -1,3 +1,4 @@
+import { describe, expect, test } from 'vitest';
 import { pickServiceName } from './serviceName';
 
 const pick = (enableServiceMap: boolean, pathname: string, selectedService = 'my-service') =>

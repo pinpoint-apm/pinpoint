@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { buildBottomLegend, LEGEND_ICON_WIDTH, LEGEND_ITEM_GAP } from './echartsLegendLayout';
 
 describe('buildBottomLegend', () => {

@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, test, vi, type MockInstance } from 'vitest';
 import { render, waitFor } from '@testing-library/react';
 import { HighLightCode } from './HighLightCode';
 
@@ -5,10 +6,10 @@ import { HighLightCode } from './HighLightCode';
 const XSS_CODE = '<img src="x" onerror="window.__xss = true">';
 
 describe('HighLightCode', () => {
-  let consoleError: jest.SpyInstance;
+  let consoleError: MockInstance;
 
   beforeEach(() => {
-    consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
+    consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
   });
 
   afterEach(() => {

@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
@@ -6,33 +7,33 @@ import { AlarmV2TemplateFullPage } from './AlarmV2TemplateFullPage';
 
 /** Which of the three bundle screens the view shows, and what the confirm answers. */
 
-jest.mock('react-i18next', () => ({
+vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
 
 // `lib` re-exports the chart helpers, and they read a canvas at import time.
-jest.mock('@pinpoint-fe/ui/src/lib/charts', () => ({}));
+vi.mock('@pinpoint-fe/ui/src/lib/charts', () => ({}));
 
-jest.mock('@pinpoint-fe/ui/src/components/AlarmV2/AlarmV2TemplateStartView', () => ({
+vi.mock('@pinpoint-fe/ui/src/components/AlarmV2/AlarmV2TemplateStartView', () => ({
   AlarmV2TemplateStartView: (props: { onContinue?: (items: unknown[]) => void }) => (
     <button data-testid="start-view" onClick={() => props.onContinue?.([])}>
       continue
     </button>
   ),
 }));
-jest.mock('@pinpoint-fe/ui/src/components/AlarmV2/AlarmV2TemplateEditView', () => ({
+vi.mock('@pinpoint-fe/ui/src/components/AlarmV2/AlarmV2TemplateEditView', () => ({
   AlarmV2TemplateEditView: (props: { template?: { name?: string } }) => (
     <div data-testid="edit-view">{props.template?.name}</div>
   ),
 }));
-const mockSaveTemplate = jest.fn();
-const mockRunTemplateSave = jest.fn().mockResolvedValue(undefined);
-const mockDismissPendingTemplateSave = jest.fn();
+const mockSaveTemplate = vi.fn();
+const mockRunTemplateSave = vi.fn().mockResolvedValue(undefined);
+const mockDismissPendingTemplateSave = vi.fn();
 let mockPendingTemplateSave: unknown;
 // What the view hands the save hook is the thing no other suite sees: the hook's own
 // tests inject it by hand, so a wrong `editingTemplate` here would turn off the confirm.
 const mockTemplateSaveArgs: Record<string, unknown>[] = [];
-jest.mock('@pinpoint-fe/ui/src/components/AlarmV2/useAlarmV2Saves', () => ({
+vi.mock('@pinpoint-fe/ui/src/components/AlarmV2/useAlarmV2Saves', () => ({
   channelIdsOf: (channels: { id?: number }[] = []) =>
     channels.map((c) => c.id).filter((id): id is number => id !== undefined),
   useAlarmV2TemplateSave: (args: Record<string, unknown>) => {
@@ -47,12 +48,12 @@ jest.mock('@pinpoint-fe/ui/src/components/AlarmV2/useAlarmV2Saves', () => ({
   },
 }));
 
-jest.mock('@pinpoint-fe/ui/src/hooks/api', () => ({
+vi.mock('@pinpoint-fe/ui/src/hooks/api', () => ({
   useAlarmV2TemplatePresetsQuery: () => ({ data: [] }),
   useAlarmV2ChannelsByTemplateQuery: () => ({ data: [], isLoading: false }),
 }));
 
-jest.mock('@pinpoint-fe/ui/src/components/AlarmV2/AlarmV2ConfirmDialog', () => ({
+vi.mock('@pinpoint-fe/ui/src/components/AlarmV2/AlarmV2ConfirmDialog', () => ({
   AlarmV2ConfirmDialog: ({ open, onConfirm }: { open?: boolean; onConfirm?: () => void }) =>
     open ? (
       <button data-testid="confirm" onClick={onConfirm}>
@@ -68,7 +69,7 @@ const template = {
 } as unknown as AlarmV2Template.TemplateData;
 
 const baseProps = {
-  onClose: jest.fn(),
+  onClose: vi.fn(),
   serviceName: 'my-service',
   applicationName: 'Shopping-Web',
   isTemplateNewView: false,
@@ -90,7 +91,7 @@ const renderView = (props: Partial<typeof baseProps> = {}) =>
 
 describe('AlarmV2TemplateFullPage', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     mockPendingTemplateSave = undefined;
     mockTemplateSaveArgs.length = 0;
   });

@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import React from 'react';
 import { renderHook, render, act, fireEvent, screen } from '@testing-library/react';
 import { MemoryRouter, useNavigate } from 'react-router';
@@ -39,14 +40,14 @@ const minutesBetween = ({ from, to }: { from: Date; to: Date }) =>
 
 describe('useServerMapSearchParameters', () => {
   beforeEach(() => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
   });
 
   afterEach(() => {
     // 가짜 타이머를 걷기 전에 스파이를 먼저 되돌린다. 순서가 뒤집히면 스파이가 덮어쓴
     // clearInterval이 전역에서 사라져 뒤의 테스트가 깨진다.
-    jest.restoreAllMocks();
-    jest.useRealTimers();
+    vi.restoreAllMocks();
+    vi.useRealTimers();
   });
 
   describe('realtime paths', () => {
@@ -91,7 +92,7 @@ describe('useServerMapSearchParameters', () => {
       const before = result.current.dateRange;
 
       act(() => {
-        jest.advanceTimersByTime(4000);
+        vi.advanceTimersByTime(4000);
       });
 
       const after = result.current.dateRange;
@@ -102,14 +103,14 @@ describe('useServerMapSearchParameters', () => {
 
     // 정리하지 않으면 화면을 떠난 뒤에도 타이머가 남아 사라진 컴포넌트의 state를 갱신한다.
     test('clears its timer on unmount', () => {
-      const clearIntervalSpy = jest.spyOn(global, 'clearInterval');
+      const clearIntervalSpy = vi.spyOn(global, 'clearInterval');
       const { unmount } = renderAt('/serverMap/realtime/App@TOMCAT');
 
-      expect(jest.getTimerCount()).toBe(1);
+      expect(vi.getTimerCount()).toBe(1);
       unmount();
 
       expect(clearIntervalSpy).toHaveBeenCalled();
-      expect(jest.getTimerCount()).toBe(0);
+      expect(vi.getTimerCount()).toBe(0);
     });
 
     // 실시간이 도중에 켜지는 경우. 마운트한 채로 경로만 바뀌면 초기값은 URL에서 읽은 기간이라,
@@ -156,7 +157,7 @@ describe('useServerMapSearchParameters', () => {
     test('starts no timer', () => {
       renderAt('/serverMap/App@TOMCAT');
 
-      expect(jest.getTimerCount()).toBe(0);
+      expect(vi.getTimerCount()).toBe(0);
     });
 
     test('reads the range from the query string', () => {
