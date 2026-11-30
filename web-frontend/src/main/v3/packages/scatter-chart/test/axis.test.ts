@@ -1,4 +1,5 @@
-import 'jest-canvas-mock';
+import 'vitest-canvas-mock';
+import { afterEach, describe, expect, it } from 'vitest';
 import { initOption, ScatterChartTestHelper } from './helper';
 
 describe('Test for Axis', () => {

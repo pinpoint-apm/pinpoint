@@ -1,4 +1,5 @@
-import 'jest-canvas-mock';
+import 'vitest-canvas-mock';
+import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, waitFor } from '@testing-library/dom';
 import data1 from './mock/data1.json';
 import data2 from './mock/data2.json';
@@ -74,7 +75,7 @@ describe('Test for Scatter', () => {
 
     it('should occur `click` callback function registerd by `on` method when clicking chart area', () => {
       // given
-      const onClick = jest.fn();
+      const onClick = vi.fn();
       SC = new ScatterChartTestHelper(wrapper, initOption);
       SC.on('click', onClick);
 
@@ -87,7 +88,7 @@ describe('Test for Scatter', () => {
 
     it.skip('should occur `dragEnd` callback function registerd by `on` method when drag chart area', () => {
       // given
-      const onDragEnd = jest.fn();
+      const onDragEnd = vi.fn();
       SC = new ScatterChartTestHelper(wrapper, initOption);
       SC.on('dragEnd', onDragEnd);
 
@@ -100,7 +101,7 @@ describe('Test for Scatter', () => {
 
     it('should occur `resize` callback function registerd by `on` method when resize method called', () => {
       // given
-      const onResize = jest.fn();
+      const onResize = vi.fn();
       SC = new ScatterChartTestHelper(wrapper, initOption);
       SC.on('resize', onResize);
 
@@ -113,7 +114,7 @@ describe('Test for Scatter', () => {
 
     it('should occur `clickLegend` callback function registerd by `on` method when clicking legend area', () => {
       // given
-      const onClick = jest.fn();
+      const onClick = vi.fn();
       SC = new ScatterChartTestHelper(wrapper, initOption);
       SC.on('clickLegend', onClick);
 
@@ -128,10 +129,10 @@ describe('Test for Scatter', () => {
 
     it('should not occur callback function when remove callback event by `off` method', () => {
       // given
-      const onClick = jest.fn();
-      const onClickLegend = jest.fn();
-      const onDragEnd = jest.fn();
-      const onResize = jest.fn();
+      const onClick = vi.fn();
+      const onClickLegend = vi.fn();
+      const onDragEnd = vi.fn();
+      const onResize = vi.fn();
       SC = new ScatterChartTestHelper(wrapper, initOption);
       SC.on('click', onClick);
       SC.on('dragEnd', onDragEnd);
