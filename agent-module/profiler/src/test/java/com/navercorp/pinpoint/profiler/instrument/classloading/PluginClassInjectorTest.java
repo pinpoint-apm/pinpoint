@@ -31,15 +31,24 @@ import org.apache.logging.log4j.Logger;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
 import java.lang.reflect.Constructor;
 import java.net.URI;
 import java.net.URL;
+import java.net.URLClassLoader;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.Enumeration;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 /**
@@ -137,6 +146,242 @@ public class PluginClassInjectorTest {
 
         verify(boot).injectClass(booptstrapCl, "java.lang.String");
         verify(boot, never()).injectClass(this.getClass().getClassLoader(), "Test");
+    }
+
+    @Test
+    public void testInjectClass_urlClassLoader() {
+        ClassInjector boot = mock(ClassInjector.class);
+        ClassInjector url = mock(ClassInjector.class);
+        ClassInjector plain = mock(ClassInjector.class);
+        CountingDetector detector = new CountingDetector(false);
+
+        ClassInjector injector = newInjector(boot, url, plain, detector);
+        URLClassLoader classLoader = new URLClassLoader(new URL[0], null);
+        injector.injectClass(classLoader, "Test");
+        injector.getResourceAsStream(classLoader, "Test");
+
+        verify(url).injectClass(classLoader, "Test");
+        verify(url).getResourceAsStream(classLoader, "Test");
+        verify(plain, never()).injectClass(classLoader, "Test");
+        verify(plain, never()).getResourceAsStream(classLoader, "Test");
+        Assertions.assertEquals(1, detector.getCount());
+    }
+
+    @Test
+    public void testInjectClass_urlClassLoader_plain() {
+        ClassInjector boot = mock(ClassInjector.class);
+        ClassInjector url = mock(ClassInjector.class);
+        ClassInjector plain = mock(ClassInjector.class);
+        CountingDetector detector = new CountingDetector(true);
+
+        ClassInjector injector = newInjector(boot, url, plain, detector);
+        URLClassLoader classLoader = new URLClassLoader(new URL[0], null);
+        // the resource is read first
+        injector.getResourceAsStream(classLoader, "Test");
+        injector.injectClass(classLoader, "Test");
+        injector.injectClass(classLoader, "Test");
+
+        verify(plain).getResourceAsStream(classLoader, "Test");
+        verify(plain, times(2)).injectClass(classLoader, "Test");
+        verify(url, never()).injectClass(classLoader, "Test");
+        verify(url, never()).getResourceAsStream(classLoader, "Test");
+        // the selected handler is not changed
+        Assertions.assertEquals(1, detector.getCount());
+    }
+
+    @Test
+    public void testInjectClass_urlClassLoader_checkedPerClassLoader() {
+        ClassInjector boot = mock(ClassInjector.class);
+        ClassInjector url = mock(ClassInjector.class);
+        ClassInjector plain = mock(ClassInjector.class);
+        final URLClassLoader plainClassLoader = new IgnoreAddUrlClassLoader();
+        final AtomicInteger count = new AtomicInteger();
+        PlainClassLoaderDetector detector = new PlainClassLoaderDetector() {
+            @Override
+            public boolean isPlainClassLoader(URLClassLoader classLoader) {
+                count.incrementAndGet();
+                return classLoader == plainClassLoader;
+            }
+        };
+
+        ClassInjector injector = newInjector(boot, url, plain, detector);
+        URLClassLoader urlClassLoader = new URLClassLoader(new URL[0], null);
+        injector.injectClass(plainClassLoader, "Test");
+        injector.injectClass(urlClassLoader, "Test");
+
+        verify(plain).injectClass(plainClassLoader, "Test");
+        verify(url).injectClass(urlClassLoader, "Test");
+        Assertions.assertEquals(2, count.get());
+    }
+
+    @Test
+    public void testInjectClass_urlClassLoader_detectFailure() {
+        ClassInjector boot = mock(ClassInjector.class);
+        ClassInjector url = mock(ClassInjector.class);
+        ClassInjector plain = mock(ClassInjector.class);
+        final AtomicInteger count = new AtomicInteger();
+        PlainClassLoaderDetector detector = new PlainClassLoaderDetector() {
+            @Override
+            public boolean isPlainClassLoader(URLClassLoader classLoader) {
+                if (count.incrementAndGet() == 1) {
+                    throw new IllegalStateException("classLoader stopped");
+                }
+                return false;
+            }
+        };
+
+        ClassInjector injector = newInjector(boot, url, plain, detector);
+        URLClassLoader classLoader = new URLClassLoader(new URL[0], null);
+        Assertions.assertThrows(RuntimeException.class, () -> {
+            injector.injectClass(classLoader, "Test");
+        });
+        // a failed detection does not select the plain handler
+        injector.injectClass(classLoader, "Test");
+
+        verify(url).injectClass(classLoader, "Test");
+        verify(plain, never()).injectClass(classLoader, "Test");
+        Assertions.assertEquals(2, count.get());
+    }
+
+    @Test
+    public void testInjectClass_urlClassLoader_detectorOrder() {
+        ClassInjector boot = mock(ClassInjector.class);
+        ClassInjector url = mock(ClassInjector.class);
+        ClassInjector plain = mock(ClassInjector.class);
+        final URLClassLoader marked = new IgnoreAddUrlClassLoader();
+        PlainClassLoaderDetector marker = new PlainClassLoaderDetector() {
+            @Override
+            public boolean isPlainClassLoader(URLClassLoader classLoader) {
+                return classLoader == marked;
+            }
+        };
+        CountingDetector probe = new CountingDetector(false);
+
+        ClassInjector injector = newInjector(boot, url, plain, marker, probe);
+        URLClassLoader other = new URLClassLoader(new URL[0], null);
+        injector.getResourceAsStream(marked, "Test");
+        injector.injectClass(marked, "Test");
+        injector.injectClass(other, "Test");
+
+        verify(plain).getResourceAsStream(marked, "Test");
+        verify(plain).injectClass(marked, "Test");
+        verify(url).injectClass(other, "Test");
+        // the next detector is not called for the class loader detected by the first one
+        Assertions.assertEquals(1, probe.getCount());
+    }
+
+    @Test
+    public void testIsPluginJarSearchable() throws Exception {
+        final Plugin<?> plugin = getMockPlugin(CharUtils.class.getName());
+        final PluginPackageFilter pluginPackageFilter = new PluginPackageFilter(COMMONS_LANG);
+        final PluginPackageClassRequirementFilter pluginPackageRequirementFilter = new PluginPackageClassRequirementFilter(Collections.emptyList());
+        PluginConfig pluginConfig = new PluginConfig(plugin, pluginPackageFilter, pluginPackageRequirementFilter);
+
+        URLClassLoaderHandler handler = new URLClassLoaderHandler(pluginConfig);
+        PlainClassLoaderDetector probe = new PluginJarProbe(handler);
+
+        URLClassLoader searchable = new URLClassLoader(new URL[0], null);
+        Assertions.assertTrue(handler.isPluginJarSearchable(searchable));
+        Assertions.assertFalse(probe.isPlainClassLoader(searchable));
+        Assertions.assertEquals(1, searchable.getURLs().length);
+        Class<?> clazz = handler.injectClass(searchable, CharUtils.class.getName());
+        Assertions.assertSame(searchable, clazz.getClassLoader());
+
+        URLClassLoader notSearchable = new IgnoreAddUrlClassLoader();
+        Assertions.assertFalse(handler.isPluginJarSearchable(notSearchable));
+        Assertions.assertTrue(probe.isPlainClassLoader(notSearchable));
+        // addURL() is not undone
+        Assertions.assertEquals(1, notSearchable.getURLs().length);
+    }
+
+    @Test
+    public void testIsPluginJarSearchable_sameResourceInOtherJar() throws Exception {
+        final Plugin<?> plugin = getMockPlugin(CharUtils.class.getName());
+        final PluginPackageFilter pluginPackageFilter = new PluginPackageFilter(COMMONS_LANG);
+        final PluginPackageClassRequirementFilter pluginPackageRequirementFilter = new PluginPackageClassRequirementFilter(Collections.emptyList());
+        PluginConfig pluginConfig = new PluginConfig(plugin, pluginPackageFilter, pluginPackageRequirementFilter);
+
+        URLClassLoaderHandler handler = new URLClassLoaderHandler(pluginConfig);
+
+        // the application has a jar that contains the same resources as the plugin jar
+        final Path otherJar = Files.createTempFile("other", ".jar");
+        try {
+            Files.copy(Paths.get(plugin.getURL().toURI()), otherJar, StandardCopyOption.REPLACE_EXISTING);
+            final URL otherJarUrl = otherJar.toUri().toURL();
+            final String resourceName = CharUtils.class.getName().replace('.', '/') + ".class";
+
+            try (URLClassLoader notSearchable = new IgnoreAddUrlClassLoader(otherJarUrl)) {
+                // the resource is found, but it does not come from the plugin jar
+                Assertions.assertNotNull(notSearchable.findResource(resourceName));
+                Assertions.assertFalse(handler.isPluginJarSearchable(notSearchable));
+            }
+
+            try (URLClassLoader searchable = new URLClassLoader(new URL[]{otherJarUrl}, null)) {
+                // the resource of the other jar is found first
+                Assertions.assertTrue(searchable.findResource(resourceName).toExternalForm().contains(otherJarUrl.getPath()));
+                Assertions.assertTrue(handler.isPluginJarSearchable(searchable));
+            }
+        } finally {
+            Files.deleteIfExists(otherJar);
+        }
+    }
+
+    private ClassInjector newInjector(ClassInjector boot, ClassInjector url, ClassInjector plain, PlainClassLoaderDetector... detectors) {
+        BootstrapCore bootstrapCore = new BootstrapCore(Collections.emptyList());
+        return new PluginClassInjector(bootstrapCore, boot, url, plain, Arrays.asList(detectors));
+    }
+
+    private static class CountingDetector implements PlainClassLoaderDetector {
+        private final boolean plain;
+        private final AtomicInteger count = new AtomicInteger();
+
+        private CountingDetector(boolean plain) {
+            this.plain = plain;
+        }
+
+        @Override
+        public boolean isPlainClassLoader(URLClassLoader classLoader) {
+            count.incrementAndGet();
+            return plain;
+        }
+
+        public int getCount() {
+            return count.get();
+        }
+    }
+
+    /**
+     * Searches only the URLs given at construction, like the executable jar class loader of Spring Boot 4.2+
+     */
+    private static class IgnoreAddUrlClassLoader extends URLClassLoader {
+
+        private final URLClassLoader constructionUrls;
+
+        private IgnoreAddUrlClassLoader(URL... urls) {
+            super(urls, null);
+            this.constructionUrls = new URLClassLoader(urls, null);
+        }
+
+        @Override
+        public URL findResource(String name) {
+            return constructionUrls.findResource(name);
+        }
+
+        @Override
+        public Enumeration<URL> findResources(String name) throws IOException {
+            return constructionUrls.findResources(name);
+        }
+
+        @Override
+        public void close() throws IOException {
+            constructionUrls.close();
+            super.close();
+        }
+
+        @Override
+        protected Class<?> findClass(String name) throws ClassNotFoundException {
+            throw new ClassNotFoundException(name);
+        }
     }
 
 }

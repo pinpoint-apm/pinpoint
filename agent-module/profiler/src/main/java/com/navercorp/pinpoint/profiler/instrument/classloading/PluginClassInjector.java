@@ -15,6 +15,7 @@
  */
 package com.navercorp.pinpoint.profiler.instrument.classloading;
 
+import com.navercorp.pinpoint.common.profiler.concurrent.jsr166.ConcurrentWeakHashMap;
 import com.navercorp.pinpoint.exception.PinpointException;
 import com.navercorp.pinpoint.profiler.instrument.InstrumentEngine;
 import com.navercorp.pinpoint.profiler.plugin.PluginConfig;
@@ -23,7 +24,12 @@ import org.apache.logging.log4j.Logger;
 
 import java.io.InputStream;
 import java.net.URLClassLoader;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.ConcurrentMap;
 
 /**
  * @author Jongho Moon
@@ -32,6 +38,12 @@ import java.util.Objects;
 public class PluginClassInjector implements ClassInjector {
     private final Logger logger = LogManager.getLogger(PluginClassInjector.class);
 
+    // identifies a class loader that is known to ignore addURL(URL), without calling addURL(URL)
+    public static final String URL_CLASS_LOADER_DETECT_MARKER = "marker";
+    // calls addURL(URL) and checks that the plugin jar is searched
+    public static final String URL_CLASS_LOADER_DETECT_PROBE = "probe";
+    public static final List<String> DEFAULT_URL_CLASS_LOADER_DETECT = Collections.unmodifiableList(Arrays.asList(URL_CLASS_LOADER_DETECT_MARKER, URL_CLASS_LOADER_DETECT_PROBE));
+
     private final ClassLoader bootstrapClassLoader = Object.class.getClassLoader();
 
     private final BootstrapCore bootstrapCore;
@@ -39,25 +51,84 @@ public class PluginClassInjector implements ClassInjector {
     private final ClassInjector urlClassLoaderHandler;
     private final ClassInjector plainClassLoaderHandler;
 
+    // detects a URLClassLoader that must use the plainClassLoaderHandler. Evaluated in order
+    private final List<PlainClassLoaderDetector> plainClassLoaderDetectors;
+    // The handler must not change once it is selected.
+    // Defining a class that was already loaded from the plugin jar URL causes a LinkageError.
+    private final ConcurrentMap<ClassLoader, Boolean> urlClassLoaderCache = new ConcurrentWeakHashMap<>();
+
     public static PluginClassInjector from(PluginConfig pluginConfig, InstrumentEngine instrumentEngine, BootstrapCore bootstrapCore) {
+        return from(pluginConfig, instrumentEngine, bootstrapCore, DEFAULT_URL_CLASS_LOADER_DETECT);
+    }
+
+    public static PluginClassInjector from(PluginConfig pluginConfig, InstrumentEngine instrumentEngine, BootstrapCore bootstrapCore,
+                                           List<String> urlClassLoaderDetect) {
         Objects.requireNonNull(pluginConfig, "pluginConfig");
+        Objects.requireNonNull(urlClassLoaderDetect, "urlClassLoaderDetect");
 
         ClassInjector bootstrapClassLoaderHandler = new BootstrapClassLoaderHandler(pluginConfig, instrumentEngine);
-        ClassInjector urlClassLoaderHandler = new URLClassLoaderHandler(pluginConfig);
+        final URLClassLoaderHandler urlClassLoaderHandler = new URLClassLoaderHandler(pluginConfig);
 
         final DefineClass defineClass = instrumentEngine.getDefineClass();
         ClassInjector plainClassLoaderHandler = new PlainClassLoaderHandler(defineClass, pluginConfig);
-        return new PluginClassInjector(bootstrapCore, bootstrapClassLoaderHandler, urlClassLoaderHandler, plainClassLoaderHandler);
+
+        // marker does not call addURL(URL), so it is evaluated before probe
+        final List<PlainClassLoaderDetector> plainClassLoaderDetectors = new ArrayList<>();
+        if (urlClassLoaderDetect.contains(URL_CLASS_LOADER_DETECT_MARKER)) {
+            plainClassLoaderDetectors.add(new NestedJarClassLoaderMarker());
+        }
+        if (urlClassLoaderDetect.contains(URL_CLASS_LOADER_DETECT_PROBE)) {
+            plainClassLoaderDetectors.add(new PluginJarProbe(urlClassLoaderHandler));
+        }
+        return new PluginClassInjector(bootstrapCore, bootstrapClassLoaderHandler, urlClassLoaderHandler, plainClassLoaderHandler,
+                plainClassLoaderDetectors);
     }
 
     public PluginClassInjector(BootstrapCore bootstrapCore,
                                ClassInjector bootstrapClassInjector,
                                ClassInjector urlClassLoaderInjector,
                                ClassInjector plainClassLoaderInjector) {
+        this(bootstrapCore, bootstrapClassInjector, urlClassLoaderInjector, plainClassLoaderInjector,
+                Collections.<PlainClassLoaderDetector>emptyList());
+    }
+
+    public PluginClassInjector(BootstrapCore bootstrapCore,
+                               ClassInjector bootstrapClassInjector,
+                               ClassInjector urlClassLoaderInjector,
+                               ClassInjector plainClassLoaderInjector,
+                               List<PlainClassLoaderDetector> plainClassLoaderDetectors) {
         this.bootstrapCore = Objects.requireNonNull(bootstrapCore, "bootstrapCore");
         this.bootstrapClassLoaderHandler = Objects.requireNonNull(bootstrapClassInjector, "bootstrapClassInjector");
         this.urlClassLoaderHandler = Objects.requireNonNull(urlClassLoaderInjector, "urlClassLoaderInjector");
         this.plainClassLoaderHandler = Objects.requireNonNull(plainClassLoaderInjector, "plainClassLoaderInjector");
+        this.plainClassLoaderDetectors = Objects.requireNonNull(plainClassLoaderDetectors, "plainClassLoaderDetectors");
+    }
+
+    private boolean isUrlClassLoader(ClassLoader classLoader) {
+        if (!(classLoader instanceof URLClassLoader)) {
+            return false;
+        }
+        final Boolean cached = urlClassLoaderCache.get(classLoader);
+        if (cached != null) {
+            return cached;
+        }
+        // An exception is not cached. Only a definite result selects the handler.
+        final boolean urlClassLoader = checkUrlClassLoader((URLClassLoader) classLoader);
+        final Boolean old = urlClassLoaderCache.putIfAbsent(classLoader, urlClassLoader);
+        if (old != null) {
+            return old;
+        }
+        return urlClassLoader;
+    }
+
+    private boolean checkUrlClassLoader(URLClassLoader classLoader) {
+        for (PlainClassLoaderDetector detector : plainClassLoaderDetectors) {
+            if (detector.isPlainClassLoader(classLoader)) {
+                logger.info("Define plugin classes directly. detector:{} classLoader:{}", detector, classLoader);
+                return false;
+            }
+        }
+        return true;
     }
 
     @Override
@@ -69,7 +140,7 @@ public class PluginClassInjector implements ClassInjector {
 
             if (bootstrapClassLoader == classLoader) {
                 return bootstrapClassLoaderHandler.injectClass(null, className);
-            } else if (classLoader instanceof URLClassLoader) {
+            } else if (isUrlClassLoader(classLoader)) {
                 return urlClassLoaderHandler.injectClass(classLoader, className);
             } else {
                 return plainClassLoaderHandler.injectClass(classLoader, className);
@@ -89,9 +160,8 @@ public class PluginClassInjector implements ClassInjector {
             }
             if (targetClassLoader == null) {
                 return bootstrapClassLoaderHandler.getResourceAsStream(null, internalName);
-            } else if (targetClassLoader instanceof URLClassLoader) {
-                final URLClassLoader urlClassLoader = (URLClassLoader) targetClassLoader;
-                return urlClassLoaderHandler.getResourceAsStream(urlClassLoader, internalName);
+            } else if (isUrlClassLoader(targetClassLoader)) {
+                return urlClassLoaderHandler.getResourceAsStream(targetClassLoader, internalName);
             } else {
                 return plainClassLoaderHandler.getResourceAsStream(targetClassLoader, internalName);
             }
