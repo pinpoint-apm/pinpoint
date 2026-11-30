@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { getMergedData } from '../../core/merge';
 import { Node, Edge } from '../../types';
 
@@ -197,7 +198,7 @@ describe('getMergedData', () => {
         { id: 'e2', source: 'n1', target: 't2' },
       ];
 
-      const renderNode = jest.fn((node, svg) => svg);
+      const renderNode = vi.fn((node, svg) => svg);
       const result = getMergedData({ nodes, edges }, renderNode);
 
       expect(result.nodes.length).toBeGreaterThan(0);

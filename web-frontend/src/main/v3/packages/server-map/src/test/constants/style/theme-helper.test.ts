@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getTheme, getServerMapStyle } from '../../../constants/style/theme-helper';
 import { defaultTheme, ServerMapTheme } from '../../../constants/style/theme';
 import cytoscape from 'cytoscape';
@@ -108,7 +109,7 @@ describe('getServerMapStyle', () => {
   });
 
   it('nodeLabelRenderer가 제공되면 사용해야 함', () => {
-    const nodeLabelRenderer = jest.fn((node) => `Custom: ${node?.label}`);
+    const nodeLabelRenderer = vi.fn((node) => `Custom: ${node?.label}`);
     const styles = getServerMapStyle({
       cy,
       theme: defaultTheme,
@@ -126,7 +127,7 @@ describe('getServerMapStyle', () => {
   });
 
   it('edgeLabelRenderer가 제공되면 사용해야 함', () => {
-    const edgeLabelRenderer = jest.fn((edge) => `Custom: ${edge?.id}`);
+    const edgeLabelRenderer = vi.fn((edge) => `Custom: ${edge?.id}`);
     const styles = getServerMapStyle({
       cy,
       theme: defaultTheme,
@@ -145,8 +146,8 @@ describe('getServerMapStyle', () => {
 
   it('nodeLabelRenderer가 없으면 기본 label을 사용해야 함', () => {
     // cy.data를 mock하여 노드 데이터를 반환하도록 설정.
-    // cytoscape의 data()는 오버로드된 시그니처라 jest.fn()이 그대로 대입되지 않는다.
-    cy.data = jest.fn((id: string) => ({
+    // cytoscape의 data()는 오버로드된 시그니처라 vi.fn()이 그대로 대입되지 않는다.
+    cy.data = vi.fn((id: string) => ({
       data: { id: 'n1', label: 'Node 1' },
     })) as unknown as cytoscape.Core['data'];
 

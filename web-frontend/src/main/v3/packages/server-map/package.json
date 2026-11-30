@@ -10,7 +10,7 @@
   "scripts": {
     "format": "prettier --write \"src/**/*.{js,jsx,ts,tsx}\"",
     "lint": "yarn format && eslint ./src",
-    "test": "jest",
+    "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
@@ -33,7 +33,6 @@
     "@storybook/react-vite": "^10.6.2",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.0",
-    "@types/jest": "^30.0.0",
     "@types/lodash": "^4.17.25",
     "@types/react": "^19.0.0",
     "@typescript-eslint/eslint-plugin": "^8.70.0",
@@ -43,13 +42,12 @@
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-prettier": "^5.5.6",
     "globals": "^16.5.0",
-    "jest": "^30.2.0",
-    "jest-environment-jsdom": "^30.1.0",
+    "jsdom": "^31.0.1",
     "prettier": "^3.3.3",
     "storybook": "^10.6.2",
-    "ts-jest": "^29.4.5",
     "typescript": "^5.9.3",
     "vite": "^7.3.7",
-    "vite-plugin-dts": "^5.1.0"
+    "vite-plugin-dts": "^5.1.0",
+    "vitest": "^5.1.2"
   }
 }

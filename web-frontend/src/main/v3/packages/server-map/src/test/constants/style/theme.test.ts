@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { GraphStyle, defaultTheme, ServerMapTheme } from '../../../constants/style/theme';
 
 describe('GraphStyle', () => {

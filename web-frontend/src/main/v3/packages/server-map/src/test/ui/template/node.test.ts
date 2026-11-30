@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { getNodeSVGString } from '../../../ui/template/node';
 import { Node } from '../../../types';
 import { ServerMapProps } from '../../../ui/ServerMap';
@@ -78,7 +79,7 @@ describe('getNodeSVGString', () => {
       },
     };
 
-    const renderNode: ServerMapProps['renderNode'] = jest.fn((nodeData, svg) => {
+    const renderNode: ServerMapProps['renderNode'] = vi.fn((nodeData, svg) => {
       return `<custom>${svg}</custom>`;
     });
 
