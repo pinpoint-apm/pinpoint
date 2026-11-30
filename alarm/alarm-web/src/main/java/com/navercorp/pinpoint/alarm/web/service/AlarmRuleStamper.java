@@ -76,7 +76,7 @@ class AlarmRuleStamper {
      * A disabled rule gets no next check: the batch skips it anyway, and leaving the
      * timestamp behind would make it look due the moment it is enabled again.
      */
-    void upsertInitialState(AlarmRuleV2 rule) {
+    private void upsertInitialState(AlarmRuleV2 rule) {
         AlarmState state = new AlarmState(rule.getId());
         state.setStatus(AlarmStatus.NORMAL);
         state.setNextCheckAt(rule.isEnabled() ? LocalDateTime.now(ZoneOffset.UTC) : null);

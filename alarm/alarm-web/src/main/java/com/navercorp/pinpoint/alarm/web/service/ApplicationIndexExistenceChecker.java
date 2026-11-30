@@ -31,23 +31,23 @@ import java.util.List;
 import java.util.Objects;
 
 @Component
-public class ApplicationIndexExistenceChecker {
+class ApplicationIndexExistenceChecker {
 
     private final ApplicationDao applicationDao;
     private final ServiceModelResolver serviceModelResolver;
 
-    public ApplicationIndexExistenceChecker(ApplicationDao applicationDao,
-                                            ServiceModelResolver serviceModelResolver) {
+    ApplicationIndexExistenceChecker(ApplicationDao applicationDao,
+                                     ServiceModelResolver serviceModelResolver) {
         this.applicationDao = Objects.requireNonNull(applicationDao, "applicationDao");
         this.serviceModelResolver =
                 Objects.requireNonNull(serviceModelResolver, "serviceModelResolver");
     }
 
-    public String category() {
+    String category() {
         return AlarmDataSource.APM_CATEGORY;
     }
 
-    public boolean exists(AlarmApplication application) {
+    boolean exists(AlarmApplication application) {
         // The row key pads the name to a fixed width and throws past it, and the request's own
         // limit counts characters rather than bytes, so a long multi-byte name reaches here.
         // No such name is in the index, which is the answer either way.

@@ -37,7 +37,7 @@ import java.util.Objects;
  * plugin registered the same way it answers for a name never reported.
  */
 @Component
-public class AlarmApplicationResolver {
+class AlarmApplicationResolver {
 
     private final Map<String, AlarmApplicationExistenceChecker> byType;
     private final ApplicationIndexExistenceChecker applicationIndex;
@@ -47,8 +47,8 @@ public class AlarmApplicationResolver {
      *         otherwise decide which registry a target is validated against, accepting or
      *         rejecting it for the wrong reason.
      */
-    public AlarmApplicationResolver(List<AlarmApplicationExistenceChecker> checkers,
-                                   ApplicationIndexExistenceChecker applicationIndex) {
+    AlarmApplicationResolver(List<AlarmApplicationExistenceChecker> checkers,
+                             ApplicationIndexExistenceChecker applicationIndex) {
         Objects.requireNonNull(checkers, "checkers");
         this.applicationIndex = Objects.requireNonNull(applicationIndex, "applicationIndex");
 
@@ -67,12 +67,12 @@ public class AlarmApplicationResolver {
     }
 
     /** The data source category a rule on an application of this type must use. */
-    public String categoryOf(String applicationType) {
+    String categoryOf(String applicationType) {
         AlarmApplicationExistenceChecker checker = byType.get(applicationType);
         return checker != null ? checker.category() : applicationIndex.category();
     }
 
-    public void verifyExists(AlarmApplication application) {
+    void verifyExists(AlarmApplication application) {
         requireComplete(application);
 
         AlarmApplicationExistenceChecker checker = byType.get(application.getApplicationType());

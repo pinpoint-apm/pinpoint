@@ -122,9 +122,8 @@
         DELETE FROM alarm_rule_v2 WHERE id = #{id}
     </delete>
 
-    <!-- The three application columns are not indexed, so this lookup is a full scan.
-         Collecting the ids first, unlocked, lets every delete that follows go by primary
-         key, which keeps the delete transaction from taking next-key locks table-wide. -->
+    <!-- Collecting the ids first, unlocked, lets every delete that follows go by primary
+         key, so the delete transaction locks only the rules it removes. -->
     <select id="selectRuleIdsByApplication" resultType="Long">
         SELECT r.id
         FROM alarm_rule_v2 r

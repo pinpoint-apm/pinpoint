@@ -87,6 +87,20 @@ class AlarmMessageFormatterTest {
     }
 
     @Test
+    void emailsTakeTheirColorsFromThePalette() {
+        AlarmRuleV2 rule = createRule();
+
+        String alarm = formatter.formatHtmlBody(rule, null, metricResults(rule, 127.0));
+        String notice = formatter.formatChangeNoticeHtml(new AlarmChangeNotice(AlarmChangeNotice.Subject.RULE, "cpu",
+                "deleted", List.of(), List.of(), "mallory", 0L));
+
+        assertThat(alarm).contains(AlarmEmailPalette.WEB.primary(), AlarmEmailPalette.WEB.critical())
+                .doesNotContain("th:style", "${p.");
+        assertThat(notice).contains(AlarmEmailPalette.WEB.primary(), AlarmEmailPalette.WEB.change())
+                .doesNotContain("th:style", "${p.");
+    }
+
+    @Test
     void defaultTitleNamesTheApplication() {
         AlarmRuleV2 rule = createRule();
         String title = formatter.formatTitle(rule, null, metricResults(rule, 127.0));

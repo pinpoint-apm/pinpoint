@@ -69,7 +69,7 @@ class AlarmBundleLocks {
         return template;
     }
 
-    AlarmTemplateItem requireTemplateItem(Long templateItemId) {
+    private AlarmTemplateItem requireTemplateItem(Long templateItemId) {
         AlarmTemplateItem item = templateItemDao.selectById(templateItemId);
         if (item == null) {
             throw new IllegalArgumentException("Template item not found: " + templateItemId);
