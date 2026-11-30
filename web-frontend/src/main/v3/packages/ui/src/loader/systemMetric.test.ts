@@ -1,18 +1,19 @@
+import { afterEach, beforeEach, describe, expect, test, vi, type Mock } from 'vitest';
 import { makeArgs } from './__fixtures__/loaderArgs';
 import { systemMetricRouteLoader } from './systemMetric';
 import { APP_PATH } from '@pinpoint-fe/ui/src/constants';
 
-jest.mock('react-router', () => ({
+vi.mock('react-router', async (importOriginal) => ({
   // 경로에서 serviceName을 읽을 때 라우트 매칭(`matchRoutes`)을 쓰므로 실제 모듈을 둔다.
-  ...jest.requireActual('react-router'),
+  ...(await importOriginal<typeof import('react-router')>()),
   redirect: (url: string) => ({ __isRedirect: true, url }),
 }));
 
-jest.mock('@pinpoint-fe/ui/src/hooks', () => ({
-  getConfiguration: jest.fn(() => Promise.resolve({})),
+vi.mock('@pinpoint-fe/ui/src/hooks', () => ({
+  getConfiguration: vi.fn(() => Promise.resolve({})),
   // enableServiceMap이 꺼진 상태 — service 개념이 없다.
-  getRequestService: jest.fn(() => undefined),
-  getServices: jest.fn(() => Promise.resolve(['DEFAULT', 'svc'])),
+  getRequestService: vi.fn(() => undefined),
+  getServices: vi.fn(() => Promise.resolve(['DEFAULT', 'svc'])),
 }));
 
 import { getDefaultStore } from 'jotai';
@@ -28,11 +29,11 @@ const VALID = 'from=2023-11-10-14-30-00&to=2023-11-10-15-00-00';
 
 describe('systemMetricRouteLoader', () => {
   beforeEach(() => {
-    (getConfiguration as jest.Mock).mockResolvedValue({});
+    (getConfiguration as Mock).mockResolvedValue({});
   });
 
   afterEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   test('returns the hostGroup when from/to are valid canonical dates', async () => {
@@ -69,7 +70,7 @@ describe('systemMetricRouteLoader', () => {
   });
 
   test('still redirects with defaults when configuration fetch fails', async () => {
-    (getConfiguration as jest.Mock).mockRejectedValueOnce(new Error('backend down'));
+    (getConfiguration as Mock).mockRejectedValueOnce(new Error('backend down'));
     const result = (await systemMetricRouteLoader(
       makeArgs(`http://localhost${BASE}`, { hostGroup: HOST_GROUP }),
     )) as unknown as { __isRedirect: boolean; url: string };
@@ -81,14 +82,14 @@ describe('systemMetricRouteLoader', () => {
     const DATES = 'from=2023-11-10-14-30-00&to=2023-11-10-15-00-00';
 
     beforeEach(() => {
-      jest.useFakeTimers().setSystemTime(new Date('2023-11-10T15:00:00'));
-      (getRequestService as jest.Mock).mockReturnValue('svc');
-      (getServices as jest.Mock).mockResolvedValue(['DEFAULT', 'svc', 'a/b']);
+      vi.useFakeTimers().setSystemTime(new Date('2023-11-10T15:00:00'));
+      (getRequestService as Mock).mockReturnValue('svc');
+      (getServices as Mock).mockResolvedValue(['DEFAULT', 'svc', 'a/b']);
     });
 
     afterEach(() => {
-      jest.useRealTimers();
-      (getRequestService as jest.Mock).mockReturnValue(undefined);
+      vi.useRealTimers();
+      (getRequestService as Mock).mockReturnValue(undefined);
     });
 
     test('fills in the current service on the bare page path', async () => {
@@ -116,7 +117,7 @@ describe('systemMetricRouteLoader', () => {
 
     // 목록을 못 읽으면 hostGroup으로 단정해 옮기지 않는다.
     test('keeps a single segment as is when the service list cannot be read', async () => {
-      (getServices as jest.Mock).mockRejectedValueOnce(new Error('backend down'));
+      (getServices as Mock).mockRejectedValueOnce(new Error('backend down'));
       expect(
         await systemMetricRouteLoader(makeArgs(`http://localhost/systemMetric/${HOST_GROUP}`)),
       ).toBeNull();
@@ -142,11 +143,11 @@ describe('systemMetricRouteLoader', () => {
     // 읽는다. 그 경로로 판정하면 hostGroup을 service로 읽어 `/systemMetric/{hostGroup}/{hostGroup}`이
     // 된다. 그래서 여기서는 mock이 아니라 실제 규칙으로 확인한다.
     describe('on a cold load with the real service rule', () => {
-      beforeEach(() => {
-        const { getRequestService: actualGetRequestService } = jest.requireActual(
-          '@pinpoint-fe/ui/src/hooks/api/serviceNameFetchInterceptor',
-        );
-        (getRequestService as jest.Mock).mockImplementation(actualGetRequestService);
+      beforeEach(async () => {
+        const { getRequestService: actualGetRequestService } = await vi.importActual<
+          typeof import('@pinpoint-fe/ui/src/hooks/api/serviceNameFetchInterceptor')
+        >('@pinpoint-fe/ui/src/hooks/api/serviceNameFetchInterceptor');
+        (getRequestService as Mock).mockImplementation(actualGetRequestService);
         store.set(configurationAtom, {
           'experimental.enableServiceMap.value': true,
         } as unknown as Configuration);

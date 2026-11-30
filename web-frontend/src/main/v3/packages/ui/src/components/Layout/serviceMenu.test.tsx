@@ -1,3 +1,4 @@
+import { describe, expect, test, vi } from 'vitest';
 import { buildServiceAsideMenus, buildServiceSidebarItems } from './serviceMenu';
 import { APP_PATH } from '@pinpoint-fe/ui/src/constants';
 import { DEFAULT_SERVICE } from '@pinpoint-fe/ui/src/atoms';
@@ -36,7 +37,7 @@ describe('buildServiceSidebarItems', () => {
   });
 
   test('invokes onSelect with the service name when an item is clicked', () => {
-    const onSelect = jest.fn();
+    const onSelect = vi.fn();
     const items = buildServiceSidebarItems(['a', 'b'], 'a', onSelect);
 
     items.find((i) => i.name === 'b')?.onClick?.();

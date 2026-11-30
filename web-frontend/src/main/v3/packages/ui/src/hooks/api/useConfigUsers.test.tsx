@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, test, vi, type Mock } from 'vitest';
 import React from 'react';
 import { renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -5,8 +6,8 @@ import { END_POINTS } from '@pinpoint-fe/ui/src/constants';
 
 // reactQueryHelper transitively imports the ECharts (ESM) stack via ErrorToast.
 // Mock the request helpers so babel-jest does not choke and we can drive errors.
-jest.mock('./reactQueryHelper', () => {
-  const parseResponseError = jest.fn(async () => {
+vi.mock('./reactQueryHelper', () => {
+  const parseResponseError = vi.fn(async () => {
     throw new Error('parsed error');
   });
   const request = async (url: string, init?: RequestInit) => {
@@ -40,15 +41,15 @@ const createWrapper = () => {
 
 describe('useConfigUsers mutations', () => {
   beforeEach(() => {
-    global.fetch = jest.fn();
+    global.fetch = vi.fn();
   });
 
   afterEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   test('usePostConfigUser POSTs the user payload', async () => {
-    (global.fetch as jest.Mock).mockResolvedValueOnce({ ok: true, json: async () => ({}) });
+    (global.fetch as Mock).mockResolvedValueOnce({ ok: true, json: async () => ({}) });
     const { result } = renderHook(() => usePostConfigUser(), { wrapper: createWrapper() });
 
     const user = { userId: 'u1', name: 'User' } as never;
@@ -61,18 +62,18 @@ describe('useConfigUsers mutations', () => {
   });
 
   test('usePutConfigUser PUTs the user payload', async () => {
-    (global.fetch as jest.Mock).mockResolvedValueOnce({ ok: true, json: async () => ({}) });
+    (global.fetch as Mock).mockResolvedValueOnce({ ok: true, json: async () => ({}) });
     const { result } = renderHook(() => usePutConfigUser(), { wrapper: createWrapper() });
 
     await result.current.mutateAsync({ userId: 'u1' } as never);
 
-    expect((global.fetch as jest.Mock).mock.calls[0][1]).toEqual(
+    expect((global.fetch as Mock).mock.calls[0][1]).toEqual(
       expect.objectContaining({ method: 'PUT' }),
     );
   });
 
   test('useDeleteConfigUser DELETEs with the userId in the body', async () => {
-    (global.fetch as jest.Mock).mockResolvedValueOnce({ ok: true, json: async () => ({}) });
+    (global.fetch as Mock).mockResolvedValueOnce({ ok: true, json: async () => ({}) });
     const { result } = renderHook(() => useDeleteConfigUser(), { wrapper: createWrapper() });
 
     await result.current.mutateAsync('u1');
@@ -84,7 +85,7 @@ describe('useConfigUsers mutations', () => {
   });
 
   test('rejects through parseResponseError when the response is not ok', async () => {
-    (global.fetch as jest.Mock).mockResolvedValueOnce({ ok: false, json: async () => ({}) });
+    (global.fetch as Mock).mockResolvedValueOnce({ ok: false, json: async () => ({}) });
     const { result } = renderHook(() => usePostConfigUser(), { wrapper: createWrapper() });
 
     await expect(result.current.mutateAsync({} as never)).rejects.toThrow('parsed error');

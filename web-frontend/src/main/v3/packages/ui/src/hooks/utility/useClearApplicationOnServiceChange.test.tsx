@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { getDefaultStore } from 'jotai';
 import {
@@ -10,10 +11,10 @@ import {
 import { APP_PATH, ApplicationType } from '@pinpoint-fe/ui/src/constants';
 import { useClearApplicationOnServiceChange } from './useClearApplicationOnServiceChange';
 
-const mockNavigate = jest.fn();
+const mockNavigate = vi.fn();
 const mockLocation = { pathname: '/serviceMap/DEFAULT' };
-jest.mock('react-router', () => ({
-  ...jest.requireActual('react-router'),
+vi.mock('react-router', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('react-router')>()),
   useNavigate: () => mockNavigate,
   useLocation: () => mockLocation,
 }));

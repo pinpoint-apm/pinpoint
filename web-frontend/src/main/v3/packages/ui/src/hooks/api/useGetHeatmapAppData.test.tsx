@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, test, vi, type Mock } from 'vitest';
 import React from 'react';
 import { renderHook, act } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -5,8 +6,8 @@ import { END_POINTS } from '@pinpoint-fe/ui/src/constants';
 
 // reactQueryHelper는 ErrorToast를 통해 ECharts(ESM)까지 끌어오는데 babel-jest가 변환하지 않는다.
 // 같은 동작의 fetch 구현으로 대체해 이 테스트는 요청 여부/URL만 본다.
-const mockQueryFn = jest.fn();
-jest.mock('./reactQueryHelper', () => ({
+const mockQueryFn = vi.fn();
+vi.mock('./reactQueryHelper', () => ({
   queryFn: (url: string, options?: { serviceName?: string }) => mockQueryFn(url, options),
 }));
 
@@ -23,7 +24,7 @@ const range = { from: '20260907T000000Z', to: '20260907T002000Z' };
 
 describe('useGetHeatmapAppData', () => {
   beforeEach(() => {
-    global.fetch = jest.fn();
+    global.fetch = vi.fn();
     mockQueryFn.mockImplementation((url: string) => async () => {
       const response = await fetch(url);
       return response.json();
@@ -31,7 +32,7 @@ describe('useGetHeatmapAppData', () => {
   });
 
   afterEach(() => {
-    jest.resetAllMocks();
+    vi.resetAllMocks();
   });
 
   const flush = async () => {
@@ -66,8 +67,8 @@ describe('useGetHeatmapAppData', () => {
     await flush();
 
     expect(global.fetch).toHaveBeenCalledTimes(1);
-    expect((global.fetch as jest.Mock).mock.calls[0][0]).toContain(END_POINTS.HEATMAP_APP_DATA);
-    expect((global.fetch as jest.Mock).mock.calls[0][0]).toContain('applicationName=app-a');
+    expect((global.fetch as Mock).mock.calls[0][0]).toContain(END_POINTS.HEATMAP_APP_DATA);
+    expect((global.fetch as Mock).mock.calls[0][0]).toContain('applicationName=app-a');
   });
 
   test('carries the given service on the request', async () => {

@@ -2,7 +2,7 @@ import type { RouteObject } from 'react-router';
 import { APP_PATH } from '@pinpoint-fe/ui/src/constants';
 
 /**
- * 테스트가 등록하는 앱 라우트(`registerAppRoutes`). `jest.setupAfterEnv.cjs`가 매 테스트 전에 넣는다.
+ * 테스트가 등록하는 앱 라우트(`registerAppRoutes`). `src/test/setup.ts`가 매 테스트 전에 넣는다.
  *
  * 이 패키지의 테스트는 실제 라우터(`apps/web/src/routes`)를 불러올 수 없어서(패키지 의존 방향이
  * 반대다) **경로 모양만** 옮겨 둔다. serviceName을 읽는지는 경로의 `:serviceName` 유무로만 정해지므로

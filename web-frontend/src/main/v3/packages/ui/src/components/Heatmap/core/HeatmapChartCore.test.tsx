@@ -1,3 +1,4 @@
+import { describe, expect, test, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { GetHeatmapAppData } from '@pinpoint-fe/ui/src/constants';
 import { DefaultValue } from './heatmapSettingDefault';
@@ -5,7 +6,7 @@ import type { HeatmapChartProps } from './HeatmapChart';
 
 // echarts ships ESM only, which jest cannot load, and jsdom has no canvas. The chart stands in as a
 // button that reports a drag, so the test sees what HeatmapChartCore hands to it.
-jest.mock('./HeatmapChart', () => ({
+vi.mock('./HeatmapChart', () => ({
   __esModule: true,
   default: ({
     setting,
@@ -30,12 +31,12 @@ const data = {} as GetHeatmapAppData.Response;
 // draws it.
 describe('HeatmapChartCore', () => {
   test('draws the chart with the given setting and passes drags to the given callback', () => {
-    const onDragEnd = jest.fn();
+    const onDragEnd = vi.fn();
     render(
       <HeatmapChartCore
         data={data}
         setting={{ ...DefaultValue, yMax: 3000 }}
-        onSettingChange={jest.fn()}
+        onSettingChange={vi.fn()}
         onDragEnd={onDragEnd}
         captureFileName="heatmap.png"
       />,
@@ -53,7 +54,7 @@ describe('HeatmapChartCore', () => {
       <HeatmapChartCore
         data={data}
         setting={DefaultValue}
-        onSettingChange={jest.fn()}
+        onSettingChange={vi.fn()}
         captureFileName="heatmap.png"
       />,
     );
@@ -61,12 +62,12 @@ describe('HeatmapChartCore', () => {
     expect(screen.getByLabelText('Download heatmap image')).toBeTruthy();
     expect(screen.queryByLabelText('Expand heatmap')).toBeNull();
 
-    const onExpand = jest.fn();
+    const onExpand = vi.fn();
     rerender(
       <HeatmapChartCore
         data={data}
         setting={DefaultValue}
-        onSettingChange={jest.fn()}
+        onSettingChange={vi.fn()}
         onExpand={onExpand}
         captureFileName="heatmap.png"
       />,
@@ -80,8 +81,8 @@ describe('HeatmapChartCore', () => {
       <HeatmapChartCore
         data={data}
         setting={DefaultValue}
-        onSettingChange={jest.fn()}
-        onExpand={jest.fn()}
+        onSettingChange={vi.fn()}
+        onExpand={vi.fn()}
         captureFileName="heatmap.png"
         toolbarOption={{ captureImage: { hide: true }, expand: { hide: true } }}
       />,
@@ -94,8 +95,8 @@ describe('HeatmapChartCore', () => {
       <HeatmapChartCore
         data={data}
         setting={DefaultValue}
-        onSettingChange={jest.fn()}
-        onExpand={jest.fn()}
+        onSettingChange={vi.fn()}
+        onExpand={vi.fn()}
         captureFileName="heatmap.png"
         toolbarOption={{ hide: true }}
       />,
@@ -111,7 +112,7 @@ describe('HeatmapChartCore', () => {
         isLoading
         data={data}
         setting={DefaultValue}
-        onSettingChange={jest.fn()}
+        onSettingChange={vi.fn()}
         captureFileName="heatmap.png"
       />,
     );

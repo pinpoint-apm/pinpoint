@@ -1,17 +1,18 @@
+import { afterEach, beforeEach, describe, expect, test, vi, type Mock } from 'vitest';
 import { makeArgs } from './__fixtures__/loaderArgs';
 import {
   scatterOrHeatmapFullScreenLoader,
   scatterOrHeatmapFullScreenRealtimeLoader,
 } from './scatterOrHeatmapFullScreen';
 
-jest.mock('react-router', () => ({
+vi.mock('react-router', async (importOriginal) => ({
   // 경로에서 serviceName을 읽을 때 라우트 매칭(`matchRoutes`)을 쓰므로 실제 모듈을 둔다.
-  ...jest.requireActual('react-router'),
+  ...(await importOriginal<typeof import('react-router')>()),
   redirect: (url: string) => ({ __isRedirect: true, url }),
 }));
 
-jest.mock('@pinpoint-fe/ui/src/hooks', () => ({
-  getConfiguration: jest.fn(() => Promise.resolve({})),
+vi.mock('@pinpoint-fe/ui/src/hooks', () => ({
+  getConfiguration: vi.fn(() => Promise.resolve({})),
 }));
 
 import { getConfiguration } from '@pinpoint-fe/ui/src/hooks';
@@ -26,11 +27,11 @@ const VALID = 'from=2023-11-10-14-30-00&to=2023-11-10-15-00-00';
 
 describe('scatterOrHeatmapFullScreenLoader', () => {
   beforeEach(() => {
-    (getConfiguration as jest.Mock).mockResolvedValue({});
+    (getConfiguration as Mock).mockResolvedValue({});
   });
 
   afterEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   test('returns the application when from/to are valid canonical dates', async () => {
@@ -103,7 +104,7 @@ describe('scatterOrHeatmapFullScreenLoader', () => {
 
 describe('scatterOrHeatmapFullScreenRealtimeLoader', () => {
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   test('returns the application when only agentId is present', () => {
@@ -139,7 +140,7 @@ describe('scatterOrHeatmapFullScreenRealtimeLoader', () => {
   });
 
   test('returns null when an exception is thrown', () => {
-    jest.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
     const result = scatterOrHeatmapFullScreenRealtimeLoader(
       makeArgs('not-a-valid-url', { application: APP }),
     );

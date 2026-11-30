@@ -1,3 +1,4 @@
+import { describe, expect, test } from 'vitest';
 import {
   getApplicationTypeAndName,
   getApplicationKey,
@@ -299,7 +300,7 @@ describe('Test application helper utils', () => {
   });
 
   // 어느 화면이 serviceName을 싣는지는 등록된 라우트 정의의 `:serviceName`이 정한다.
-  // 테스트 전체에는 앱과 같은 모양의 라우트가 등록돼 있다(`jest.setupAfterEnv.cjs`).
+  // 테스트 전체에는 앱과 같은 모양의 라우트가 등록돼 있다(`src/test/setup.ts`).
   describe('Test "registerAppRoutes"', () => {
     test('Read the service name on any route that declares a serviceName param', () => {
       registerAppRoutes([{ path: '/appPage/:serviceName?/:application?' }]);

@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { isValidPhoneNumber as isValidMin } from 'libphonenumber-js';
 import { isValidPhoneNumber } from 'libphonenumber-js/max';
 

@@ -1,10 +1,11 @@
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 // The hook reaches reactQueryHelper for parseResponseError, and that pulls ErrorToast ->
 // the ECharts (ESM) stack babel-jest does not transform. Stubbed the same way
 // reactQueryHelper.test.tsx does, so the mocks must precede the imports below.
-jest.mock('../../components/Error/ErrorToast', () => ({ ErrorToast: () => null }));
-jest.mock('react-toastify', () => ({ toast: { error: jest.fn() } }));
-jest.mock('@pinpoint-fe/ui/src/atoms', () => {
-  const { atom } = require('jotai');
+vi.mock('../../components/Error/ErrorToast', () => ({ ErrorToast: () => null }));
+vi.mock('react-toastify', () => ({ toast: { error: vi.fn() } }));
+vi.mock('@pinpoint-fe/ui/src/atoms', async () => {
+  const { atom } = await vi.importActual<typeof import('jotai')>('jotai');
   return {
     toastCountAtom: atom(0),
     selectedServiceAtom: atom('DEFAULT'),
@@ -35,15 +36,15 @@ const BASE = END_POINTS.ALARM_V2_CHANNEL;
 const renderMutation = () =>
   renderHook(() => useAlarmV2ChannelMutation(), { wrapper: createWrapper() }).result;
 
-const lastCall = () => (global.fetch as jest.Mock).mock.calls[0];
+const lastCall = () => (global.fetch as Mock).mock.calls[0];
 
 describe('useAlarmV2ChannelMutation', () => {
   beforeEach(() => {
-    global.fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ id: 1 }) });
+    global.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ id: 1 }) });
   });
 
   afterEach(() => {
-    jest.resetAllMocks();
+    vi.resetAllMocks();
   });
 
   // LINK and UNLINK differ only by HTTP method on the same path. Swap them and a save
@@ -157,7 +158,7 @@ describe('useAlarmV2ChannelMutation', () => {
   });
 
   it('rejects when the response is not ok', async () => {
-    (global.fetch as jest.Mock).mockResolvedValue({
+    (global.fetch as Mock).mockResolvedValue({
       ok: false,
       status: 403,
       json: async () => ({ message: 'forbidden' }),

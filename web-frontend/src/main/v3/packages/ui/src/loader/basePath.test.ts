@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, test, vi, type Mock } from 'vitest';
 import { makeArgs } from './__fixtures__/loaderArgs';
 import { inspectorRouteLoader } from './inspector';
 import { urlStatisticRouteLoader } from './urlStatistic';
@@ -13,22 +14,22 @@ import { systemMetricRouteLoader } from './systemMetric';
  *
  * 리다이렉트 목적지는 basename 없이 만든다 — react-router가 상대 경로 redirect에 basename을 붙인다.
  */
-jest.mock('@pinpoint-fe/ui/src/constants', () => ({
-  ...jest.requireActual('@pinpoint-fe/ui/src/constants'),
+vi.mock('@pinpoint-fe/ui/src/constants', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@pinpoint-fe/ui/src/constants')>()),
   BASE_PATH: '/pinpoint',
 }));
 
-jest.mock('react-router', () => ({
+vi.mock('react-router', async (importOriginal) => ({
   // 경로에서 serviceName을 읽을 때 라우트 매칭(`matchRoutes`)을 쓰므로 실제 모듈을 둔다.
-  ...jest.requireActual('react-router'),
+  ...(await importOriginal<typeof import('react-router')>()),
   redirect: (url: string) => ({ __isRedirect: true, url }),
 }));
 
-jest.mock('@pinpoint-fe/ui/src/hooks', () => ({
-  getConfiguration: jest.fn(() => Promise.resolve({})),
+vi.mock('@pinpoint-fe/ui/src/hooks', () => ({
+  getConfiguration: vi.fn(() => Promise.resolve({})),
   // enableServiceMap이 꺼진 상태 — 설정이 꺼진 기존 사용자도 같은 경로를 탄다.
-  getRequestService: jest.fn(() => undefined),
-  getServices: jest.fn(() => Promise.resolve(['DEFAULT', 'svc'])),
+  getRequestService: vi.fn(() => undefined),
+  getServices: vi.fn(() => Promise.resolve(['DEFAULT', 'svc'])),
 }));
 
 import { getRequestService } from '@pinpoint-fe/ui/src/hooks';
@@ -38,13 +39,13 @@ const APPLICATION = { applicationName: 'app', serviceType: 'TOMCAT' };
 
 describe('loaders under a BASE_PATH', () => {
   beforeEach(() => {
-    jest.useFakeTimers().setSystemTime(new Date('2023-11-10T15:00:00'));
+    vi.useFakeTimers().setSystemTime(new Date('2023-11-10T15:00:00'));
   });
 
   afterEach(() => {
-    jest.useRealTimers();
-    jest.clearAllMocks();
-    (getRequestService as jest.Mock).mockReturnValue(undefined);
+    vi.useRealTimers();
+    vi.clearAllMocks();
+    (getRequestService as Mock).mockReturnValue(undefined);
   });
 
   test.each([
@@ -83,7 +84,7 @@ describe('loaders under a BASE_PATH', () => {
 
   describe('with the service map enabled', () => {
     beforeEach(() => {
-      (getRequestService as jest.Mock).mockReturnValue('svc');
+      (getRequestService as Mock).mockReturnValue('svc');
     });
 
     test('inspector: reads the service segment after the base path', async () => {

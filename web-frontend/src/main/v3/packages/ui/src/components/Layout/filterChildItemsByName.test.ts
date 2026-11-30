@@ -1,3 +1,4 @@
+import { describe, expect, test } from 'vitest';
 import { filterChildItemsByName } from './filterChildItemsByName';
 
 const item = (name: string) => ({ name, path: `/config/service#${name}` });

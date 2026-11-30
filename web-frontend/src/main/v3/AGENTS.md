@@ -52,7 +52,7 @@ yarn test
 yarn workspace @pinpoint-fe/ui test
 
 # Run a single test file
-yarn workspace @pinpoint-fe/ui jest path/to/file.test.ts
+yarn workspace @pinpoint-fe/ui vitest run path/to/file.test.ts
 
 # Storybook (UI component development, port 6006)
 yarn workspace @pinpoint-fe/ui storybook

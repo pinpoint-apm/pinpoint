@@ -1,3 +1,4 @@
+import { describe, expect, test } from 'vitest';
 import { insertIf } from './array';
 
 describe('Test array utils', () => {

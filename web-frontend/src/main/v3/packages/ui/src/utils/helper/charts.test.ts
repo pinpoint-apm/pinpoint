@@ -1,3 +1,4 @@
+import { describe, expect, test } from 'vitest';
 import { getMaxTickValue, hasWindow, getEllipsisText, getFormat, getTooltipStr } from './charts';
 
 describe('Test charts helper utils', () => {

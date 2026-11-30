@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, test, vi, type Mock } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { getDefaultStore } from 'jotai';
 import { configurationAtom, servicesAtom } from '@pinpoint-fe/ui/src/atoms';
@@ -5,14 +6,14 @@ import { Configuration } from '@pinpoint-fe/ui/src/constants';
 
 // useGetServices는 React Query/네트워크에 의존하므로 barrel을 모킹해 격리한다.
 // (useConfiguration은 barrel이 아닌 상대 경로로 임포트되므로 이 모킹에 영향받지 않는다.)
-jest.mock('@pinpoint-fe/ui/src/hooks', () => ({
-  useGetServices: jest.fn(),
+vi.mock('@pinpoint-fe/ui/src/hooks', () => ({
+  useGetServices: vi.fn(),
 }));
 
 import { useGetServices } from '@pinpoint-fe/ui/src/hooks';
 import { useServicesFetch } from './useServicesFetch';
 
-const mockedUseGetServices = useGetServices as unknown as jest.Mock;
+const mockedUseGetServices = useGetServices as unknown as Mock;
 const store = getDefaultStore();
 
 const configWith = (enable: boolean) =>

@@ -1,10 +1,11 @@
+import { afterEach, beforeEach, describe, expect, test, vi, type Mock } from 'vitest';
 // The hook reaches reactQueryHelper for parseResponseError, and that pulls ErrorToast ->
 // the ECharts (ESM) stack babel-jest does not transform. Stubbed the same way
 // reactQueryHelper.test.tsx does, so the mocks must precede the imports below.
-jest.mock('../../components/Error/ErrorToast', () => ({ ErrorToast: () => null }));
-jest.mock('react-toastify', () => ({ toast: { error: jest.fn() } }));
-jest.mock('@pinpoint-fe/ui/src/atoms', () => {
-  const { atom } = require('jotai');
+vi.mock('../../components/Error/ErrorToast', () => ({ ErrorToast: () => null }));
+vi.mock('react-toastify', () => ({ toast: { error: vi.fn() } }));
+vi.mock('@pinpoint-fe/ui/src/atoms', async () => {
+  const { atom } = await vi.importActual<typeof import('jotai')>('jotai');
   return {
     toastCountAtom: atom(0),
     selectedServiceAtom: atom('DEFAULT'),
@@ -30,15 +31,15 @@ const createWrapper = () => {
 
 describe('useGetConfigInstallationInfo', () => {
   beforeEach(() => {
-    global.fetch = jest.fn();
+    global.fetch = vi.fn();
   });
 
   afterEach(() => {
-    jest.resetAllMocks();
+    vi.resetAllMocks();
   });
 
   test('fetches the installation info endpoint and returns the parsed response', async () => {
-    (global.fetch as jest.Mock).mockResolvedValueOnce({
+    (global.fetch as Mock).mockResolvedValueOnce({
       ok: true,
       json: async () => ({ code: 0, message: { version: '3.0.0' } }),
     });
@@ -49,11 +50,11 @@ describe('useGetConfigInstallationInfo', () => {
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data).toEqual({ code: 0, message: { version: '3.0.0' } });
-    expect((global.fetch as jest.Mock).mock.calls[0][0]).toBe(END_POINTS.CONFIG_INSTALLATION_INFO);
+    expect((global.fetch as Mock).mock.calls[0][0]).toBe(END_POINTS.CONFIG_INSTALLATION_INFO);
   });
 
   test('keeps the 403 status even when the error body is not JSON', async () => {
-    (global.fetch as jest.Mock).mockResolvedValueOnce({
+    (global.fetch as Mock).mockResolvedValueOnce({
       ok: false,
       status: 403,
       json: async () => {

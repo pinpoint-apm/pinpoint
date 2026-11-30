@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import {
   SERVICE_NAME_MAX_LENGTH,
   SERVICE_NAME_MIN_LENGTH,

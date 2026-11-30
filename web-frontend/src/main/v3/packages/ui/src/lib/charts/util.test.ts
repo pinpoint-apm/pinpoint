@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { toCssVariable } from './util';
 
 describe('Test charts util', () => {

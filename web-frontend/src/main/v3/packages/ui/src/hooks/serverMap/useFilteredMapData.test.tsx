@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, test, vi, type Mock } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import { getDefaultStore } from 'jotai';
 import { scatterDataByApplicationKeyAtom } from '@pinpoint-fe/ui/src/atoms/scatter';
@@ -17,11 +18,11 @@ import {
 } from '@pinpoint-fe/ui/src/utils/helper/filteredMap/__fixtures__/mergeMock';
 import { useFilteredMapData } from './useFilteredMapData';
 
-jest.mock('@pinpoint-fe/ui/src/hooks/api/useGetFilteredServerMapData', () => ({
-  useGetFilteredServerMapData: jest.fn(),
+vi.mock('@pinpoint-fe/ui/src/hooks/api/useGetFilteredServerMapData', () => ({
+  useGetFilteredServerMapData: vi.fn(),
 }));
-jest.mock('@pinpoint-fe/ui/src/hooks/searchParameters/useFilteredMapParameters', () => ({
-  useFilteredMapParameters: jest.fn(),
+vi.mock('@pinpoint-fe/ui/src/hooks/searchParameters/useFilteredMapParameters', () => ({
+  useFilteredMapParameters: vi.fn(),
 }));
 
 const store = getDefaultStore();
@@ -57,7 +58,7 @@ const response = ({
     },
   }) as unknown as FilteredMap.Response;
 
-const setQueryParams = jest.fn();
+const setQueryParams = vi.fn();
 let query: { data?: FilteredMap.Response; isLoading: boolean; error: Error | null };
 let search: string;
 
@@ -73,11 +74,11 @@ describe('useFilteredMapData', () => {
   beforeEach(() => {
     query = { data: undefined, isLoading: false, error: null };
     search = '?from=a&to=b&filter=f';
-    (useGetFilteredServerMapData as jest.Mock).mockImplementation(() => ({
+    (useGetFilteredServerMapData as Mock).mockImplementation(() => ({
       ...query,
       setQueryParams,
     }));
-    (useFilteredMapParameters as jest.Mock).mockImplementation(() => ({
+    (useFilteredMapParameters as Mock).mockImplementation(() => ({
       dateRange: { from: new Date(FROM), to: new Date(TO) },
       search,
     }));
@@ -88,7 +89,7 @@ describe('useFilteredMapData', () => {
   });
 
   afterEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   test('stores the first response as it is', () => {

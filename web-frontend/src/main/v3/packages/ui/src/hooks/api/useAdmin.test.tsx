@@ -1,10 +1,11 @@
+import { afterEach, beforeEach, describe, expect, test, vi, type Mock } from 'vitest';
 import React from 'react';
 import { renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { END_POINTS } from '@pinpoint-fe/ui/src/constants';
 
-jest.mock('./reactQueryHelper', () => {
-  const parseResponseError = jest.fn(async () => {
+vi.mock('./reactQueryHelper', () => {
+  const parseResponseError = vi.fn(async () => {
     throw new Error('parsed error');
   });
   const request = async (url: string, init?: RequestInit) => {
@@ -34,15 +35,15 @@ const createWrapper = () => {
 
 describe('useAdmin', () => {
   beforeEach(() => {
-    global.fetch = jest.fn();
+    global.fetch = vi.fn();
   });
 
   afterEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   test('useDeleteApplication DELETEs the applications endpoint with name, serviceType and password', async () => {
-    (global.fetch as jest.Mock).mockResolvedValueOnce({ ok: true });
+    (global.fetch as Mock).mockResolvedValueOnce({ ok: true });
 
     const { result } = renderHook(() => useDeleteApplication(), { wrapper: createWrapper() });
     const data = await result.current.mutateAsync({
@@ -52,7 +53,7 @@ describe('useAdmin', () => {
     });
 
     expect(data).toBeNull();
-    const [calledUrl, calledInit] = (global.fetch as jest.Mock).mock.calls[0];
+    const [calledUrl, calledInit] = (global.fetch as Mock).mock.calls[0];
     expect(calledUrl as string).toContain(END_POINTS.ADMIN_APPLICATIONS);
     expect(calledUrl as string).toContain('applicationName=App');
     expect(calledUrl as string).toContain('serviceTypeName=SPRING_BOOT');
@@ -61,7 +62,7 @@ describe('useAdmin', () => {
   });
 
   test('useDeleteAgent DELETEs the agents endpoint with agentId and serviceType', async () => {
-    (global.fetch as jest.Mock).mockResolvedValueOnce({ ok: true });
+    (global.fetch as Mock).mockResolvedValueOnce({ ok: true });
 
     const { result } = renderHook(() => useDeleteAgent(), { wrapper: createWrapper() });
     await result.current.mutateAsync({
@@ -71,7 +72,7 @@ describe('useAdmin', () => {
       password: 'pw',
     });
 
-    const [calledUrl, calledInit] = (global.fetch as jest.Mock).mock.calls[0];
+    const [calledUrl, calledInit] = (global.fetch as Mock).mock.calls[0];
     expect(calledUrl as string).toContain(END_POINTS.ADMIN_AGENTS);
     expect(calledUrl as string).toContain('agentId=a1');
     expect(calledUrl as string).toContain('serviceTypeName=SPRING_BOOT');
@@ -79,7 +80,7 @@ describe('useAdmin', () => {
   });
 
   test('rejects through parseResponseError when the response is not ok', async () => {
-    (global.fetch as jest.Mock).mockResolvedValueOnce({ ok: false, json: async () => ({}) });
+    (global.fetch as Mock).mockResolvedValueOnce({ ok: false, json: async () => ({}) });
 
     const { result } = renderHook(() => useDeleteApplication(), { wrapper: createWrapper() });
 

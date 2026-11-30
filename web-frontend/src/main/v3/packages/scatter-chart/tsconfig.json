@@ -14,7 +14,7 @@
     "skipLibCheck": true,
     "strict": true,
     "target": "ES6",
-    "lib": ["ES6", "DOM"],
+    "lib": ["ES6", "DOM", "DOM.Iterable"],
     "rootDir": "src",
     "outDir": "dist"
   },

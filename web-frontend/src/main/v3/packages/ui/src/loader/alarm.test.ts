@@ -1,27 +1,28 @@
+import { afterEach, describe, expect, test, vi, type Mock } from 'vitest';
 import { makeArgs } from './__fixtures__/loaderArgs';
 import { alarmRouteLoader } from './alarm';
 
-jest.mock('@pinpoint-fe/ui/src/constants', () => ({
-  ...jest.requireActual('@pinpoint-fe/ui/src/constants'),
+vi.mock('@pinpoint-fe/ui/src/constants', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@pinpoint-fe/ui/src/constants')>()),
   BASE_PATH: '/pinpoint',
 }));
 
-jest.mock('react-router', () => ({
-  ...jest.requireActual('react-router'),
+vi.mock('react-router', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('react-router')>()),
   redirect: (url: string) => ({ __isRedirect: true, url }),
 }));
 
-jest.mock('@pinpoint-fe/ui/src/hooks', () => ({
-  getConfiguration: jest.fn(() => Promise.resolve({})),
-  getRequestService: jest.fn(() => 'selected-svc'),
+vi.mock('@pinpoint-fe/ui/src/hooks', () => ({
+  getConfiguration: vi.fn(() => Promise.resolve({})),
+  getRequestService: vi.fn(() => 'selected-svc'),
 }));
 
 import { getConfiguration, getRequestService } from '@pinpoint-fe/ui/src/hooks';
 
 describe('alarmRouteLoader', () => {
   afterEach(() => {
-    jest.clearAllMocks();
-    (getRequestService as jest.Mock).mockReturnValue('selected-svc');
+    vi.clearAllMocks();
+    (getRequestService as Mock).mockReturnValue('selected-svc');
   });
 
   test('moves a link sent before the service segment to the service of the rule', async () => {
@@ -51,7 +52,7 @@ describe('alarmRouteLoader', () => {
   });
 
   test('leaves the path as it is when the service map is off', async () => {
-    (getRequestService as jest.Mock).mockReturnValue(undefined);
+    (getRequestService as Mock).mockReturnValue(undefined);
 
     const result = await alarmRouteLoader(
       makeArgs('http://localhost/config/alarm?ruleId=7&serviceName=svc'),
@@ -61,7 +62,7 @@ describe('alarmRouteLoader', () => {
   });
 
   test('still decides by the stored setting when the configuration cannot be read', async () => {
-    (getConfiguration as jest.Mock).mockRejectedValueOnce(new Error('down'));
+    (getConfiguration as Mock).mockRejectedValueOnce(new Error('down'));
 
     const result = await alarmRouteLoader(
       makeArgs('http://localhost/config/alarm?serviceName=svc'),

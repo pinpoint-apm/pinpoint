@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import fs from 'fs';
 import path from 'path';
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment

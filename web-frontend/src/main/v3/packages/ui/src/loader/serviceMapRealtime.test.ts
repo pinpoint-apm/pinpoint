@@ -1,17 +1,18 @@
+import { afterEach, beforeEach, describe, expect, test, vi, type Mock } from 'vitest';
 import { makeArgs } from './__fixtures__/loaderArgs';
 import { serviceMapRealtimeLoader } from './serviceMapRealtime';
 
-jest.mock('react-router', () => ({
+vi.mock('react-router', async (importOriginal) => ({
   // 경로에서 serviceName을 읽을 때 라우트 매칭(`matchRoutes`)을 쓰므로 실제 모듈을 둔다.
-  ...jest.requireActual('react-router'),
+  ...(await importOriginal<typeof import('react-router')>()),
   redirect: (url: string) => ({ __isRedirect: true, url }),
 }));
 
 // servicemap이 켜진 상태가 이 화면이 살아 있는 조건이다. 꺼져 있으면 메뉴에서 감춰지므로
 // 로더가 servermap 실시간 보기로 옮긴다(맨 아래 테스트).
-jest.mock('@pinpoint-fe/ui/src/hooks', () => ({
-  getConfiguration: jest.fn(() => Promise.resolve({ 'experimental.enableServiceMap.value': true })),
-  getRequestService: jest.fn(() => 'DEFAULT'),
+vi.mock('@pinpoint-fe/ui/src/hooks', () => ({
+  getConfiguration: vi.fn(() => Promise.resolve({ 'experimental.enableServiceMap.value': true })),
+  getRequestService: vi.fn(() => 'DEFAULT'),
 }));
 
 import { getConfiguration, getRequestService } from '@pinpoint-fe/ui/src/hooks';
@@ -23,14 +24,14 @@ type Redirect = { __isRedirect: boolean; url: string };
 
 describe('serviceMapRealtimeLoader', () => {
   beforeEach(() => {
-    (getConfiguration as jest.Mock).mockResolvedValue({
+    (getConfiguration as Mock).mockResolvedValue({
       'experimental.enableServiceMap.value': true,
     });
-    (getRequestService as jest.Mock).mockReturnValue('DEFAULT');
+    (getRequestService as Mock).mockReturnValue('DEFAULT');
   });
 
   afterEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   test('returns the application on the canonical path', async () => {
@@ -61,7 +62,7 @@ describe('serviceMapRealtimeLoader', () => {
   });
 
   test('encodes a service name that would break the path', async () => {
-    (getRequestService as jest.Mock).mockReturnValue('team/a');
+    (getRequestService as Mock).mockReturnValue('team/a');
 
     const result = (await serviceMapRealtimeLoader(
       makeArgs(`http://localhost/serviceMap/realtime/${APP}`),
@@ -74,7 +75,7 @@ describe('serviceMapRealtimeLoader', () => {
   // 옛 링크이면서 현재 service가 DEFAULT가 아니면 "service를 붙인다"와 "application을 뗀다"가
   // 둘 다 걸린다. 한 번에 목적지로 가지 않으면 화면이 두 번 움직인다.
   test('moves a legacy link to its final path in one redirect', async () => {
-    (getRequestService as jest.Mock).mockReturnValue('blogService');
+    (getRequestService as Mock).mockReturnValue('blogService');
 
     const result = (await serviceMapRealtimeLoader(
       makeArgs(`http://localhost/serviceMap/realtime/${APP}`),
@@ -110,16 +111,16 @@ describe('serviceMapRealtimeLoader', () => {
   });
 
   test('returns null when an exception is thrown', async () => {
-    jest.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
 
     expect(await serviceMapRealtimeLoader(makeArgs('not-a-valid-url'))).toBeNull();
 
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   // servicemap이 꺼지면 이 화면은 메뉴에서 감춰진다. URL로 직접 들어와도 그리지 않는다.
   test('redirects to the servermap realtime page when serviceMap is disabled', async () => {
-    (getConfiguration as jest.Mock).mockResolvedValue({});
+    (getConfiguration as Mock).mockResolvedValue({});
 
     const result = (await serviceMapRealtimeLoader(
       makeArgs(`http://localhost${BASE}`),

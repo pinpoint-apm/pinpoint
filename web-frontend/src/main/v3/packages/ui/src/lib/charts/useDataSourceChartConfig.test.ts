@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { useDataSourceChartConfig, DATA_SOURCE_TOOLTIP_ID } from './useDataSourceChartConfig';
 import { InspectorAgentDataSourceChart } from '@pinpoint-fe/ui/src/constants';
 import { AxisTooltipParam } from './useChartTooltip';
@@ -115,7 +116,7 @@ describe('useDataSourceChartConfig', () => {
 
     it('should render a table into the external tooltip element and return empty string', () => {
       const element = { innerHTML: '' };
-      const querySelectorSpy = jest
+      const querySelectorSpy = vi
         .spyOn(document, 'querySelector')
         .mockImplementation((selector) =>
           selector === `#${DATA_SOURCE_TOOLTIP_ID}` ? (element as unknown as Element) : null,
@@ -156,7 +157,7 @@ describe('useDataSourceChartConfig', () => {
     });
 
     it('should return empty string when the tooltip element is missing', () => {
-      const querySelectorSpy = jest.spyOn(document, 'querySelector').mockReturnValue(null);
+      const querySelectorSpy = vi.spyOn(document, 'querySelector').mockReturnValue(null);
       const result = useDataSourceChartConfig(makeData([group('Database1', 'id1')]));
 
       expect(result?.chartOptions.tooltipFormatter?.([{ dataIndex: 0 }])).toBe('');

@@ -1,21 +1,22 @@
+import { beforeAll, describe, expect, test, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { TransactionInfoType as TransactionInfo } from '@pinpoint-fe/ui/src/constants';
 
 // The ui lib barrel also loads the chart helpers, and echarts ships ESM only, which jest cannot
 // load. No chart is drawn here.
-jest.mock('echarts/core', () => ({ use: jest.fn() }));
-jest.mock('echarts/charts', () => ({}));
-jest.mock('echarts/components', () => ({}));
-jest.mock('echarts/renderers', () => ({}));
-jest.mock('echarts/features', () => ({}));
+vi.mock('echarts/core', () => ({ use: vi.fn() }));
+vi.mock('echarts/charts', () => ({}));
+vi.mock('echarts/components', () => ({}));
+vi.mock('echarts/renderers', () => ({}));
+vi.mock('echarts/features', () => ({}));
 
 // The code viewers reach the components barrel (through the copy button's toast), which loads
 // packages jest cannot parse. The SQL detail they draw is not under test.
-jest.mock('../../CollapsibleCodeViewer', () => ({ CollapsibleCodeViewer: () => null }));
-jest.mock('../../HighLightCode', () => ({ HighLightCode: () => null }));
+vi.mock('../../CollapsibleCodeViewer', () => ({ CollapsibleCodeViewer: () => null }));
+vi.mock('../../HighLightCode', () => ({ HighLightCode: () => null }));
 
 // jsdom has no layout, so the virtualizer would measure a 0px viewport and draw no rows.
-jest.mock('@tanstack/react-virtual', () => ({
+vi.mock('@tanstack/react-virtual', () => ({
   useVirtualizer: ({ count }: { count: number }) => ({
     getVirtualItems: () =>
       Array.from({ length: count }, (_, index) => ({ index, key: index, start: index, size: 1 })),
@@ -103,7 +104,7 @@ describe('CallTreeCore', () => {
   });
 
   test('passes the row exception to the error analysis link builder', () => {
-    const getErrorAnalysisHref = jest.fn(() => '/errorAnalysis');
+    const getErrorAnalysisHref = vi.fn(() => '/errorAnalysis');
     const causeRow = row({
       id: 6,
       title: 'IllegalArgumentException',
@@ -129,7 +130,7 @@ describe('CallTreeCore', () => {
   });
 
   test('binds the SQL through the given function', async () => {
-    const bindSql = jest.fn().mockResolvedValue({ bindedQuery: 'select * from t where id = 42' });
+    const bindSql = vi.fn().mockResolvedValue({ bindedQuery: 'select * from t where id = 42' });
     render(<CallTreeCore data={rows} mapData={mapData} metaData={metaData} bindSql={bindSql} />);
 
     fireEvent.click(screen.getByRole('button', { name: /SQL/ }));

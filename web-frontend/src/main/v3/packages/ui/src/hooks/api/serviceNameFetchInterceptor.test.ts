@@ -1,3 +1,4 @@
+import { beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import { getDefaultStore } from 'jotai';
 import { configurationAtom, selectedServiceAtom } from '@pinpoint-fe/ui/src/atoms';
 import { Configuration } from '@pinpoint-fe/ui/src/constants';
@@ -8,7 +9,7 @@ import {
 } from './serviceNameFetchInterceptor';
 
 const store = getDefaultStore();
-const originalFetch = jest.fn(() => Promise.resolve(undefined as unknown as Response));
+const originalFetch = vi.fn(() => Promise.resolve(undefined as unknown as Response));
 
 const configWithServiceMap = (enable: boolean) =>
   ({ 'experimental.enableServiceMap.value': enable }) as unknown as Configuration;

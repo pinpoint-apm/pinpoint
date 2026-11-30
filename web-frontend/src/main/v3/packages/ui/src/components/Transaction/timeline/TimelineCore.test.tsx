@@ -1,3 +1,4 @@
+import { beforeAll, describe, expect, test, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import {
   TraceViewerData,
@@ -6,11 +7,11 @@ import {
 
 // The ui lib barrel also loads the chart helpers, and echarts ships ESM only, which jest cannot
 // load. No chart is drawn here.
-jest.mock('echarts/core', () => ({ use: jest.fn() }));
-jest.mock('echarts/charts', () => ({}));
-jest.mock('echarts/components', () => ({}));
-jest.mock('echarts/renderers', () => ({}));
-jest.mock('echarts/features', () => ({}));
+vi.mock('echarts/core', () => ({ use: vi.fn() }));
+vi.mock('echarts/charts', () => ({}));
+vi.mock('echarts/components', () => ({}));
+vi.mock('echarts/renderers', () => ({}));
+vi.mock('echarts/features', () => ({}));
 
 import { TimelineCore } from './TimelineCore';
 

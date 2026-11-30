@@ -1,11 +1,12 @@
+import { describe, expect, test, vi } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { getDefaultStore } from 'jotai';
 import { DEFAULT_SERVICE, selectedServiceAtom, servicesAtom } from '@pinpoint-fe/ui/src/atoms';
 import { useSyncSelectedServiceWithPath } from './useSyncSelectedServiceWithPath';
 
 const mockLocation = { pathname: '/serviceMap/aaa' };
-jest.mock('react-router', () => ({
-  ...jest.requireActual('react-router'),
+vi.mock('react-router', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('react-router')>()),
   useLocation: () => mockLocation,
 }));
 

@@ -1,10 +1,11 @@
+import { afterEach, beforeEach, describe, expect, test, vi, type Mock } from 'vitest';
 import { EXPERIMENTAL_CONFIG_KEYS } from '@pinpoint-fe/ui/src/constants';
 import { resolveHiddenPageRedirect } from './hiddenPage';
 import { createHiddenPagePairRule } from './hiddenPageRedirect';
 
-jest.mock('@pinpoint-fe/ui/src/hooks', () => ({
-  getConfiguration: jest.fn(() => Promise.resolve({})),
-  getRequestService: jest.fn(() => 'DEFAULT'),
+vi.mock('@pinpoint-fe/ui/src/hooks', () => ({
+  getConfiguration: vi.fn(() => Promise.resolve({})),
+  getRequestService: vi.fn(() => 'DEFAULT'),
 }));
 
 import { getConfiguration, getRequestService } from '@pinpoint-fe/ui/src/hooks';
@@ -16,7 +17,7 @@ const resolve = (path: string) => resolveHiddenPageRedirect(`http://localhost${p
 
 /** configuration API가 내려주는 기본값. 사용자가 고른 값이 없으면 이 값이 이긴다. */
 const setConfigured = (enableServiceMap: boolean) => {
-  (getConfiguration as jest.Mock).mockResolvedValue({
+  (getConfiguration as Mock).mockResolvedValue({
     'experimental.enableServiceMap.value': enableServiceMap,
   });
 };
@@ -24,12 +25,12 @@ const setConfigured = (enableServiceMap: boolean) => {
 describe('resolveHiddenPageRedirect', () => {
   beforeEach(() => {
     window.localStorage.clear();
-    (getRequestService as jest.Mock).mockReturnValue('DEFAULT');
+    (getRequestService as Mock).mockReturnValue('DEFAULT');
     setConfigured(false);
   });
 
   afterEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     window.localStorage.clear();
   });
 
@@ -64,7 +65,7 @@ describe('resolveHiddenPageRedirect', () => {
     // DEFAULT가 아닌 service는 기준 application이 없지만, 화면이 경로에서 지우기 전에 읽어 그
     // 노드를 선택해 둔다(알람의 View Details 링크 등). 그래서 실어 보낸다. (이슈 #11280)
     test('keeps the application for a non-DEFAULT service', async () => {
-      (getRequestService as jest.Mock).mockReturnValue('blogService');
+      (getRequestService as Mock).mockReturnValue('blogService');
 
       await expect(resolve(`/serverMap/${APP}?${PERIOD}`)).resolves.toBe(
         `/serviceMap/blogService/${APP}?${PERIOD}`,
@@ -73,7 +74,7 @@ describe('resolveHiddenPageRedirect', () => {
 
     // 실시간 보기에는 링크로 들어온 application을 선택해 두는 처리가 없다. 예전처럼 지운다.
     test('drops the application of the realtime view for a non-DEFAULT service', async () => {
-      (getRequestService as jest.Mock).mockReturnValue('blogService');
+      (getRequestService as Mock).mockReturnValue('blogService');
 
       await expect(resolve(`/serverMap/realtime/${APP}`)).resolves.toBe(
         '/serviceMap/realtime/blogService',
@@ -81,7 +82,7 @@ describe('resolveHiddenPageRedirect', () => {
     });
 
     test('encodes a service name that would break the path', async () => {
-      (getRequestService as jest.Mock).mockReturnValue('team/a');
+      (getRequestService as Mock).mockReturnValue('team/a');
 
       await expect(resolve('/serverMap')).resolves.toBe('/serviceMap/team%2Fa');
     });
@@ -150,14 +151,14 @@ describe('resolveHiddenPageRedirect', () => {
   // 들어온 링크의 URL이 반대쪽으로 바뀌어 버린다.
   describe('when the configuration cannot be read', () => {
     test('moves nothing', async () => {
-      (getConfiguration as jest.Mock).mockRejectedValue(new Error('backend down'));
+      (getConfiguration as Mock).mockRejectedValue(new Error('backend down'));
 
       await expect(resolve(`/serverMap/${APP}`)).resolves.toBeUndefined();
       await expect(resolve(`/serviceMap/DEFAULT/${APP}`)).resolves.toBeUndefined();
     });
 
     test('still honors a value the user picked', async () => {
-      (getConfiguration as jest.Mock).mockRejectedValue(new Error('backend down'));
+      (getConfiguration as Mock).mockRejectedValue(new Error('backend down'));
       window.localStorage.setItem(EXPERIMENTAL_CONFIG_KEYS.ENABLE_SERVICE_MAP, 'true');
 
       await expect(resolve(`/serverMap/${APP}`)).resolves.toBe(`/serviceMap/DEFAULT/${APP}`);

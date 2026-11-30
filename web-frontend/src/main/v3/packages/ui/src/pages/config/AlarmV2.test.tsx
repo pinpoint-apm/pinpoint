@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
@@ -11,64 +12,64 @@ import { AlarmV2Page } from './AlarmV2';
  * replaces them with markers and asks only which of them the page chose.
  */
 
-jest.mock('react-i18next', () => ({
+vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
 
 // The root barrel pulls in the whole package, which this test does not need.
-jest.mock('@pinpoint-fe/ui', () => ({
+vi.mock('@pinpoint-fe/ui', () => ({
   DataTableSkeleton: () => <div data-testid="skeleton" />,
 }));
 
-jest.mock('@pinpoint-fe/ui/src/components/AlarmV2/AlarmV2RuleList', () => ({
+vi.mock('@pinpoint-fe/ui/src/components/AlarmV2/AlarmV2RuleList', () => ({
   AlarmV2RuleList: (props: Record<string, unknown>) => (
     <div data-testid="rule-list" data-disabled={String(props.disabled)} />
   ),
 }));
-jest.mock('@pinpoint-fe/ui/src/components/AlarmV2/AlarmV2ChannelList', () => ({
+vi.mock('@pinpoint-fe/ui/src/components/AlarmV2/AlarmV2ChannelList', () => ({
   AlarmV2ChannelList: (props: Record<string, unknown>) => (
     <div data-testid="channel-list" data-disabled={String(props.disabled)} />
   ),
 }));
-jest.mock('@pinpoint-fe/ui/src/components/AlarmV2/AlarmV2TemplateList', () => ({
+vi.mock('@pinpoint-fe/ui/src/components/AlarmV2/AlarmV2TemplateList', () => ({
   AlarmV2TemplateList: (props: Record<string, unknown>) => (
     <div data-testid="template-list" data-disabled={String(props.disabled)} />
   ),
 }));
-jest.mock('@pinpoint-fe/ui/src/components/AlarmV2/AlarmV2TemplateEditView', () => ({
+vi.mock('@pinpoint-fe/ui/src/components/AlarmV2/AlarmV2TemplateEditView', () => ({
   AlarmV2TemplateEditView: () => <div data-testid="template-edit" />,
 }));
-jest.mock('@pinpoint-fe/ui/src/components/AlarmV2/AlarmV2TemplateStartView', () => ({
+vi.mock('@pinpoint-fe/ui/src/components/AlarmV2/AlarmV2TemplateStartView', () => ({
   AlarmV2TemplateStartView: () => <div data-testid="template-start" />,
 }));
-jest.mock('@pinpoint-fe/ui/src/components/AlarmV2/AlarmV2EmptyState', () => ({
+vi.mock('@pinpoint-fe/ui/src/components/AlarmV2/AlarmV2EmptyState', () => ({
   AlarmV2EmptyState: ({ children }: { children?: React.ReactNode }) => (
     <div data-testid="empty-state">{children}</div>
   ),
 }));
 let mockSubmitChannelForm: ((values: unknown) => void) | undefined;
-jest.mock('@pinpoint-fe/ui/src/components/AlarmV2/AlarmV2ChannelForm', () => ({
+vi.mock('@pinpoint-fe/ui/src/components/AlarmV2/AlarmV2ChannelForm', () => ({
   AlarmV2ChannelForm: (props: { onSubmit?: (values: unknown) => void }) => {
     mockSubmitChannelForm = props.onSubmit;
     return <div data-testid="channel-form" />;
   },
 }));
 // The sheet opens on the rule it is given; it has no `open` prop.
-jest.mock('@pinpoint-fe/ui/src/components/AlarmV2/AlarmV2HistorySheet', () => ({
+vi.mock('@pinpoint-fe/ui/src/components/AlarmV2/AlarmV2HistorySheet', () => ({
   AlarmV2HistorySheet: ({ rule }: { rule?: { id?: number } }) =>
     rule ? <div data-testid="history-sheet">{rule.id}</div> : null,
 }));
-jest.mock('@pinpoint-fe/ui/src/components/AlarmV2/AlarmV2Sheet', () => ({
+vi.mock('@pinpoint-fe/ui/src/components/AlarmV2/AlarmV2Sheet', () => ({
   AlarmV2Sheet: ({ children, open }: { children?: React.ReactNode; open?: boolean }) =>
     open ? <div data-testid="sheet">{children}</div> : null,
 }));
-jest.mock('@pinpoint-fe/ui/src/components/AlarmV2/AlarmV2ConfirmDialog', () => ({
+vi.mock('@pinpoint-fe/ui/src/components/AlarmV2/AlarmV2ConfirmDialog', () => ({
   AlarmV2ConfirmDialog: () => null,
 }));
 
 // The rule form hands its values back through onSubmit, which is where a save begins.
 let mockSubmitRuleForm: ((values: unknown, channelIds: number[]) => void) | undefined;
-jest.mock('@pinpoint-fe/ui/src/components/AlarmV2/AlarmV2RuleForm', () => ({
+vi.mock('@pinpoint-fe/ui/src/components/AlarmV2/AlarmV2RuleForm', () => ({
   AlarmV2RuleForm: (props: {
     onSubmit?: (values: unknown, channelIds: number[]) => void;
     applicationType?: string;
@@ -80,21 +81,21 @@ jest.mock('@pinpoint-fe/ui/src/components/AlarmV2/AlarmV2RuleForm', () => ({
 
 // `lib` re-exports the chart helpers, and they read a canvas at import time. Every
 // `components/ui` import reaches them, so the test cuts them off at the one module.
-jest.mock('@pinpoint-fe/ui/src/lib/charts', () => ({}));
+vi.mock('@pinpoint-fe/ui/src/lib/charts', () => ({}));
 
 // The notice imports the component barrel, which reaches the chart libraries.
-jest.mock('../Forbidden403', () => ({
+vi.mock('../Forbidden403', () => ({
   Forbidden403: () => <div data-testid="forbidden" />,
 }));
 
-const mockToast = { success: jest.fn(), error: jest.fn() };
-jest.mock('@pinpoint-fe/ui/src/components/Toast', () => ({
+const mockToast = { success: vi.fn(), error: vi.fn() };
+vi.mock('@pinpoint-fe/ui/src/components/Toast', () => ({
   useReactToastifyToast: () => mockToast,
 }));
 
-const mockInvalidateQueries = jest.fn();
-const mockCancelQueries = jest.fn();
-jest.mock('@tanstack/react-query', () => ({
+const mockInvalidateQueries = vi.fn();
+const mockCancelQueries = vi.fn();
+vi.mock('@tanstack/react-query', () => ({
   useQueryClient: () => ({
     invalidateQueries: mockInvalidateQueries,
     cancelQueries: mockCancelQueries,
@@ -103,14 +104,14 @@ jest.mock('@tanstack/react-query', () => ({
 
 let mockIsForbidden = false;
 let mockIsDefaultService = false;
-jest.mock('@pinpoint-fe/ui/src/hooks', () => ({
+vi.mock('@pinpoint-fe/ui/src/hooks', () => ({
   useConfiguration: () => undefined,
   useGetUserGroup: () => ({ data: [] }),
   useIsForbiddenPath: () => mockIsForbidden,
   useIsDefaultService: () => mockIsDefaultService,
 }));
 
-jest.mock('@pinpoint-fe/ui/src/hooks/utility/useRequestService', () => ({
+vi.mock('@pinpoint-fe/ui/src/hooks/utility/useRequestService', () => ({
   useRequestService: () => 'my-service',
 }));
 
@@ -118,27 +119,27 @@ jest.mock('@pinpoint-fe/ui/src/hooks/utility/useRequestService', () => ({
 const mockRules: { id: number; applicationName: string; applicationType: string }[] = [];
 const mockChannels: { id: number; name: string }[] = [];
 
-const mockMutateChannelSave = jest.fn();
-const mockMutateRuleSaveAsync = jest.fn().mockResolvedValue({ id: 7 });
+const mockMutateChannelSave = vi.fn();
+const mockMutateRuleSaveAsync = vi.fn().mockResolvedValue({ id: 7 });
 
-jest.mock('@pinpoint-fe/ui/src/hooks/api', () => ({
+vi.mock('@pinpoint-fe/ui/src/hooks/api', () => ({
   useAlarmV2RuleMutation: () => ({
-    mutate: jest.fn(),
+    mutate: vi.fn(),
     mutateAsync: mockMutateRuleSaveAsync,
     isPending: false,
   }),
   useAlarmV2ChannelMutation: () => ({
     mutate: mockMutateChannelSave,
-    mutateAsync: jest.fn().mockResolvedValue(undefined),
+    mutateAsync: vi.fn().mockResolvedValue(undefined),
     isPending: false,
   }),
   useAlarmV2TemplateMutation: () => ({
-    mutate: jest.fn(),
-    mutateAsync: jest.fn().mockResolvedValue({ id: 3 }),
+    mutate: vi.fn(),
+    mutateAsync: vi.fn().mockResolvedValue({ id: 3 }),
     isPending: false,
   }),
   useAlarmV2TemplateApplyMutation: () => ({
-    mutateAsync: jest.fn().mockResolvedValue(undefined),
+    mutateAsync: vi.fn().mockResolvedValue(undefined),
     isPending: false,
   }),
   useAlarmV2ChannelQuery: () => ({ data: mockChannels, isLoading: false }),
@@ -177,7 +178,7 @@ describe('AlarmV2Page', () => {
     window.localStorage.clear();
     mockRules.length = 0;
     mockChannels.length = 0;
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   describe('the notice replaces the body', () => {

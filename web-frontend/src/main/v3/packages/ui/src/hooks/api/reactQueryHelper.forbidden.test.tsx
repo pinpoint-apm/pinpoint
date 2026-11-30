@@ -1,9 +1,10 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 // ErrorToast transitively pulls the ECharts (ESM) stack that babel-jest does not
 // transform, so stub it out. These mocks must run before reactQueryHelper is imported.
-jest.mock('../../components/Error/ErrorToast', () => ({ ErrorToast: () => null }));
-jest.mock('react-toastify', () => ({ toast: { error: jest.fn() } }));
-jest.mock('react-router', () => ({
-  ...jest.requireActual('react-router'),
+vi.mock('../../components/Error/ErrorToast', () => ({ ErrorToast: () => null }));
+vi.mock('react-toastify', () => ({ toast: { error: vi.fn() } }));
+vi.mock('react-router', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('react-router')>()),
   useLocation: () => ({ pathname: globalThis.location.pathname }),
 }));
 

@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, test, vi, type Mock } from 'vitest';
 import React from 'react';
 import { renderHook, waitFor } from '@testing-library/react';
 import { QueryClientProvider } from '@tanstack/react-query';
@@ -7,9 +8,9 @@ import { END_POINTS, EXPERIMENTAL_CONFIG_KEYS } from '@pinpoint-fe/ui/src/consta
 
 // reactQueryHelper는 ErrorToast를 통해 ECharts(ESM) 스택을 전이적으로 import 한다.
 // 그 한 줄만 끊어 두면 실제 queryClient·queryFn·글로벌 에러 핸들러를 그대로 검증할 수 있다.
-jest.mock('../../components/Error/ErrorToast', () => ({ ErrorToast: () => null }));
+vi.mock('../../components/Error/ErrorToast', () => ({ ErrorToast: () => null }));
 // 글로벌 에러 토스트가 떴는지 관찰하기 위한 목.
-jest.mock('react-toastify', () => ({ toast: { error: jest.fn() } }));
+vi.mock('react-toastify', () => ({ toast: { error: vi.fn() } }));
 
 import { toast } from 'react-toastify';
 import { getConfiguration, useGetConfiguration } from './useGetConfiguration';
@@ -30,7 +31,7 @@ const wrapper = function Wrapper({ children }: { children: React.ReactNode }) {
 
 describe('useGetConfiguration', () => {
   beforeEach(() => {
-    global.fetch = jest.fn().mockResolvedValue({
+    global.fetch = vi.fn().mockResolvedValue({
       ok: true,
       json: async () => ({ 'periodMax.inspector': 42 }),
     });
@@ -38,7 +39,7 @@ describe('useGetConfiguration', () => {
 
   afterEach(() => {
     queryClient.clear();
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   test('getConfiguration requests the configuration endpoint', async () => {
@@ -86,7 +87,7 @@ describe('useGetConfiguration', () => {
   });
 
   test('a failed fetch is not cached, so the next attempt retries the request', async () => {
-    (global.fetch as jest.Mock).mockResolvedValueOnce({
+    (global.fetch as Mock).mockResolvedValueOnce({
       ok: false,
       status: 500,
       json: async () => ({ message: 'backend down' }),
@@ -100,7 +101,7 @@ describe('useGetConfiguration', () => {
   test('a non-JSON error body still reports a readable message', async () => {
     // 백엔드가 아니라 앞단 프록시가 HTML 502를 돌려주는 경우. 공용 queryFn이 파싱 실패를
     // 흡수해 상태 코드가 담긴 메시지를 만든다.
-    (global.fetch as jest.Mock).mockResolvedValueOnce({
+    (global.fetch as Mock).mockResolvedValueOnce({
       ok: false,
       status: 502,
       json: async () => {
@@ -112,7 +113,7 @@ describe('useGetConfiguration', () => {
   });
 
   test('a ProblemDetail error keeps its fields for the error toast', async () => {
-    (global.fetch as jest.Mock).mockResolvedValueOnce({
+    (global.fetch as Mock).mockResolvedValueOnce({
       ok: false,
       status: 500,
       json: async () => ({ status: 500, title: 'Internal Server Error', detail: 'db is down' }),
@@ -126,7 +127,7 @@ describe('useGetConfiguration', () => {
   });
 
   test('a loader failure stays silent while the hook failure still reports globally', async () => {
-    (global.fetch as jest.Mock).mockResolvedValue({
+    (global.fetch as Mock).mockResolvedValue({
       ok: false,
       status: 500,
       json: async () => ({ message: 'backend down' }),
@@ -156,7 +157,7 @@ describe('useGetConfiguration', () => {
       // 정하므로(`pickEnableServiceMap`), 아톰이 비면 꺼진 것으로 읽힌다.
       window.localStorage.removeItem(EXPERIMENTAL_CONFIG_KEYS.ENABLE_SERVICE_MAP);
       store.set(selectedServiceAtom, 'myService');
-      global.fetch = jest.fn().mockResolvedValue({
+      global.fetch = vi.fn().mockResolvedValue({
         ok: true,
         json: async () => ({ 'experimental.enableServiceMap.value': true }),
       });

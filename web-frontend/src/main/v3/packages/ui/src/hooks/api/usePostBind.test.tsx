@@ -1,10 +1,11 @@
+import { afterEach, beforeEach, describe, expect, test, vi, type Mock } from 'vitest';
 // The hook reaches reactQueryHelper for parseResponseError, and that pulls ErrorToast ->
 // the ECharts (ESM) stack babel-jest does not transform. Stubbed the same way
 // reactQueryHelper.test.tsx does, so the mocks must precede the imports below.
-jest.mock('../../components/Error/ErrorToast', () => ({ ErrorToast: () => null }));
-jest.mock('react-toastify', () => ({ toast: { error: jest.fn() } }));
-jest.mock('@pinpoint-fe/ui/src/atoms', () => {
-  const { atom } = require('jotai');
+vi.mock('../../components/Error/ErrorToast', () => ({ ErrorToast: () => null }));
+vi.mock('react-toastify', () => ({ toast: { error: vi.fn() } }));
+vi.mock('@pinpoint-fe/ui/src/atoms', async () => {
+  const { atom } = await vi.importActual<typeof import('jotai')>('jotai');
   return {
     toastCountAtom: atom(0),
     selectedServiceAtom: atom('DEFAULT'),
@@ -30,15 +31,15 @@ const createWrapper = () => {
 
 describe('usePostBind', () => {
   beforeEach(() => {
-    global.fetch = jest.fn();
+    global.fetch = vi.fn();
   });
 
   afterEach(() => {
-    jest.resetAllMocks();
+    vi.resetAllMocks();
   });
 
   test('POSTs the FormData to the bind endpoint and returns the parsed response', async () => {
-    (global.fetch as jest.Mock).mockResolvedValueOnce({
+    (global.fetch as Mock).mockResolvedValueOnce({
       ok: true,
       json: async () => ({ result: 'ok' }),
     });
@@ -57,7 +58,7 @@ describe('usePostBind', () => {
   });
 
   test('rejects when the fetch itself fails', async () => {
-    (global.fetch as jest.Mock).mockRejectedValueOnce(new Error('network down'));
+    (global.fetch as Mock).mockRejectedValueOnce(new Error('network down'));
 
     const { result } = renderHook(() => usePostBind(), { wrapper: createWrapper() });
 
@@ -65,7 +66,7 @@ describe('usePostBind', () => {
   });
 
   test('rejects with the status code when the server answers with an error', async () => {
-    (global.fetch as jest.Mock).mockResolvedValueOnce({
+    (global.fetch as Mock).mockResolvedValueOnce({
       ok: false,
       status: 400,
       json: async () => ({ status: 400, title: 'Bad Request', detail: 'invalid request' }),
@@ -82,7 +83,7 @@ describe('usePostBind', () => {
   });
 
   test('keeps the status code when the error body is not JSON', async () => {
-    (global.fetch as jest.Mock).mockResolvedValueOnce({
+    (global.fetch as Mock).mockResolvedValueOnce({
       ok: false,
       status: 502,
       json: async () => {

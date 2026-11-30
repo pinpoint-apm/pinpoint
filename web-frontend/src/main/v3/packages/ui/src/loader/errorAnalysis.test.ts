@@ -1,17 +1,18 @@
+import { afterEach, beforeEach, describe, expect, test, vi, type Mock } from 'vitest';
 import { makeArgs } from './__fixtures__/loaderArgs';
 import { errorAnalysisRouteLoader } from './errorAnalysis';
 import { APP_PATH } from '@pinpoint-fe/ui/src/constants';
 
-jest.mock('react-router', () => ({
+vi.mock('react-router', async (importOriginal) => ({
   // 경로에서 serviceName을 읽을 때 라우트 매칭(`matchRoutes`)을 쓰므로 실제 모듈을 둔다.
-  ...jest.requireActual('react-router'),
+  ...(await importOriginal<typeof import('react-router')>()),
   redirect: (url: string) => ({ __isRedirect: true, url }),
 }));
 
-jest.mock('@pinpoint-fe/ui/src/hooks', () => ({
-  getConfiguration: jest.fn(() => Promise.resolve({})),
+vi.mock('@pinpoint-fe/ui/src/hooks', () => ({
+  getConfiguration: vi.fn(() => Promise.resolve({})),
   // enableServiceMap이 꺼진 상태 — serviceName 세그먼트를 붙이지 않는다.
-  getRequestService: jest.fn(() => undefined),
+  getRequestService: vi.fn(() => undefined),
 }));
 
 import { getConfiguration, getRequestService } from '@pinpoint-fe/ui/src/hooks';
@@ -22,11 +23,11 @@ const VALID = 'from=2023-11-10-14-30-00&to=2023-11-10-15-00-00';
 
 describe('errorAnalysisRouteLoader', () => {
   beforeEach(() => {
-    (getConfiguration as jest.Mock).mockResolvedValue({});
+    (getConfiguration as Mock).mockResolvedValue({});
   });
 
   afterEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   test('returns the application when from/to are valid canonical dates', async () => {
@@ -72,7 +73,7 @@ describe('errorAnalysisRouteLoader', () => {
   });
 
   test('still redirects with defaults when configuration fetch fails', async () => {
-    (getConfiguration as jest.Mock).mockRejectedValueOnce(new Error('backend down'));
+    (getConfiguration as Mock).mockRejectedValueOnce(new Error('backend down'));
     const result = (await errorAnalysisRouteLoader(
       makeArgs(`http://localhost${BASE}`, { application: APP }),
     )) as unknown as { __isRedirect: boolean; url: string };
@@ -86,16 +87,16 @@ describe('errorAnalysisRouteLoader', () => {
 
     beforeEach(() => {
       // 날짜 검증이 기간 제한에 걸리지 않도록 "지금"을 고정한다.
-      jest.useFakeTimers().setSystemTime(new Date('2023-11-10T15:00:00'));
+      vi.useFakeTimers().setSystemTime(new Date('2023-11-10T15:00:00'));
     });
 
     afterEach(() => {
-      jest.useRealTimers();
-      (getRequestService as jest.Mock).mockReturnValue(undefined);
+      vi.useRealTimers();
+      (getRequestService as Mock).mockReturnValue(undefined);
     });
 
     test('fills in the current service when the path does not carry one', async () => {
-      (getRequestService as jest.Mock).mockReturnValue('a/b');
+      (getRequestService as Mock).mockReturnValue('a/b');
       const result = (await errorAnalysisRouteLoader(
         makeArgs(`http://localhost${PAGE}/TestApp@SPRING_BOOT?${DATES}`),
       )) as unknown as { __isRedirect: boolean; url: string };
@@ -106,13 +107,13 @@ describe('errorAnalysisRouteLoader', () => {
     });
 
     test('fills in the current service before an application is picked', async () => {
-      (getRequestService as jest.Mock).mockReturnValue('svc');
+      (getRequestService as Mock).mockReturnValue('svc');
       const result = await errorAnalysisRouteLoader(makeArgs(`http://localhost${PAGE}`));
       expect(result).toEqual({ __isRedirect: true, url: `${PAGE}/svc` });
     });
 
     test('keeps the carried service in the date redirect', async () => {
-      (getRequestService as jest.Mock).mockReturnValue('other');
+      (getRequestService as Mock).mockReturnValue('other');
       const result = (await errorAnalysisRouteLoader(
         makeArgs(`http://localhost${PAGE}/a%2Fb/TestApp@SPRING_BOOT`),
       )) as unknown as { __isRedirect: boolean; url: string };

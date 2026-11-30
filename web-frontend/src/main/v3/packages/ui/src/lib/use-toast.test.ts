@@ -1,15 +1,16 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { reducer, useToast } from './use-toast';
 import type { ToasterToast } from './use-toast';
 
 describe('Test use-toast', () => {
   beforeEach(() => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
   });
 
   afterEach(() => {
-    jest.useRealTimers();
-    jest.clearAllMocks();
+    vi.useRealTimers();
+    vi.clearAllMocks();
   });
 
   describe('Test "reducer"', () => {
@@ -137,7 +138,7 @@ describe('Test use-toast', () => {
       // Cleanup
       act(() => {
         result.current.dismiss();
-        jest.runAllTimers();
+        vi.runAllTimers();
       });
     });
 
@@ -154,7 +155,7 @@ describe('Test use-toast', () => {
       // Cleanup
       act(() => {
         result.current.dismiss();
-        jest.runAllTimers();
+        vi.runAllTimers();
       });
     });
 
@@ -171,7 +172,7 @@ describe('Test use-toast', () => {
       // Cleanup
       act(() => {
         result.current.dismiss();
-        jest.runAllTimers();
+        vi.runAllTimers();
       });
     });
 
@@ -189,7 +190,7 @@ describe('Test use-toast', () => {
 
       // Cleanup
       act(() => {
-        jest.runAllTimers();
+        vi.runAllTimers();
       });
     });
 
@@ -206,7 +207,7 @@ describe('Test use-toast', () => {
 
       // Cleanup
       act(() => {
-        jest.runAllTimers();
+        vi.runAllTimers();
       });
     });
   });

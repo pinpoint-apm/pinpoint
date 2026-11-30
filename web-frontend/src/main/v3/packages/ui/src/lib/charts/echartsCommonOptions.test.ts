@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { buildEmptyMessageGraphic } from './echartsCommonOptions';
 
 describe('buildEmptyMessageGraphic', () => {

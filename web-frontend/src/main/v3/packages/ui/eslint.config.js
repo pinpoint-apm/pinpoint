@@ -26,7 +26,6 @@ export default [
         ...globals.browser,
         ...globals.es2021,
         ...globals.node,
-        ...globals.jest,
         JSX: 'readonly',
         NodeJS: 'readonly',
         React: 'readonly',
@@ -77,13 +76,6 @@ export default [
     files: ['**/index.{ts,tsx}'],
     rules: {
       'react-refresh/only-export-components': 'off',
-    },
-  },
-  // jest.mock 팩토리와 jest.isolateModules 안에서는 정적 import 를 쓸 수 없어 require 가 필수다.
-  {
-    files: ['**/*.test.{ts,tsx}'],
-    rules: {
-      '@typescript-eslint/no-require-imports': 'off',
     },
   },
   // tsconfig 의 include('src') 밖에 있는 파일은 타입 정보 기반 파싱을 쓸 수 없다.

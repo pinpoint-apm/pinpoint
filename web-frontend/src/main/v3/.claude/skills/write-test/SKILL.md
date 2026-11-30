@@ -1,11 +1,11 @@
 ---
 name: write-test
-description: 변경되었거나 테스트가 없는 Pinpoint 프론트엔드 코드에 대한 Jest 테스트를 작성합니다. 훅, 아톰, 유틸리티, 컴포넌트에 테스트가 필요하거나 커버리지를 높여야 할 때 반드시 이 스킬을 사용하세요.
+description: 변경되었거나 테스트가 없는 Pinpoint 프론트엔드 코드에 대한 Vitest 테스트를 작성합니다. 훅, 아톰, 유틸리티, 컴포넌트에 테스트가 필요하거나 커버리지를 높여야 할 때 반드시 이 스킬을 사용하세요.
 ---
 
 # 테스트 작성
 
-`$ARGUMENTS`의 코드에 대한 Jest 테스트를 작성합니다 (경로가 없으면 최근 변경된 파일 대상).
+`$ARGUMENTS`의 코드에 대한 Vitest 테스트를 작성합니다 (경로가 없으면 최근 변경된 파일 대상).
 
 ## 1단계: 테스트가 필요한 파일 탐색
 
@@ -32,10 +32,13 @@ git diff upstream/master --name-only
 `.claude/rules/testing.md`의 프로젝트 테스트 패턴을 따릅니다.
 
 > **규칙: 테스트 이름(`describe` / `test` / `it` 문자열)은 반드시 영어로 작성합니다.**
+>
+> **규칙: `describe`·`test`·`expect`·`vi` 등은 전역이 아니다. 파일마다 `vitest`에서 import 한다.**
 
 ### 유틸리티 함수 테스트
 
 ```typescript
+import { describe, expect, test } from "vitest";
 import { theUtil } from "./theUtil";
 
 describe("theUtil", () => {
@@ -56,6 +59,7 @@ describe("theUtil", () => {
 ### Jotai 아톰 테스트
 
 ```typescript
+import { describe, expect, test } from "vitest";
 import { renderHook, act } from "@testing-library/react";
 import { useAtom } from "jotai";
 import { theAtom } from "./theAtom";
@@ -79,21 +83,22 @@ describe("theAtom", () => {
 ### API 훅 테스트 (useGetXxx)
 
 ```typescript
+import { afterEach, beforeEach, describe, expect, test, vi, type Mock } from "vitest";
 import { renderHook, waitFor } from "@testing-library/react";
 import { createWrapper } from "../testUtils"; // QueryClient wrapper
 import { useGetXxx } from "./useGetXxx";
 
 describe("useGetXxx", () => {
   beforeEach(() => {
-    global.fetch = jest.fn();
+    global.fetch = vi.fn();
   });
 
   afterEach(() => {
-    jest.resetAllMocks();
+    vi.resetAllMocks();
   });
 
   test("should fetch data with correct endpoint and params", async () => {
-    (global.fetch as jest.Mock).mockResolvedValueOnce({
+    (global.fetch as Mock).mockResolvedValueOnce({
       ok: true,
       json: async () => ({ data: mockData }),
     });
@@ -119,7 +124,7 @@ describe("useGetXxx", () => {
   });
 
   test("should handle API error response", async () => {
-    (global.fetch as jest.Mock).mockResolvedValueOnce({
+    (global.fetch as Mock).mockResolvedValueOnce({
       ok: false,
       status: 500,
       json: async () => ({ title: "Internal Server Error" }),
@@ -136,6 +141,7 @@ describe("useGetXxx", () => {
 ### 라우트 로더 테스트
 
 ```typescript
+import { describe, expect, test } from "vitest";
 import { loader } from "./loader";
 
 describe("loader", () => {
@@ -171,6 +177,6 @@ describe("loader", () => {
 ## 5단계: 배치 및 등록
 
 - 테스트 파일은 소스와 함께 위치: `myHook.ts` → `myHook.test.ts`
-- 테스트 통과 확인을 위해 실행: `yarn workspace @pinpoint-fe/ui jest path/to/file.test.ts`
+- 테스트 통과 확인을 위해 실행: `yarn workspace @pinpoint-fe/ui vitest run path/to/file.test.ts`
 
 작성된 테스트와 통과/실패 여부를 보고합니다.

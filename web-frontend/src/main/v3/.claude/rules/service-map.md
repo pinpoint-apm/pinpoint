@@ -223,9 +223,9 @@ service 전체를 대상으로 필터를 걸 수 있게 할지 정해지면 경�
   - 등록을 빠뜨리면 어느 경로에서도 serviceName을 읽지 못해 전역 선택값으로 폴백한다(깨지지는
     않는다). 첫 로더가 경로를 읽으므로 `createBrowserRouter`보다 **먼저** 등록한다.
   - 테스트에는 앱이 없으므로 같은 모양의 라우트(`utils/helper/__fixtures__/appRoutes.ts`)를 매 테스트
-    전에 등록한다(`jest.setupAfterEnv.cjs`). 실제 라우트에 serviceName 세그먼트를 추가·제거하면
-    여기도 맞춘다. 로더 테스트가 react-router를 mock할 때는 `jest.requireActual`을 펼쳐
-    `matchRoutes`를 남긴다.
+    전에 등록한다(`packages/ui/src/test/setup.ts`). 실제 라우트에 serviceName 세그먼트를 추가·제거하면
+    여기도 맞춘다. 로더 테스트가 react-router를 mock할 때는 `importOriginal()`로 받은 실제 모듈을
+    펼쳐 `matchRoutes`를 남긴다.
   - 아직 싣지 않는 화면: servermap 계열(`/serverMap`, `/serverMap/realtime` — servicemap이 켜져 있으면
     감춰지는 화면이라 service 개념이 없다), config 화면들.
 - **모든 serviceName 세그먼트는 `enableServiceMap`이 켜져 있을 때만 싣는다.** 꺼져 있으면 경로

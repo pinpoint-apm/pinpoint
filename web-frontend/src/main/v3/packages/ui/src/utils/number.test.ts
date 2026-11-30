@@ -1,3 +1,4 @@
+import { describe, expect, test } from 'vitest';
 import { addCommas, abbreviateNumber, numberInDecimal, numberInInteger } from './number';
 
 describe('Test number utils', () => {

@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, test, vi, type Mock } from 'vitest';
 import React from 'react';
 import { renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -5,7 +6,7 @@ import { END_POINTS } from '@pinpoint-fe/ui/src/constants';
 
 // reactQueryHelper transitively imports the ECharts ESM stack, which babel-jest cannot parse.
 // Only queryFn is needed here, so stub it with a plain fetch caller.
-jest.mock('./reactQueryHelper', () => ({
+vi.mock('./reactQueryHelper', () => ({
   queryFn: (url: string) => async () => {
     const response = await global.fetch(url);
     return response.json();
@@ -27,13 +28,13 @@ const RANGE = { from: '2023-11-10-14-30-00', to: '2023-11-10-15-00-00' };
 
 describe('useGetServiceMap', () => {
   beforeEach(() => {
-    global.fetch = jest
+    global.fetch = vi
       .fn()
       .mockResolvedValue({ ok: true, status: 200, json: async () => ({}) } as never);
   });
 
   afterEach(() => {
-    jest.resetAllMocks();
+    vi.resetAllMocks();
   });
 
   test('fetches when an application is given', async () => {
@@ -43,8 +44,8 @@ describe('useGetServiceMap', () => {
     );
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect((global.fetch as jest.Mock).mock.calls[0][0]).toContain(END_POINTS.SERVICE_MAP_DATA);
-    expect((global.fetch as jest.Mock).mock.calls[0][0]).toContain('applicationName=TestApp');
+    expect((global.fetch as Mock).mock.calls[0][0]).toContain(END_POINTS.SERVICE_MAP_DATA);
+    expect((global.fetch as Mock).mock.calls[0][0]).toContain('applicationName=TestApp');
   });
 
   // DEFAULT service는 application을 골라야만 조회한다.
@@ -65,7 +66,7 @@ describe('useGetServiceMap', () => {
     );
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect((global.fetch as jest.Mock).mock.calls[0][0]).not.toContain('applicationName');
+    expect((global.fetch as Mock).mock.calls[0][0]).not.toContain('applicationName');
   });
 
   test('stays disabled without a date range even when the application is optional', () => {

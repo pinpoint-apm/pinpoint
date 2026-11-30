@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { useChartConfig, DEFAULT_CHART_CONFIG, INSPECTOR_CHART_GROUP } from './useChartConfig';
 import { InspectorAgentChart } from '@pinpoint-fe/ui/src/constants';
 

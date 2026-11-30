@@ -1,3 +1,4 @@
+import { describe, expect, test } from 'vitest';
 import { ErrorAnalysisTransactionInfo } from '@pinpoint-fe/ui/src/constants';
 import { ERROR_MESSAGE_URL_MAX_LENGTH, findErrorDetailFocusIndex } from './errorAnalysis';
 

@@ -1,18 +1,19 @@
+import { afterEach, beforeEach, describe, expect, test, vi, type Mock } from 'vitest';
 import { format, getTimezone, getCurrentFormat } from './format';
 import { APP_SETTING_KEYS, DATE_FORMATS } from '@pinpoint-fe/ui/src/constants';
 import { getLocalStorageValue } from './localStorage';
 
 // Mock localStorage and date utils
-jest.mock('./localStorage', () => ({
-  getLocalStorageValue: jest.fn(),
+vi.mock('./localStorage', () => ({
+  getLocalStorageValue: vi.fn(),
 }));
 
-jest.mock('./date', () => ({
-  isValidTimezone: jest.fn(),
+vi.mock('./date', () => ({
+  isValidTimezone: vi.fn(),
 }));
 
-jest.mock('date-fns-tz', () => ({
-  formatInTimeZone: jest.fn((_date, _timezone, formatStr) => {
+vi.mock('date-fns-tz', () => ({
+  formatInTimeZone: vi.fn((_date, _timezone, formatStr) => {
     // Simple mock that returns formatted string
     if (formatStr === 'yyyy-MM-dd') {
       return '2023-11-10';
@@ -25,9 +26,9 @@ import { isValidTimezone } from './date';
 
 describe('Test format utils', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     // Mock Intl.DateTimeFormat for timezone tests
-    jest.spyOn(Intl, 'DateTimeFormat').mockImplementation(() => {
+    vi.spyOn(Intl, 'DateTimeFormat').mockImplementation(() => {
       return {
         resolvedOptions: () => ({ timeZone: 'Asia/Seoul' }),
       } as unknown as Intl.DateTimeFormat;
@@ -35,27 +36,27 @@ describe('Test format utils', () => {
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   describe('Test "getTimezone"', () => {
     test('Return timezone from localStorage when valid', () => {
-      (getLocalStorageValue as jest.Mock).mockReturnValue('America/New_York');
-      (isValidTimezone as jest.Mock).mockReturnValue(true);
+      (getLocalStorageValue as Mock).mockReturnValue('America/New_York');
+      (isValidTimezone as Mock).mockReturnValue(true);
       const result = getTimezone();
       expect(result).toBe('America/New_York');
     });
 
     test('Return system timezone when localStorage value is invalid', () => {
-      (getLocalStorageValue as jest.Mock).mockReturnValue('Invalid/Timezone');
-      (isValidTimezone as jest.Mock).mockReturnValue(false);
+      (getLocalStorageValue as Mock).mockReturnValue('Invalid/Timezone');
+      (isValidTimezone as Mock).mockReturnValue(false);
       const result = getTimezone();
       expect(result).toBe('Asia/Seoul');
     });
 
     test('Return system timezone when localStorage value is undefined', () => {
-      (getLocalStorageValue as jest.Mock).mockReturnValue(undefined);
-      (isValidTimezone as jest.Mock).mockReturnValue(false);
+      (getLocalStorageValue as Mock).mockReturnValue(undefined);
+      (isValidTimezone as Mock).mockReturnValue(false);
       const result = getTimezone();
       expect(result).toBe('Asia/Seoul');
     });
@@ -63,25 +64,25 @@ describe('Test format utils', () => {
 
   describe('Test "getCurrentFormat"', () => {
     test('Return format from localStorage when valid index', () => {
-      (getLocalStorageValue as jest.Mock).mockReturnValue(0);
+      (getLocalStorageValue as Mock).mockReturnValue(0);
       const result = getCurrentFormat();
       expect(result).toBe(DATE_FORMATS[0]);
     });
 
     test('Return default format (index 0) when index is out of range', () => {
-      (getLocalStorageValue as jest.Mock).mockReturnValue(100);
+      (getLocalStorageValue as Mock).mockReturnValue(100);
       const result = getCurrentFormat();
       expect(result).toBe(DATE_FORMATS[0]);
     });
 
     test('Return default format (index 0) when index is negative', () => {
-      (getLocalStorageValue as jest.Mock).mockReturnValue(-1);
+      (getLocalStorageValue as Mock).mockReturnValue(-1);
       const result = getCurrentFormat();
       expect(result).toBe(DATE_FORMATS[0]);
     });
 
     test('Return default format (index 0) when value is undefined', () => {
-      (getLocalStorageValue as jest.Mock).mockReturnValue(undefined);
+      (getLocalStorageValue as Mock).mockReturnValue(undefined);
       const result = getCurrentFormat();
       expect(result).toBe(DATE_FORMATS[0]);
     });
@@ -89,13 +90,13 @@ describe('Test format utils', () => {
 
   describe('Test "format"', () => {
     beforeEach(() => {
-      (getLocalStorageValue as jest.Mock).mockImplementation((key: string) => {
+      (getLocalStorageValue as Mock).mockImplementation((key: string) => {
         if (key === APP_SETTING_KEYS.TIMEZONE) return 'UTC';
         if (key === APP_SETTING_KEYS.DATE_FORMAT) return 0;
         if (key === APP_SETTING_KEYS.LANGUAGE) return 'en';
         return undefined;
       });
-      (isValidTimezone as jest.Mock).mockReturnValue(true);
+      (isValidTimezone as Mock).mockReturnValue(true);
     });
 
     test('Format valid date with default format', () => {
