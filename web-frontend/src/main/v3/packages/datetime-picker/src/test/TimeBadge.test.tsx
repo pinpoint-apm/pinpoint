@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { formatInTimeZone } from 'date-fns-tz';
@@ -8,7 +9,7 @@ const tz = 'Asia/Seoul';
 describe('TimeBadge', () => {
   it('displays the time segments of the value in the given timeZone', () => {
     const value = new Date('2026-07-13T08:18:58Z'); // 17:18:58 KST
-    render(<TimeBadge value={value} timeZone={tz} onChange={jest.fn()} label="from" />);
+    render(<TimeBadge value={value} timeZone={tz} onChange={vi.fn()} label="from" />);
 
     expect(screen.getByLabelText('from hours')).toHaveValue('17');
     expect(screen.getByLabelText('from minutes')).toHaveValue('18');
@@ -17,7 +18,7 @@ describe('TimeBadge', () => {
 
   it('commits a new time preserving the calendar day', async () => {
     const user = userEvent.setup();
-    const onChange = jest.fn();
+    const onChange = vi.fn();
     const value = new Date('2026-07-13T08:18:58Z'); // 17:18:58 KST
     render(<TimeBadge value={value} timeZone={tz} onChange={onChange} />);
 
@@ -30,7 +31,7 @@ describe('TimeBadge', () => {
   });
 
   it('steps the value with ArrowUp / ArrowDown and wraps', () => {
-    const onChange = jest.fn();
+    const onChange = vi.fn();
     const value = new Date('2026-07-13T14:59:58Z'); // 23:59:58 KST
     render(<TimeBadge value={value} timeZone={tz} onChange={onChange} />);
 
@@ -41,7 +42,7 @@ describe('TimeBadge', () => {
   });
 
   it('renders placeholders when value is empty', () => {
-    render(<TimeBadge value={null} timeZone={tz} onChange={jest.fn()} />);
+    render(<TimeBadge value={null} timeZone={tz} onChange={vi.fn()} />);
     expect(screen.getByLabelText('hours')).toHaveValue('');
   });
 });

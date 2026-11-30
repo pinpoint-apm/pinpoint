@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   act,
   fireEvent,
@@ -150,7 +151,7 @@ describe('Test for RichDateTimePicker', () => {
 
   describe('시간 단위 선택', () => {
     it('시간 단위 클릭 시 onChange가 호출되어야 함', () => {
-      const onChangeMock = jest.fn();
+      const onChangeMock = vi.fn();
       let dateRange: DateRange = [startDate, endDate];
 
       onChangeMock.mockImplementation((range) => {
@@ -176,7 +177,7 @@ describe('Test for RichDateTimePicker', () => {
     });
 
     it('timeUnits prop으로 커스텀 시간 단위를 설정할 수 있어야 함', () => {
-      const onChangeMock = jest.fn();
+      const onChangeMock = vi.fn();
       let dateRange: DateRange = [startDate, endDate];
 
       onChangeMock.mockImplementation((range) => {
@@ -418,11 +419,11 @@ describe('Test for RichDateTimePicker', () => {
   describe('퀵레인지 후 캘린더 잔상 (NELO-2280)', () => {
     beforeEach(() => {
       // 고른 날짜와 퀵레인지 결과가 항상 같은 달에 오도록 월 중순으로 고정한다
-      jest.useFakeTimers({ advanceTimers: true });
-      jest.setSystemTime(new Date('2026-07-15T09:00:00Z'));
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      vi.setSystemTime(new Date('2026-07-15T09:00:00Z'));
     });
     afterEach(() => {
-      jest.useRealTimers();
+      vi.useRealTimers();
     });
 
     it('캘린더 범위 선택 후 퀵레인지를 고르면 재오픈 시 이전 날짜 하이라이트가 남지 않아야 함', async () => {
@@ -478,11 +479,11 @@ describe('Test for RichDateTimePicker', () => {
   describe('같은 달 안 범위 재선택 시 이전 시작일 잔상 (NELO-2279)', () => {
     beforeEach(() => {
       // 이전 시작일과 새 범위가 항상 같은 달에 오도록 월말로 고정한다
-      jest.useFakeTimers({ advanceTimers: true });
-      jest.setSystemTime(new Date('2026-07-31T09:00:00Z'));
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      vi.setSystemTime(new Date('2026-07-31T09:00:00Z'));
     });
     afterEach(() => {
-      jest.useRealTimers();
+      vi.useRealTimers();
     });
 
     const dayByText = (container: HTMLElement, text: string) =>
@@ -560,7 +561,7 @@ describe('Test for RichDateTimePicker', () => {
     });
 
     it('툴팁의 상대 시간 클릭 시 onChange가 호출되어야 함', async () => {
-      const onChangeMock = jest.fn();
+      const onChangeMock = vi.fn();
       let dateRange: DateRange = [startDate, endDate];
 
       onChangeMock.mockImplementation((range) => {
@@ -768,7 +769,7 @@ describe('Test for RichDateTimePicker', () => {
 
     it('Apply 검증에 걸리면 사유를 보여주고 패널을 닫지 않는다', async () => {
       const user = userEvent.setup();
-      const onChangeMock = jest.fn();
+      const onChangeMock = vi.fn();
       const { container } = renderPicker({
         onChange: onChangeMock,
         validateDatePickerRange: () => '최대 2일까지 선택할 수 있어요',
@@ -783,7 +784,7 @@ describe('Test for RichDateTimePicker', () => {
 
     it('텍스트 입력 커밋도 validateDatePickerRange를 거친다', async () => {
       const user = userEvent.setup();
-      const onChangeMock = jest.fn();
+      const onChangeMock = vi.fn();
       const { container } = renderPicker({
         onChange: onChangeMock,
         validateDatePickerRange: () => '최대 2일까지 선택할 수 있어요',
@@ -804,7 +805,7 @@ describe('Test for RichDateTimePicker', () => {
 
     it('검증을 통과하면 텍스트 입력이 그대로 커밋된다', async () => {
       const user = userEvent.setup();
-      const onChangeMock = jest.fn();
+      const onChangeMock = vi.fn();
       const { container } = renderPicker({
         onChange: onChangeMock,
         validateDatePickerRange: () => true,
@@ -1040,8 +1041,8 @@ describe('Test for RichDateTimePicker', () => {
 
   describe('validateDatePickerRange prop 테스트', () => {
     it('validateDatePickerRange가 false를 반환하면 날짜 선택이 무시되어야 함', async () => {
-      const onChangeMock = jest.fn();
-      const validateMock = jest.fn(() => false);
+      const onChangeMock = vi.fn();
+      const validateMock = vi.fn(() => false);
 
       const { container } = render(
         <RichDatetimePicker
@@ -1132,8 +1133,8 @@ describe('Test for RichDateTimePicker', () => {
 
   describe('Copy range 테스트', () => {
     it('기본 포맷은 {from,to} ISO JSON이며 클릭 시 "Copied!"로 1초간 바뀌어야 함', async () => {
-      jest.useFakeTimers();
-      const writeText = jest.fn();
+      vi.useFakeTimers();
+      const writeText = vi.fn();
       Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
 
       const { getByText, queryByText } = render(
@@ -1150,16 +1151,16 @@ describe('Test for RichDateTimePicker', () => {
       expect(getByText('Copied!')).toBeInTheDocument();
 
       act(() => {
-        jest.advanceTimersByTime(1000);
+        vi.advanceTimersByTime(1000);
       });
       expect(queryByText('Copied!')).not.toBeInTheDocument();
       expect(getByText('Copy range')).toBeInTheDocument();
 
-      jest.useRealTimers();
+      vi.useRealTimers();
     });
 
     it('formatCopyRange prop으로 복사 형식을 커스터마이즈할 수 있어야 함', () => {
-      const writeText = jest.fn();
+      const writeText = vi.fn();
       Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
 
       const { getByText } = render(
@@ -1179,7 +1180,7 @@ describe('Test for RichDateTimePicker', () => {
 
   describe('deprecated props 하위 호환 테스트', () => {
     it('formatTag / customTimeViewSlideDirection를 넘겨도 렌더링되며 deprecation 경고를 남겨야 함', () => {
-      const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
       // 타입 에러 없이 수용되어야 함 (하위 호환)
       const { container } = render(
@@ -1199,7 +1200,7 @@ describe('Test for RichDateTimePicker', () => {
     });
 
     it('deprecated props가 없으면 경고를 남기지 않아야 함', () => {
-      const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
       render(<RichDatetimePicker startDate={startDate} endDate={endDate} />);
 

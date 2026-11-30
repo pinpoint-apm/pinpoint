@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { normalizeValidateResult } from '../utils/validateRange';
 import type { ValidateRangeResult } from '../types';
 
