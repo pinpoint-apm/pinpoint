@@ -19,6 +19,7 @@ package com.navercorp.pinpoint.profiler.instrument.classloading;
 import com.navercorp.pinpoint.profiler.instrument.InstrumentEngine;
 import com.navercorp.pinpoint.profiler.plugin.PluginConfig;
 
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -28,13 +29,19 @@ public class ClassInjectorFactory {
 
     private final InstrumentEngine instrumentEngine;
     private final BootstrapCore bootstrapCore;
+    private final List<String> urlClassLoaderDetect;
 
     public ClassInjectorFactory(InstrumentEngine instrumentEngine, BootstrapCore bootstrapCore) {
+        this(instrumentEngine, bootstrapCore, PluginClassInjector.DEFAULT_URL_CLASS_LOADER_DETECT);
+    }
+
+    public ClassInjectorFactory(InstrumentEngine instrumentEngine, BootstrapCore bootstrapCore, List<String> urlClassLoaderDetect) {
         this.instrumentEngine = Objects.requireNonNull(instrumentEngine, "instrumentEngine");
         this.bootstrapCore = Objects.requireNonNull(bootstrapCore, "bootstrapCore");
+        this.urlClassLoaderDetect = Objects.requireNonNull(urlClassLoaderDetect, "urlClassLoaderDetect");
     }
 
     public ClassInjector newClassInjector(PluginConfig pluginConfig) {
-        return PluginClassInjector.from(pluginConfig, instrumentEngine, bootstrapCore);
+        return PluginClassInjector.from(pluginConfig, instrumentEngine, bootstrapCore, urlClassLoaderDetect);
     }
 }

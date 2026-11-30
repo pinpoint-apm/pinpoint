@@ -25,11 +25,15 @@ import com.navercorp.pinpoint.profiler.context.module.PluginJars;
 import com.navercorp.pinpoint.profiler.instrument.InstrumentEngine;
 import com.navercorp.pinpoint.profiler.instrument.classloading.BootstrapCore;
 import com.navercorp.pinpoint.profiler.instrument.classloading.ClassInjectorFactory;
+import com.navercorp.pinpoint.profiler.instrument.classloading.PluginClassInjector;
 import com.navercorp.pinpoint.profiler.plugin.DefaultProfilerPluginContextLoader;
 import com.navercorp.pinpoint.profiler.plugin.PluginJar;
 import com.navercorp.pinpoint.profiler.plugin.PluginSetup;
 import com.navercorp.pinpoint.profiler.plugin.ProfilerPluginContextLoader;
 import com.navercorp.pinpoint.profiler.plugin.config.PluginLoadingConfig;
+
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 import java.util.List;
 import java.util.Objects;
@@ -38,6 +42,10 @@ import java.util.Objects;
  * @author HyunGil Jeong
  */
 public class ProfilerPluginContextLoaderProvider implements Provider<ProfilerPluginContextLoader> {
+
+    static final String URL_CLASS_LOADER_DETECT_KEY = "profiler.plugin.classloading.urlclassloader.detect";
+
+    private static final Logger LOGGER = LogManager.getLogger(ProfilerPluginContextLoaderProvider.class);
 
     private final ProfilerConfig profilerConfig;
     private final PluginLoadingConfig pluginLoadingConfig;
@@ -60,8 +68,23 @@ public class ProfilerPluginContextLoaderProvider implements Provider<ProfilerPlu
         this.pluginSetup = Objects.requireNonNull(pluginSetup, "pluginSetup");
         Objects.requireNonNull(instrumentEngine, "instrumentEngine");
         Objects.requireNonNull(bootstrapCore, "bootstrapCore");
-        this.classInjectorFactory = new ClassInjectorFactory(instrumentEngine, bootstrapCore);
+        final List<String> urlClassLoaderDetect = readUrlClassLoaderDetect(profilerConfig);
+        this.classInjectorFactory = new ClassInjectorFactory(instrumentEngine, bootstrapCore, urlClassLoaderDetect);
         this.pluginJars = Objects.requireNonNull(pluginJars, "pluginJars");
+    }
+
+    // The default is used when the key is not defined. An empty value disables the detection.
+    static List<String> readUrlClassLoaderDetect(ProfilerConfig profilerConfig) {
+        if (profilerConfig.readString(URL_CLASS_LOADER_DETECT_KEY) == null) {
+            return PluginClassInjector.DEFAULT_URL_CLASS_LOADER_DETECT;
+        }
+        final List<String> urlClassLoaderDetect = profilerConfig.readList(URL_CLASS_LOADER_DETECT_KEY);
+        for (String detect : urlClassLoaderDetect) {
+            if (!PluginClassInjector.DEFAULT_URL_CLASS_LOADER_DETECT.contains(detect)) {
+                LOGGER.warn("Unknown value '{}' of {}. It is ignored. Supported values:{}", detect, URL_CLASS_LOADER_DETECT_KEY, PluginClassInjector.DEFAULT_URL_CLASS_LOADER_DETECT);
+            }
+        }
+        return urlClassLoaderDetect;
     }
 
     @Override
