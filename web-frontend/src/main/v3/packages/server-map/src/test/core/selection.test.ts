@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import cytoscape from 'cytoscape';
 import { keyBy } from 'lodash';
 import { findDrawnElement, getHighlightTarget } from '../../core/selection';
