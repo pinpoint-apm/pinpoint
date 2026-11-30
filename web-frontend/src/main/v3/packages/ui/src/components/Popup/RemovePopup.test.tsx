@@ -1,14 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 
-// The ui lib barrel also loads the chart helpers, and echarts ships ESM only, which jest cannot
-// load. No chart is drawn here.
-vi.mock('echarts/core', () => ({ use: vi.fn() }));
-vi.mock('echarts/charts', () => ({}));
-vi.mock('echarts/components', () => ({}));
-vi.mock('echarts/renderers', () => ({}));
-vi.mock('echarts/features', () => ({}));
-
 import { RemovePopup } from './RemovePopup';
 
 const openPopup = (onClickRemove: () => void, confirmText?: string) => {

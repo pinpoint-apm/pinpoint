@@ -6,9 +6,6 @@ import { getDefaultStore } from 'jotai';
 import { configurationAtom, selectedServiceAtom } from '@pinpoint-fe/ui/src/atoms';
 import { END_POINTS, EXPERIMENTAL_CONFIG_KEYS } from '@pinpoint-fe/ui/src/constants';
 
-// reactQueryHelper는 ErrorToast를 통해 ECharts(ESM) 스택을 전이적으로 import 한다.
-// 그 한 줄만 끊어 두면 실제 queryClient·queryFn·글로벌 에러 핸들러를 그대로 검증할 수 있다.
-vi.mock('../../components/Error/ErrorToast', () => ({ ErrorToast: () => null }));
 // 글로벌 에러 토스트가 떴는지 관찰하기 위한 목.
 vi.mock('react-toastify', () => ({ toast: { error: vi.fn() } }));
 

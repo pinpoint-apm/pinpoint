@@ -4,8 +4,7 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { END_POINTS } from '@pinpoint-fe/ui/src/constants';
 
-// reactQueryHelper transitively imports the ECharts (ESM) stack via ErrorToast.
-// Mock the request helpers so babel-jest does not choke and we can drive errors.
+// Mock the request helpers so the tests can drive the error path through parseResponseError.
 vi.mock('./reactQueryHelper', () => {
   const parseResponseError = vi.fn(async () => {
     throw new Error('parsed error');

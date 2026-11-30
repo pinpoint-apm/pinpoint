@@ -7,18 +7,6 @@ import { Configuration, END_POINTS } from '@pinpoint-fe/ui/src/constants';
 import { configurationAtom } from '@pinpoint-fe/ui/src/atoms/configuration';
 import { selectedServiceAtom, DEFAULT_SERVICE } from '@pinpoint-fe/ui/src/atoms/selectedService';
 
-// useGetApplicationList imports queryFn from reactQueryHelper, which transitively pulls in the
-// ECharts ESM stack. Stub the module with the same fetch behaviour so babel-jest does not choke.
-vi.mock('./reactQueryHelper', () => ({
-  queryFn: (url: string) => async () => {
-    const response = await fetch(url);
-    if (!response.ok) {
-      throw new Error(`Request failed with status ${response.status}.`);
-    }
-    return response.json();
-  },
-}));
-
 import { useGetApplicationList } from './useGetApplicationList';
 
 let testClient: QueryClient;

@@ -1,15 +1,6 @@
 import { beforeEach, describe, expect, test, vi, type Mock } from 'vitest';
-import React from 'react';
 import { render } from '@testing-library/react';
 import { ErrorAnalysisTransactionInfo } from '@pinpoint-fe/ui/src/constants';
-
-// The utils barrel also loads the chart helpers, and echarts ships ESM only, which jest cannot
-// load. No chart is drawn here.
-vi.mock('echarts/core', () => ({ use: vi.fn() }));
-vi.mock('echarts/charts', () => ({}));
-vi.mock('echarts/components', () => ({}));
-vi.mock('echarts/renderers', () => ({}));
-vi.mock('echarts/features', () => ({}));
 
 const mockData: { current: ErrorAnalysisTransactionInfo.ErrorData[] } = { current: [] };
 
@@ -18,11 +9,9 @@ vi.mock('@pinpoint-fe/ui/src/hooks', () => ({
   useRequestService: () => 'DEFAULT',
   useTimezone: () => ['UTC'],
 }));
-// The code viewer and the copy button reach packages jest cannot parse; they are not under test.
+// The code viewer comes from the components barrel, which loads the whole component tree and
+// needs more of the hooks than this test stubs. The viewer is not under test.
 vi.mock('../..', () => ({ CollapsibleCodeViewer: () => null }));
-vi.mock('../../Button', () => ({
-  ClipboardCopyButton: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
-}));
 
 import { ErrorAnalysisErrorDetailFetcher } from './ErrorAnalysisErrorDetailFetcher';
 

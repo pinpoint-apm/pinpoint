@@ -4,8 +4,8 @@ import { renderHook, act } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { END_POINTS } from '@pinpoint-fe/ui/src/constants';
 
-// reactQueryHelper는 ErrorToast를 통해 ECharts(ESM)까지 끌어오는데 babel-jest가 변환하지 않는다.
-// 같은 동작의 fetch 구현으로 대체해 이 테스트는 요청 여부/URL만 본다.
+// queryFn이 받은 인자(URL·serviceName)를 보려고 감싼다. 이 테스트는 요청 여부/URL만 보므로
+// 응답 처리는 같은 동작의 fetch 구현으로 대체한다.
 const mockQueryFn = vi.fn();
 vi.mock('./reactQueryHelper', () => ({
   queryFn: (url: string, options?: { serviceName?: string }) => mockQueryFn(url, options),

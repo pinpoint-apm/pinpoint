@@ -22,10 +22,6 @@ vi.mock('@pinpoint-fe/ui/src/hooks', () => ({
   useDateFormat: () => ['MMM do, hh:mm a'],
   useTimezone: () => [mockTimezone],
 }));
-// 실제 `lib`는 ECharts(ESM)까지 끌고 와 jest가 읽지 못한다. 여기서 쓰는 것은 `cn`뿐이다.
-vi.mock('../../lib', () => ({
-  cn: (...classNames: unknown[]) => classNames.filter(Boolean).join(' '),
-}));
 vi.mock('../Toast', () => ({ useReactToastifyToast: () => ({ warn: vi.fn() }) }));
 vi.mock('../ui', () => {
   const Pass = ({ children }: { children?: React.ReactNode }) => <>{children}</>;

@@ -4,9 +4,8 @@ import { renderHook, waitFor, act } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { END_POINTS, ApplicationType } from '@pinpoint-fe/ui/src/constants';
 
-// reactQueryHelper transitively imports the ECharts (ESM) chart stack via ErrorToast,
-// which babel-jest does not transform. Mock queryFn with an equivalent fetch-based
-// implementation so this test can focus on the hook's URL/enabled logic.
+// Wrap queryFn to observe its arguments (URL and serviceName), and replace it with an
+// equivalent fetch-based implementation so this test can focus on the hook's URL/enabled logic.
 const mockQueryFn = vi.fn();
 vi.mock('./reactQueryHelper', () => ({
   queryFn: (url: string, options?: { serviceName?: string }) => mockQueryFn(url, options),

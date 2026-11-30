@@ -1,10 +1,7 @@
 import { beforeEach, describe, expect, test, vi, type Mock } from 'vitest';
 import type { Query } from '@tanstack/react-query';
 
-// ErrorToast transitively pulls the ECharts (ESM) stack that babel-jest does not
-// transform, so stub it out. These mocks must run before reactQueryHelper (and the
-// mocked react-toastify) are imported, so those imports are placed after them.
-vi.mock('../../components/Error/ErrorToast', () => ({ ErrorToast: () => null }));
+// 글로벌 에러 토스트가 떴는지 관찰하기 위한 목.
 vi.mock('react-toastify', () => ({ toast: { error: vi.fn() } }));
 vi.mock('@pinpoint-fe/ui/src/atoms', async () => {
   // serviceNameFetchInterceptor가 읽는 atom들도 함께 제공해야 한다(실제 atom이어야 store 읽기가 동작).
