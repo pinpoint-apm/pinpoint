@@ -8,6 +8,14 @@ import { Node, Edge } from '../../types';
 // cytoscape를 mock
 vi.mock('cytoscape', () => {
   const mockUseFn = vi.fn();
+  // predecessors()/successors() 가 돌려주는 컬렉션. vi.mock 은 파일 맨 위로 끌어올려지므로
+  // 팩토리 밖이 아니라 여기서 정의한다.
+  const createMockNeighborhood = () => ({
+    contains: vi.fn(() => false),
+    nodes: vi.fn(() => ({
+      toArray: vi.fn(() => []),
+    })),
+  });
   const createMockCy = () => {
     const mockOn = vi.fn().mockReturnThis();
     const mockStyle = vi.fn().mockReturnThis();
@@ -50,18 +58,8 @@ vi.mock('cytoscape', () => {
         position: vi.fn(() => ({ x: 0, y: 0 })),
         boundingBox: vi.fn(() => ({ y1: 0, y2: 100, h: 100 })),
         width: vi.fn(() => 100),
-        predecessors: vi.fn(() => ({
-          contains: vi.fn(() => false),
-          nodes: vi.fn(() => ({
-            toArray: vi.fn(() => []),
-          })),
-        })),
-        successors: vi.fn(() => ({
-          contains: vi.fn(() => false),
-          nodes: vi.fn(() => ({
-            toArray: vi.fn(() => []),
-          })),
-        })),
+        predecessors: vi.fn(createMockNeighborhood),
+        successors: vi.fn(createMockNeighborhood),
         connectedNodes: vi.fn(() => ({
           style: vi.fn(),
         })),
@@ -69,18 +67,8 @@ vi.mock('cytoscape', () => {
       add: vi.fn(() => ({
         id: vi.fn(() => 'n1'),
         position: vi.fn(),
-        predecessors: vi.fn(() => ({
-          contains: vi.fn(() => false),
-          nodes: vi.fn(() => ({
-            toArray: vi.fn(() => []),
-          })),
-        })),
-        successors: vi.fn(() => ({
-          contains: vi.fn(() => false),
-          nodes: vi.fn(() => ({
-            toArray: vi.fn(() => []),
-          })),
-        })),
+        predecessors: vi.fn(createMockNeighborhood),
+        successors: vi.fn(createMockNeighborhood),
         same: vi.fn(() => false),
         boundingBox: vi.fn(() => ({ y1: 0, y2: 100, h: 100 })),
       })),
