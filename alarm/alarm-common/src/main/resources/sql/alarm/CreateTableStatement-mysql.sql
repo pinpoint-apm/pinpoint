@@ -2,7 +2,7 @@
 
 CREATE TABLE alarm_template (
     id                  BIGINT AUTO_INCREMENT PRIMARY KEY,
-    service_name        VARCHAR(127)    NOT NULL,
+    service_name        VARCHAR(255)    NOT NULL,
     name                VARCHAR(255)    NOT NULL,
     description         VARCHAR(1000),
     deleted             TINYINT(1)      NOT NULL DEFAULT 0,
@@ -34,8 +34,8 @@ CREATE TABLE alarm_template_item (
 -- alarm_rule_local_config with the other per-rule overrides.
 CREATE TABLE alarm_rule_v2 (
     id                  BIGINT AUTO_INCREMENT PRIMARY KEY,
-    service_name        VARCHAR(127)    NOT NULL,
-    application_name    VARCHAR(127)    NOT NULL,
+    service_name        VARCHAR(255)    NOT NULL,
+    application_name    VARCHAR(255)    NOT NULL,
     application_type    VARCHAR(30)     NOT NULL,
     data_source         VARCHAR(50)     NOT NULL,
     template_item_id    BIGINT,
@@ -62,7 +62,7 @@ CREATE TABLE alarm_rule_local_config (
 
 CREATE TABLE alarm_notification_channel (
     id                  BIGINT AUTO_INCREMENT PRIMARY KEY,
-    service_name        VARCHAR(127)    NOT NULL,
+    service_name        VARCHAR(255)    NOT NULL,
     channel_name        VARCHAR(100)    NOT NULL,
     method_type         VARCHAR(10)     NOT NULL,
     destination         VARCHAR(256)    NOT NULL,

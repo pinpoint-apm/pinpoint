@@ -15,6 +15,7 @@
  */
 package com.navercorp.pinpoint.alarm.vo;
 
+import com.navercorp.pinpoint.alarm.validation.AlarmValidationConstants;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
@@ -30,11 +31,11 @@ public class AlarmApplication {
     public static final String TYPE_JAVASCRIPT = "javascript";
 
     @NotBlank(message = "serviceName must not be blank")
-    @Size(max = 127, message = "serviceName is too long")
+    @Size(max = AlarmValidationConstants.MAX_APPLICATION_IDENTIFIER_LENGTH, message = "serviceName is too long")
     private String serviceName;
 
     @NotBlank(message = "applicationName must not be blank")
-    @Size(max = 127, message = "applicationName is too long")
+    @Size(max = AlarmValidationConstants.MAX_APPLICATION_IDENTIFIER_LENGTH, message = "applicationName is too long")
     private String applicationName;
 
     @NotBlank(message = "applicationType must not be blank")
