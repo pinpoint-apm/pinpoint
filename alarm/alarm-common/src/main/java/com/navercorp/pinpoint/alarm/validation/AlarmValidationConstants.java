@@ -16,6 +16,8 @@
 package com.navercorp.pinpoint.alarm.validation;
 
 
+import com.navercorp.pinpoint.common.PinpointConstants;
+
 import java.time.Duration;
 import java.util.List;
 
@@ -100,6 +102,6 @@ public final class AlarmValidationConstants {
     /** Matches alarm_rule_v2.application_type, VARCHAR(30). */
     public static final int MAX_APPLICATION_TYPE_LENGTH = 30;
 
-    /** Matches the service/application identifier columns, VARCHAR(127). */
-    public static final int MAX_APPLICATION_IDENTIFIER_LENGTH = 127;
+    /** Pinpoint's service and application name limit, within the VARCHAR(255) identifier columns. */
+    public static final int MAX_APPLICATION_IDENTIFIER_LENGTH = PinpointConstants.APPLICATION_NAME_MAX_LEN_V3;
 }
