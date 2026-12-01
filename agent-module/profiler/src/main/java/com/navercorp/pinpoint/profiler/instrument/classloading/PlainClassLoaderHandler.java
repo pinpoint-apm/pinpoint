@@ -90,14 +90,15 @@ public class PlainClassLoaderHandler implements ClassInjector {
                 return targetClassLoader.getResourceAsStream(internalName);
             }
 
-            getClassLoaderAttachment(targetClassLoader, internalName);
+            final String pluginJarPath = pluginConfig.getPluginJarURLExternalForm();
+            getClassLoaderAttachment(targetClassLoader, pluginJarPath);
             final InputStream inputStream = getPluginInputStream(internalName);
             if (inputStream != null) {
                 return inputStream;
             }
 
             if (logger.isInfoEnabled()) {
-                logger.info("can not find resource : {} {} ", internalName, pluginConfig.getPluginJarURLExternalForm());
+                logger.info("can not find resource : {} {} ", internalName, pluginJarPath);
             }
             // fallback
             return targetClassLoader.getResourceAsStream(internalName);
@@ -127,7 +128,7 @@ public class PlainClassLoaderHandler implements ClassInjector {
         }
 
         if (logger.isInfoEnabled()) {
-            logger.info("can not find class : {} {} ", className, pluginConfig.getPluginJarURLExternalForm());
+            logger.info("can not find class : {} {} ", className, pluginJarPath);
         }
         // fallback
         return loadClass(classLoader, className);
