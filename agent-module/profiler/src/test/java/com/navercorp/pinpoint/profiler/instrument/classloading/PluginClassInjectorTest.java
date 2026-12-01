@@ -30,10 +30,15 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.objectweb.asm.ClassWriter;
+import org.objectweb.asm.MethodVisitor;
+import org.objectweb.asm.Opcodes;
 
 import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
 import java.net.URI;
 import java.net.URL;
+import java.net.URLClassLoader;
 import java.nio.file.Paths;
 import java.util.Collections;
 import java.util.List;
@@ -41,6 +46,7 @@ import java.util.List;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 /**
  * @author Woonduk Kang(emeroad)
@@ -121,6 +127,63 @@ public class PluginClassInjectorTest {
         logger.debug("url:{}", location);
         PluginJar pluginJar = PluginJar.fromFilePath(Paths.get(uri));
         return new JarPlugin<>(pluginJar, Collections.emptyList(), Collections.emptyList(), Collections.emptyList());
+    }
+
+    @Test
+    public void onlyActiveBootNestedLoaderUsesPlainHandler() throws Exception {
+        try (URLClassLoader ordinary = new URLClassLoader(new URL[0], null);
+             URLClassLoader olderBoot = bootLoader(false);
+             URLClassLoader inactiveBoot = bootLoader(true);
+             URLClassLoader activeBoot = (URLClassLoader) inactiveBoot.getClass().getConstructor().newInstance()) {
+            Field optimization = activeBoot.getClass().getDeclaredField("nestedOnlyOptimizedLoader");
+            optimization.setAccessible(true);
+            optimization.set(activeBoot, new Object());
+
+            assertHandler(ordinary, false);
+            assertHandler(olderBoot, false);
+            assertHandler(inactiveBoot, false);
+            assertHandler(activeBoot, true);
+            assertHandler(inactiveBoot, false);
+        }
+    }
+
+    private static URLClassLoader bootLoader(boolean hasNestedLoaderField) throws ReflectiveOperationException {
+        String name = "org/springframework/boot/loader/net/protocol/jar/JarUrlClassLoader";
+        ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+        writer.visit(Opcodes.V1_8, Opcodes.ACC_PUBLIC | Opcodes.ACC_SUPER, name, null, "java/net/URLClassLoader", null);
+        if (hasNestedLoaderField) {
+            writer.visitField(Opcodes.ACC_PRIVATE, "nestedOnlyOptimizedLoader", "Ljava/lang/Object;", null, null).visitEnd();
+        }
+        MethodVisitor constructor = writer.visitMethod(Opcodes.ACC_PUBLIC, "<init>", "()V", null, null);
+        constructor.visitCode();
+        constructor.visitVarInsn(Opcodes.ALOAD, 0);
+        constructor.visitInsn(Opcodes.ICONST_0);
+        constructor.visitTypeInsn(Opcodes.ANEWARRAY, "java/net/URL");
+        constructor.visitMethodInsn(Opcodes.INVOKESPECIAL, "java/net/URLClassLoader", "<init>", "([Ljava/net/URL;)V", false);
+        constructor.visitInsn(Opcodes.RETURN);
+        constructor.visitMaxs(0, 0);
+        constructor.visitEnd();
+        writer.visitEnd();
+        byte[] classBytes = writer.toByteArray();
+        class FixtureLoader extends ClassLoader {
+            Class<?> defineFixture() {
+                return defineClass(name.replace('/', '.'), classBytes, 0, classBytes.length);
+            }
+        }
+        return (URLClassLoader) new FixtureLoader().defineFixture().getConstructor().newInstance();
+    }
+
+    private static void assertHandler(ClassLoader loader, boolean usePlainHandler) {
+        ClassInjector url = mock(ClassInjector.class);
+        ClassInjector plain = mock(ClassInjector.class);
+        ClassInjector injector = new PluginClassInjector(new BootstrapCore(Collections.emptyList()), mock(ClassInjector.class), url, plain);
+        injector.injectClass(loader, "example.Plugin");
+        injector.getResourceAsStream(loader, "example/Plugin.class");
+
+        ClassInjector expected = usePlainHandler ? plain : url;
+        verify(expected).injectClass(loader, "example.Plugin");
+        verify(expected).getResourceAsStream(loader, "example/Plugin.class");
+        verifyNoInteractions(usePlainHandler ? url : plain);
     }
 
     @Test
