@@ -22,14 +22,44 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 import java.io.InputStream;
+import java.lang.reflect.Field;
 import java.net.URLClassLoader;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * @author Jongho Moon
  * @author jaehong.kim
  */
 public class PluginClassInjector implements ClassInjector {
+    private static final String BOOT_JAR_URL_CLASS_LOADER = "org.springframework.boot.loader.net.protocol.jar.JarUrlClassLoader";
+    private static final ClassValue<Optional<Field>> BOOT_NESTED_LOADER_FIELD = new ClassValue<Optional<Field>>() {
+        @Override
+        protected Optional<Field> computeValue(Class<?> type) {
+            for (Class<?> current = type; current != null; current = current.getSuperclass()) {
+                if (BOOT_JAR_URL_CLASS_LOADER.equals(current.getName())) {
+                    try {
+                        // Spring Boot 4.2 introduced this lookup path in spring-projects/spring-boot#52246.
+                        Field field = current.getDeclaredField("nestedOnlyOptimizedLoader");
+                        field.setAccessible(true);
+                        return Optional.of(field);
+                    } catch (NoSuchFieldException ignored) {
+                        // Older Boot loaders do not have the optimization.
+                        return Optional.empty();
+                    } catch (RuntimeException e) {
+                        // InaccessibleObjectException is only available on Java 9+; remove the name check when Java 8 support ends.
+                        if (!(e instanceof SecurityException) && !"java.lang.reflect.InaccessibleObjectException".equals(e.getClass().getName())) {
+                            throw e;
+                        }
+                        LogManager.getLogger(PluginClassInjector.class).warn("Cannot inspect Spring Boot loader {}; keeping URL injection", type.getName(), e);
+                        return Optional.empty();
+                    }
+                }
+            }
+            return Optional.empty();
+        }
+    };
+
     private final Logger logger = LogManager.getLogger(PluginClassInjector.class);
 
     private final ClassLoader bootstrapClassLoader = Object.class.getClassLoader();
@@ -69,7 +99,7 @@ public class PluginClassInjector implements ClassInjector {
 
             if (bootstrapClassLoader == classLoader) {
                 return bootstrapClassLoaderHandler.injectClass(null, className);
-            } else if (classLoader instanceof URLClassLoader) {
+            } else if (canAddPluginUrl(classLoader)) {
                 return urlClassLoaderHandler.injectClass(classLoader, className);
             } else {
                 return plainClassLoaderHandler.injectClass(classLoader, className);
@@ -89,9 +119,8 @@ public class PluginClassInjector implements ClassInjector {
             }
             if (targetClassLoader == null) {
                 return bootstrapClassLoaderHandler.getResourceAsStream(null, internalName);
-            } else if (targetClassLoader instanceof URLClassLoader) {
-                final URLClassLoader urlClassLoader = (URLClassLoader) targetClassLoader;
-                return urlClassLoaderHandler.getResourceAsStream(urlClassLoader, internalName);
+            } else if (canAddPluginUrl(targetClassLoader)) {
+                return urlClassLoaderHandler.getResourceAsStream(targetClassLoader, internalName);
             } else {
                 return plainClassLoaderHandler.getResourceAsStream(targetClassLoader, internalName);
             }
@@ -99,5 +128,22 @@ public class PluginClassInjector implements ClassInjector {
              logger.warn("Failed to load plugin resource as stream {} with classLoader {}", internalName, targetClassLoader, e);
             return null;
         }
+    }
+
+    private static boolean canAddPluginUrl(ClassLoader classLoader) {
+        return classLoader instanceof URLClassLoader && !usesBootNestedLoader(classLoader);
+    }
+
+    private static boolean usesBootNestedLoader(ClassLoader classLoader) {
+        Optional<Field> field = BOOT_NESTED_LOADER_FIELD.get(classLoader.getClass());
+        if (field.isPresent()) {
+            try {
+                // The optimized loader searches only constructor URLs. The field is null in other Boot launch modes.
+                return field.get().get(classLoader) != null;
+            } catch (IllegalAccessException ignored) {
+                return false;
+            }
+        }
+        return false;
     }
 }
