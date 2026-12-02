@@ -5,21 +5,15 @@ import { Badge } from '@pinpoint-fe/ui/src/components/ui/badge';
 import { cn } from '@pinpoint-fe/ui/src/lib/utils';
 import { AlarmV2StateBadge } from './AlarmV2StateBadge';
 import { AlarmV2Sheet } from './AlarmV2Sheet';
+import { formatMetricValue, MetricRow, rowScales } from './formatMetricValue';
 
-interface HistoryResult {
-  metric: string;
-  value: number | null;
+interface HistoryResult extends MetricRow {
   op: string;
-  threshold: number | null;
 }
 
 interface HistoryContext {
   results?: HistoryResult[];
 }
-
-const RATE_NUMBER_FORMATTER = new Intl.NumberFormat(undefined, {
-  maximumFractionDigits: 3,
-});
 
 export interface AlarmV2HistorySheetProps {
   rule?: AlarmV2Rule.RuleData;
@@ -44,18 +38,6 @@ const parseHistoryResults = (context?: string): HistoryResult[] => {
 const formatCreatedAt = (createdAt: string) => {
   const date = new Date(createdAt);
   return Number.isNaN(date.getTime()) ? createdAt : format(date, 'MMM d, yyyy, HH:mm:ss');
-};
-
-const formatHistoryMetricValue = (metric: string, value?: number | null): string => {
-  if (typeof value !== 'number' || !Number.isFinite(value)) {
-    return '-';
-  }
-
-  if (metric.endsWith('_rate')) {
-    return `${RATE_NUMBER_FORMATTER.format(value)}%`;
-  }
-
-  return String(value);
 };
 
 export const AlarmV2HistorySheet = ({
@@ -121,6 +103,7 @@ const AlarmV2HistoryItem = ({ entry }: { entry: AlarmV2Rule.HistoryEntry }) => {
 
 const AlarmV2HistoryResults = ({ results }: { results: HistoryResult[] }) => {
   const { t } = useTranslation();
+  const scales = rowScales(results);
 
   return (
     <div className="mt-1">
@@ -143,18 +126,21 @@ const AlarmV2HistoryResults = ({ results }: { results: HistoryResult[] }) => {
           </tr>
         </thead>
         <tbody>
-          {results.map((result, index) => (
-            <tr key={`${result.metric}-${index}`} className="border-t border-border/50">
-              <td className="py-0.5 pr-3 font-mono">{result.metric}</td>
-              <td className="py-0.5 pr-3 text-right font-medium text-red-600">
-                {formatHistoryMetricValue(result.metric, result.value)}
-              </td>
-              <td className="py-0.5 pr-3 text-center text-muted-foreground">{result.op}</td>
-              <td className="py-0.5 text-right text-muted-foreground">
-                {formatHistoryMetricValue(result.metric, result.threshold)}
-              </td>
-            </tr>
-          ))}
+          {results.map((result, index) => {
+            const scale = scales[index];
+            return (
+              <tr key={`${result.metric}-${index}`} className="border-t border-border/50">
+                <td className="py-0.5 pr-3 font-mono">{result.metric}</td>
+                <td className="py-0.5 pr-3 text-right font-medium text-red-600">
+                  {formatMetricValue(result.metric, result.value, scale)}
+                </td>
+                <td className="py-0.5 pr-3 text-center text-muted-foreground">{result.op}</td>
+                <td className="py-0.5 text-right text-muted-foreground">
+                  {formatMetricValue(result.metric, result.threshold, scale)}
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>

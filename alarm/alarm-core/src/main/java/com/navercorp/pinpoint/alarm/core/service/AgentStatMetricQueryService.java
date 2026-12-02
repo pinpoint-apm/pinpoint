@@ -25,6 +25,7 @@ import com.navercorp.pinpoint.alarm.evaluation.MetricQueryResult;
 import com.navercorp.pinpoint.alarm.evaluation.MetricQueryResult.QueriedRange;
 import com.navercorp.pinpoint.alarm.evaluation.MetricQueryResult.Detail;
 import com.navercorp.pinpoint.alarm.evaluation.MetricQueryService;
+import com.navercorp.pinpoint.alarm.util.AlarmNumberUtils;
 import com.navercorp.pinpoint.alarm.vo.AlarmCondition;
 import com.navercorp.pinpoint.alarm.vo.AlarmDataSource;
 import com.navercorp.pinpoint.alarm.vo.AlarmFilter;
@@ -240,7 +241,7 @@ public class AgentStatMetricQueryService implements MetricQueryService {
         };
     }
 
-    /** How many of the agents met the condition, such as "3 of 5 agents > 80.00%". */
+    /** How many of the agents met the condition, such as "3 of 5 agents > 80%". */
     private static String summary(AlarmCondition leaf, Read read) {
         long met = read.readings().stream().filter(reading -> leaf.isMetBy(reading.value()))
                 .map(AgentReading::agentId).distinct().count();
@@ -249,7 +250,7 @@ public class AgentStatMetricQueryService implements MetricQueryService {
                 leaf.getOp().symbol(), read.format(leaf.getThreshold()));
     }
 
-    /** How the agents were reduced, such as "max 92.00% over 5 agents", for a key no one leaf owns. */
+    /** How the agents were reduced, such as "max 92% over 5 agents", for a key no one leaf owns. */
     private static String reduction(AlarmCondition leaf, Read read, double value) {
         AlarmCondition.Aggregation aggregation =
                 leaf.getAggregation() != null ? leaf.getAggregation() : AlarmCondition.Aggregation.MAX;
@@ -269,7 +270,7 @@ public class AgentStatMetricQueryService implements MetricQueryService {
                 .filter(reading -> leaf.isMetBy(reading.value()))
                 .sorted(leaf.getOp().isBelow() ? byValue : byValue.reversed())
                 .map(reading -> {
-                    String text = read.format(reading.value());
+                    String text = read.format(reading.value(), leaf.getThreshold());
                     return CoreAlarmDataSource.agentLine(rule, reading.agentId(),
                             reading.pool() != null ? text + " " + reading.pool() : text,
                             window.getFrom(), window.getTo());
@@ -299,7 +300,11 @@ public class AgentStatMetricQueryService implements MetricQueryService {
         }
 
         String format(double value) {
-            return String.format(Locale.ROOT, "%.2f%s", value, unit);
+            return AlarmNumberUtils.format(value) + unit;
+        }
+
+        String format(double value, Double threshold) {
+            return AlarmNumberUtils.format(value, threshold) + unit;
         }
     }
 
