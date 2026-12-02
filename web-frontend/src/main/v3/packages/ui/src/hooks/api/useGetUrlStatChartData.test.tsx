@@ -1,42 +1,27 @@
-import { afterEach, beforeEach, describe, expect, test, vi, type Mock } from 'vitest';
-import React from 'react';
+import { describe, expect, test } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { END_POINTS } from '@pinpoint-fe/ui/src/constants';
-import { toBasicISOString } from '@pinpoint-fe/ui/src/utils';
+import {
+  createSuspenseWrapper,
+  TEST_DATE_RANGE,
+  ENCODED_FROM,
+  ENCODED_TO,
+  mockFetchResponse,
+  setupFetchMock,
+  getFetchedUrl,
+  expectNoFetch,
+} from '@pinpoint-fe/ui/src/test/apiHookTestUtils';
 
 import { useGetUrlStatChartData } from './useGetUrlStatChartData';
 
-const createWrapper = () => {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
-  return ({ children }: { children: React.ReactNode }) => (
-    <QueryClientProvider client={client}>
-      <React.Suspense fallback={null}>{children}</React.Suspense>
-    </QueryClientProvider>
-  );
-};
-
-const dateRange = {
-  from: new Date(1699626600000),
-  to: new Date(1699628400000),
-};
-const from = encodeURIComponent(toBasicISOString(dateRange.from));
-const to = encodeURIComponent(toBasicISOString(dateRange.to));
+const dateRange = TEST_DATE_RANGE;
 
 describe('useGetUrlStatChartData', () => {
-  beforeEach(() => {
-    global.fetch = vi.fn();
-  });
-
-  afterEach(() => {
-    vi.resetAllMocks();
-  });
+  setupFetchMock();
 
   test('fetches the chart with the given parameters', async () => {
     const response = { timestamp: [], metricValueGroups: [] };
-    (global.fetch as Mock).mockResolvedValue({ ok: true, json: async () => response });
+    mockFetchResponse(response);
 
     const { result } = renderHook(
       () =>
@@ -47,24 +32,22 @@ describe('useGetUrlStatChartData', () => {
           type: 'total',
           uri: '/api/users',
         }),
-      { wrapper: createWrapper() },
+      { wrapper: createSuspenseWrapper() },
     );
 
     await waitFor(() => expect(result.current?.data).toEqual(response));
-    const [url] = (global.fetch as Mock).mock.calls[0];
+    const url = getFetchedUrl();
     expect(url).toBe(
-      `${END_POINTS.URL_STATISTIC_CHART}?applicationName=TestApp&from=${from}&to=${to}&type=total&uri=%2Fapi%2Fusers&agentId=agent-1`,
+      `${END_POINTS.URL_STATISTIC_CHART}?applicationName=TestApp&from=${ENCODED_FROM}&to=${ENCODED_TO}&type=total&uri=%2Fapi%2Fusers&agentId=agent-1`,
     );
   });
 
   test('does not fetch until a uri is selected', async () => {
     const { result } = renderHook(
       () => useGetUrlStatChartData({ applicationName: 'TestApp', dateRange, type: 'total' }),
-      { wrapper: createWrapper() },
+      { wrapper: createSuspenseWrapper() },
     );
 
-    await waitFor(() => expect(result.current).not.toBeNull());
-    expect(result.current.data).toBeNull();
-    expect(global.fetch).not.toHaveBeenCalled();
+    await expectNoFetch(result);
   });
 });
