@@ -22,6 +22,7 @@ import com.navercorp.pinpoint.alarm.core.agentstat.vo.AgentUsageCount;
 import com.navercorp.pinpoint.alarm.core.vo.CoreAlarmDataSource;
 import com.navercorp.pinpoint.alarm.evaluation.MetricQueryKey;
 import com.navercorp.pinpoint.alarm.evaluation.MetricQueryResult;
+import com.navercorp.pinpoint.alarm.evaluation.MetricQueryResult.QueriedRange;
 import com.navercorp.pinpoint.alarm.evaluation.MetricQueryResult.Detail;
 import com.navercorp.pinpoint.alarm.evaluation.MetricQueryService;
 import com.navercorp.pinpoint.alarm.vo.AlarmCondition;
@@ -91,7 +92,7 @@ public class AgentStatMetricQueryService implements MetricQueryService {
         Application application = applicationResolver.resolve(rule);
         String applicationName = application.getApplicationName();
 
-        AgentQueryResultBuilder result = new AgentQueryResultBuilder();
+        MetricQueryResult.Builder result = MetricQueryResult.builder();
         // Two leaves differing only in how they reduce are two keys but one read; the dedup
         // above is keyed by the whole condition and would issue the query once per each.
         Map<MetricRead, Read> reads = new HashMap<>();
@@ -107,6 +108,7 @@ public class AgentStatMetricQueryService implements MetricQueryService {
             }
             int windowSec = windowSecOf(rule, leaf);
             Range window = Range.between(nowMs - windowSec * 1000L, nowMs);
+            QueriedRange queried = new QueriedRange(window.getFrom(), window.getTo());
 
             Read read = reads.computeIfAbsent(
                     new MetricRead(leaf.getMetric(), windowSec),
@@ -128,12 +130,12 @@ public class AgentStatMetricQueryService implements MetricQueryService {
 
             double value = reduce(readings, leaf.getAggregation());
             if (leavesPerKey.get(key) == 1) {
-                result.put(key, value, window, summary(leaf, read), lines(rule, leaf, read, window));
+                result.put(key, value, queried, summary(leaf, read), lines(rule, leaf, read, window));
             } else {
-                result.put(key, value, window, reduction(leaf, read, value), List.of());
+                result.put(key, value, queried, reduction(leaf, read, value), List.of());
             }
         }
-        return result.result();
+        return result.build();
     }
 
     /**
@@ -268,8 +270,9 @@ public class AgentStatMetricQueryService implements MetricQueryService {
                 .sorted(leaf.getOp().isBelow() ? byValue : byValue.reversed())
                 .map(reading -> {
                     String text = read.format(reading.value());
-                    return AgentQueryResultBuilder.agentLine(rule, reading.agentId(),
-                            reading.pool() != null ? text + " " + reading.pool() : text, window);
+                    return CoreAlarmDataSource.agentLine(rule, reading.agentId(),
+                            reading.pool() != null ? text + " " + reading.pool() : text,
+                            window.getFrom(), window.getTo());
                 })
                 .toList();
     }

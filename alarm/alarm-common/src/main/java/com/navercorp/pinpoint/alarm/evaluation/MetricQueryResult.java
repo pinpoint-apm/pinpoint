@@ -51,12 +51,8 @@ public record MetricQueryResult(Map<MetricQueryKey, Double> values,
         return EMPTY;
     }
 
-    public static MetricQueryResult of(Map<MetricQueryKey, Double> values) {
-        return new MetricQueryResult(values, Map.of(), null);
-    }
-
-    public static MetricQueryResult of(Map<MetricQueryKey, Double> values, QueriedRange range) {
-        return new MetricQueryResult(values, Map.of(), range);
+    public static Builder builder() {
+        return new Builder();
     }
 
     public Details details(MetricQueryKey key) {
@@ -96,6 +92,50 @@ public record MetricQueryResult(Map<MetricQueryKey, Double> values,
 
         public static Detail of(String text) {
             return new Detail(text, null, null);
+        }
+    }
+
+    /**
+     * Collects the values of one query. A metric keeps {@value #MAX_LINES} detail lines at most,
+     * so one application with many agents or URIs does not flood the message. The message counts
+     * the rest.
+     */
+    public static final class Builder {
+
+        public static final int MAX_LINES = 10;
+
+        private final Map<MetricQueryKey, Double> values = new LinkedHashMap<>();
+        private final Map<MetricQueryKey, Details> details = new LinkedHashMap<>();
+        private QueriedRange range;
+
+        private Builder() {
+        }
+
+        public boolean has(MetricQueryKey key) {
+            return values.containsKey(key);
+        }
+
+        public Builder put(MetricQueryKey key, double value, QueriedRange window) {
+            values.put(key, value);
+            range = QueriedRange.union(range, Objects.requireNonNull(window, "window"));
+            return this;
+        }
+
+        public Builder put(MetricQueryKey key, double value, QueriedRange window, String summary, List<Detail> lines) {
+            return put(key, value, window, summary, lines, 0);
+        }
+
+        /** {@code omitted} counts the lines the query itself left out, as when it read a sample. */
+        public Builder put(MetricQueryKey key, double value, QueriedRange window, String summary, List<Detail> lines,
+                           int omitted) {
+            put(key, value, window);
+            details.put(key, new Details(summary, lines.subList(0, Math.min(lines.size(), MAX_LINES)),
+                    omitted + Math.max(0, lines.size() - MAX_LINES)));
+            return this;
+        }
+
+        public MetricQueryResult build() {
+            return new MetricQueryResult(values, details, range);
         }
     }
 

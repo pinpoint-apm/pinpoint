@@ -19,6 +19,7 @@ import com.navercorp.pinpoint.alarm.core.vo.CoreAlarmDataSource;
 import com.navercorp.pinpoint.alarm.evaluation.MetricQueryKey;
 import com.navercorp.pinpoint.alarm.evaluation.MetricQueryResult;
 import com.navercorp.pinpoint.alarm.evaluation.MetricQueryResult.Detail;
+import com.navercorp.pinpoint.alarm.evaluation.MetricQueryResult.QueriedRange;
 import com.navercorp.pinpoint.alarm.evaluation.MetricQueryService;
 import com.navercorp.pinpoint.alarm.vo.AlarmCondition;
 import com.navercorp.pinpoint.alarm.vo.AlarmDataSource;
@@ -92,7 +93,7 @@ public class AgentEventMetricQueryService implements MetricQueryService {
         long nowMs = System.currentTimeMillis();
         Application application = applicationResolver.resolve(rule);
 
-        AgentQueryResultBuilder result = new AgentQueryResultBuilder();
+        MetricQueryResult.Builder result = MetricQueryResult.builder();
 
         for (AlarmCondition leaf : conditions) {
             if (!METRIC_DEADLOCK_COUNT.equals(leaf.getMetric())) {
@@ -106,6 +107,7 @@ public class AgentEventMetricQueryService implements MetricQueryService {
             }
             int windowSec = windowSecOf(rule, leaf);
             Range window = Range.between(windowStart(state, nowMs, nowMs - windowSec * 1000L), nowMs);
+            QueriedRange queried = new QueriedRange(window.getFrom(), window.getTo());
 
             List<String> agentIds = agentIdsResolver.resolve(application, window);
             if (agentIds.isEmpty()) {
@@ -114,9 +116,9 @@ public class AgentEventMetricQueryService implements MetricQueryService {
             }
             List<String> deadlocked = deadlockedAgents(agentIds, window);
             if (deadlocked.isEmpty()) {
-                result.put(key, 0, window);
+                result.put(key, 0, queried);
             } else {
-                result.put(key, deadlocked.size(), window,
+                result.put(key, deadlocked.size(), queried,
                         String.format("deadlocked thread detected on %d of %d agent%s",
                                 deadlocked.size(), agentIds.size(), agentIds.size() == 1 ? "" : "s"),
                         deadlocked.stream().sorted()
@@ -125,7 +127,7 @@ public class AgentEventMetricQueryService implements MetricQueryService {
                                 .toList());
             }
         }
-        return result.result();
+        return result.build();
     }
 
     /**

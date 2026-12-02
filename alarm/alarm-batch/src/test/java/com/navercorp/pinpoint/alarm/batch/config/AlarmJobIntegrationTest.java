@@ -962,8 +962,8 @@ class AlarmJobIntegrationTest {
     }
 
     private MetricQueryResult metricResults(String metric, double value) {
-        return MetricQueryResult.of(
-                Map.of(new MetricQueryKey(metric, null, 300, AlarmCondition.Aggregation.COUNT), value));
+        return new MetricQueryResult(
+                Map.of(new MetricQueryKey(metric, null, 300, AlarmCondition.Aggregation.COUNT), value), Map.of(), null);
     }
 
     private AlarmNotificationService.PreparationResult preparedDelivery(Long channelId) {

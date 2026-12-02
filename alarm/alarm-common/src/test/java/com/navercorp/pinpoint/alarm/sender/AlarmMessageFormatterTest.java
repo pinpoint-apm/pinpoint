@@ -758,7 +758,7 @@ class AlarmMessageFormatterTest {
     }
 
     private MetricQueryResult metricResults(AlarmRuleV2 rule, double value) {
-        return MetricQueryResult.of(Map.of(MetricQueryKey.from(rule.getConditions()), value));
+        return new MetricQueryResult(Map.of(MetricQueryKey.from(rule.getConditions()), value), Map.of(), null);
     }
 
     private MetricQueryResult metricResults(AlarmRuleV2 rule, double value, List<String> details) {
@@ -839,7 +839,7 @@ class AlarmMessageFormatterTest {
     }
 
     private MetricQueryResult metricResultsWithRange(AlarmRuleV2 rule, double value, QueriedRange range) {
-        return MetricQueryResult.of(Map.of(MetricQueryKey.from(rule.getConditions()), value), range);
+        return MetricQueryResult.builder().put(MetricQueryKey.from(rule.getConditions()), value, range).build();
     }
 
     @Test
@@ -852,7 +852,7 @@ class AlarmMessageFormatterTest {
         group.setOperator(AlarmCondition.Operator.OR);
         group.setCriteria(List.of(above, below));
         rule.setConditions(group);
-        MetricQueryResult results = MetricQueryResult.of(Map.of(MetricQueryKey.from(below), 0.0));
+        MetricQueryResult results = new MetricQueryResult(Map.of(MetricQueryKey.from(below), 0.0), Map.of(), null);
 
         assertThat(formatter.formatSmsBody(rule, null, results))
                 .contains("  error_count: 0 (condition: > 100, < 1, window: 300s)\n");

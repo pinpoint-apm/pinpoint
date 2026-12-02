@@ -488,7 +488,7 @@ class AlarmEvaluationServiceTest {
                                            List<com.navercorp.pinpoint.alarm.vo.AlarmFilter> filters,
                                            AlarmState state) {
                 captured.add(state);
-                return MetricQueryResult.of(Map.of(MetricQueryKey.from(conditions.get(0)), 0.0));
+                return new MetricQueryResult(Map.of(MetricQueryKey.from(conditions.get(0)), 0.0), Map.of(), null);
             }
         };
 
@@ -541,7 +541,7 @@ class AlarmEvaluationServiceTest {
                                            List<AlarmCondition> conditions,
                                            List<com.navercorp.pinpoint.alarm.vo.AlarmFilter> filters,
                                            AlarmState state) {
-                return MetricQueryResult.of(Map.of(MetricQueryKey.from(conditions.get(0)), value));
+                return new MetricQueryResult(Map.of(MetricQueryKey.from(conditions.get(0)), value), Map.of(), null);
             }
         };
     }

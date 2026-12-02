@@ -15,8 +15,12 @@
  */
 package com.navercorp.pinpoint.alarm.evaluation;
 
+import com.navercorp.pinpoint.alarm.evaluation.MetricQueryResult.Detail;
 import com.navercorp.pinpoint.alarm.evaluation.MetricQueryResult.QueriedRange;
 import org.junit.jupiter.api.Test;
+
+import java.util.List;
+import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -47,5 +51,32 @@ class MetricQueryResultTest {
         QueriedRange range = new QueriedRange(500L, 2000L);
 
         assertEquals(range, QueriedRange.union(null, range));
+    }
+
+    @Test
+    void builder_capsTheLinesAndCountsBothTheCutAndWhatTheQueryLeftOut() {
+        MetricQueryKey key = new MetricQueryKey("m", null, null, null);
+        List<Detail> lines = IntStream.range(0, 12).mapToObj(i -> Detail.of("line" + i)).toList();
+
+        MetricQueryResult result = MetricQueryResult.builder()
+                .put(key, 1, new QueriedRange(0L, 10L), "summary", lines, 3)
+                .build();
+
+        assertEquals(MetricQueryResult.Builder.MAX_LINES, result.details(key).lines().size());
+        assertEquals(5, result.details(key).omitted());
+    }
+
+    @Test
+    void builder_keepsTheOrderTheValuesWerePut() {
+        MetricQueryKey first = new MetricQueryKey("b", null, null, null);
+        MetricQueryKey second = new MetricQueryKey("a", null, null, null);
+
+        MetricQueryResult result = MetricQueryResult.builder()
+                .put(first, 1, new QueriedRange(500L, 1000L))
+                .put(second, 2, new QueriedRange(0L, 1000L))
+                .build();
+
+        assertEquals(List.of(first, second), List.copyOf(result.values().keySet()));
+        assertEquals(new QueriedRange(0L, 1000L), result.range());
     }
 }
