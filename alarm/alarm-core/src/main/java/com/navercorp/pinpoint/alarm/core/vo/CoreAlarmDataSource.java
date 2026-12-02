@@ -15,6 +15,7 @@
  */
 package com.navercorp.pinpoint.alarm.core.vo;
 
+import com.navercorp.pinpoint.alarm.evaluation.MetricQueryResult.Detail;
 import com.navercorp.pinpoint.alarm.vo.AlarmDataSource;
 import com.navercorp.pinpoint.alarm.vo.AlarmMetricDefinition;
 import com.navercorp.pinpoint.alarm.vo.AlarmRuleV2;
@@ -159,6 +160,11 @@ public enum CoreAlarmDataSource implements AlarmDataSource {
     public static String agentInspectorPath(AlarmRuleV2 rule, String agentId, long fromMs, long toMs) {
         return pagePath("inspector", rule, fromMs, toMs)
                 + "&agentId=" + URLEncoder.encode(agentId, StandardCharsets.UTF_8);
+    }
+
+    /** One detail line about an agent, linked to its inspector. */
+    public static Detail agentLine(AlarmRuleV2 rule, String agentId, String text, long fromMs, long toMs) {
+        return new Detail(text, agentId, agentInspectorPath(rule, agentId, fromMs, toMs));
     }
 
     private static String pagePath(String page, AlarmRuleV2 rule, long fromMs, long toMs) {

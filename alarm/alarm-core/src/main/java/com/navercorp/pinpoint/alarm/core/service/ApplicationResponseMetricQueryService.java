@@ -32,7 +32,6 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -74,13 +73,12 @@ public class ApplicationResponseMetricQueryService implements MetricQueryService
         long nowMs = System.currentTimeMillis();
         Application application = applicationResolver.resolve(rule);
 
-        Map<MetricQueryKey, Double> results = new LinkedHashMap<>();
+        MetricQueryResult.Builder result = MetricQueryResult.builder();
         Map<Integer, ResponseSummary> summaryByWindow = new HashMap<>();
-        MetricQueryResult.QueriedRange range = null;
 
         for (AlarmCondition leaf : conditions) {
             MetricQueryKey key = MetricQueryKey.from(leaf);
-            if (results.containsKey(key)) {
+            if (result.has(key)) {
                 continue;
             }
             int windowSec = windowSecOf(rule, leaf);
@@ -93,11 +91,9 @@ public class ApplicationResponseMetricQueryService implements MetricQueryService
                         getDataSource().name(), leaf.getMetric(), rule.getId());
                 continue;
             }
-            results.put(key, value);
-            range = MetricQueryResult.QueriedRange.union(range,
-                    new MetricQueryResult.QueriedRange(nowMs - windowSec * 1000L, nowMs));
+            result.put(key, value, new MetricQueryResult.QueriedRange(nowMs - windowSec * 1000L, nowMs));
         }
-        return MetricQueryResult.of(results, range);
+        return result.build();
     }
 
     private ResponseSummary read(Application application, long nowMs, int windowSec) {
