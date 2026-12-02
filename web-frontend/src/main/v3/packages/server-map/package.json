@@ -46,7 +46,7 @@
     "prettier": "^3.3.3",
     "storybook": "^10.6.2",
     "typescript": "^5.9.3",
-    "vite": "^7.3.7",
+    "vite": "^7.3.8",
     "vite-plugin-dts": "^5.1.0",
     "vitest": "^5.1.2"
   }
