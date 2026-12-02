@@ -1,7 +1,6 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { END_POINTS, InspectorApplicationChart } from '@pinpoint-fe/ui/src/constants';
 import { convertParamsToQueryString, toBasicISOString } from '@pinpoint-fe/ui/src/utils';
-import { useInspectorSearchParameters } from '../searchParameters';
 import { queryFn } from './reactQueryHelper';
 
 const getQueryString = (queryParams: Partial<InspectorApplicationChart.Parameters>) => {
@@ -16,12 +15,19 @@ const getQueryString = (queryParams: Partial<InspectorApplicationChart.Parameter
   return '';
 };
 
-export const useGetInspectorApplicationChartData = ({
-  metricDefinitionId,
-}: {
+export interface UseGetInspectorApplicationChartDataProps {
+  application?: { applicationName?: string; serviceType?: string } | null;
+  dateRange: { from: Date; to: Date };
+  version?: string;
   metricDefinitionId: string;
-}) => {
-  const { dateRange, application, version } = useInspectorSearchParameters();
+}
+
+export const useGetInspectorApplicationChartData = ({
+  application,
+  dateRange,
+  version,
+  metricDefinitionId,
+}: UseGetInspectorApplicationChartDataProps) => {
   const from = toBasicISOString(dateRange.from);
   const to = toBasicISOString(dateRange.to);
   const applicationName = application?.applicationName;

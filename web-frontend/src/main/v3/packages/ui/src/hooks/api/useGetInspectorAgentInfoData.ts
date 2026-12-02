@@ -5,7 +5,6 @@ import {
 } from '@pinpoint-fe/ui/src/constants';
 import { queryFn } from './reactQueryHelper';
 import { convertParamsToQueryString, toBasicISOString } from '@pinpoint-fe/ui/src/utils';
-import { useInspectorSearchParameters } from '../searchParameters';
 
 const getQueryString = (queryParams: Partial<InspectorAgentInfo.Parameters>) => {
   if (queryParams.agentId && queryParams.timestamp) {
@@ -14,8 +13,13 @@ const getQueryString = (queryParams: Partial<InspectorAgentInfo.Parameters>) => 
   return '';
 };
 
-export const useGetInspectorAgentInfoData = () => {
-  const { dateRange, agentId } = useInspectorSearchParameters();
+export const useGetInspectorAgentInfoData = ({
+  agentId,
+  dateRange,
+}: {
+  agentId?: string;
+  dateRange: { to: Date };
+}) => {
   const to = toBasicISOString(dateRange.to);
   const queryParams = {
     agentId,

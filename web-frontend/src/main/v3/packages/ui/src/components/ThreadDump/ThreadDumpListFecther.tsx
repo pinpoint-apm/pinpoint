@@ -1,4 +1,4 @@
-import { useGetActiveThreadLightDump } from '@pinpoint-fe/ui/src/hooks';
+import { useGetActiveThreadLightDump, useSearchParameters } from '@pinpoint-fe/ui/src/hooks';
 import { transactionListTableColumns } from './threadDumpColumns';
 import { VirtualizedDataTable } from '../../components/DataTable';
 import { ActiveThreadLightDump } from '@pinpoint-fe/ui/src/constants';
@@ -13,7 +13,11 @@ export const ThreadDumpListFecther = ({
   selectedThread,
   onClickRow,
 }: ThreadDumpListFectherProps) => {
-  const { data } = useGetActiveThreadLightDump();
+  const { searchParameters, application } = useSearchParameters();
+  const { data } = useGetActiveThreadLightDump({
+    applicationName: application?.applicationName,
+    agentId: searchParameters?.agentId,
+  });
   const columns = transactionListTableColumns();
 
   return (

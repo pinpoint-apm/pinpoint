@@ -1,7 +1,6 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { END_POINTS, InspectorAgentChart } from '@pinpoint-fe/ui/src/constants';
 import { convertParamsToQueryString, toBasicISOString } from '@pinpoint-fe/ui/src/utils';
-import { useInspectorSearchParameters } from '../searchParameters';
 import { queryFn } from './reactQueryHelper';
 
 const getQueryString = (queryParams: Partial<InspectorAgentChart.Parameters>) => {
@@ -11,31 +10,29 @@ const getQueryString = (queryParams: Partial<InspectorAgentChart.Parameters>) =>
   return '';
 };
 
-export const useGetInspectorAgentChartData = ({
-  metricDefinitionId,
-  fromDate,
-  toDate,
-  agentId,
-}: {
-  metricDefinitionId: string;
-  fromDate?: Date;
-  toDate?: Date;
+export interface UseGetInspectorAgentChartDataProps {
+  application?: { applicationName?: string; serviceType?: string } | null;
+  dateRange: { from: Date; to: Date };
   agentId?: string;
-}) => {
-  const {
-    dateRange,
-    agentId: agentIdFromSearchParam,
-    application,
-    version,
-  } = useInspectorSearchParameters();
+  version?: string;
+  metricDefinitionId: string;
+}
+
+export const useGetInspectorAgentChartData = ({
+  application,
+  dateRange,
+  agentId,
+  version,
+  metricDefinitionId,
+}: UseGetInspectorAgentChartDataProps) => {
   const applicationName = application?.applicationName;
   const serviceTypeName = application?.serviceType;
-  const from = toBasicISOString(fromDate || dateRange.from);
-  const to = toBasicISOString(toDate || dateRange.to);
+  const from = toBasicISOString(dateRange.from);
+  const to = toBasicISOString(dateRange.to);
   const queryParams = {
     applicationName,
     serviceTypeName,
-    agentId: agentId || agentIdFromSearchParam,
+    agentId,
     from,
     to,
     metricDefinitionId,

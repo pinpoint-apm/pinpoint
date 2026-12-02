@@ -1,4 +1,7 @@
-import { useGetSystemMetricMetricInfoData } from '@pinpoint-fe/ui/src/hooks';
+import {
+  useGetSystemMetricMetricInfoData,
+  useSystemMetricSearchParameters,
+} from '@pinpoint-fe/ui/src/hooks';
 import { SystemMetricChart } from './SystemMetricChart';
 
 export interface SystemMetricChartListFetcherProps {
@@ -8,7 +11,8 @@ export interface SystemMetricChartListFetcherProps {
 export const SystemMetricChartListFetcher = ({
   emptyMessage,
 }: SystemMetricChartListFetcherProps) => {
-  const { data } = useGetSystemMetricMetricInfoData();
+  const { hostGroupName, hostName } = useSystemMetricSearchParameters();
+  const { data } = useGetSystemMetricMetricInfoData({ hostGroupName, hostName });
 
   return (
     <div className="grid gap-4 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-3">

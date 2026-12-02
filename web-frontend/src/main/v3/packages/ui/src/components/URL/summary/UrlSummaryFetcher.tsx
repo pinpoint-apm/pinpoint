@@ -1,7 +1,7 @@
 import React from 'react';
 import { useAtom } from 'jotai';
 import { urlSelectedSummaryDataAtom } from '@pinpoint-fe/ui/src/atoms';
-import { useGetUrlStatSummaryData } from '@pinpoint-fe/ui/src/hooks';
+import { useGetUrlStatSummaryData, useUrlStatSearchParameters } from '@pinpoint-fe/ui/src/hooks';
 import { summaryColumns } from './UrlSummaryColumns';
 import { DataTableCountOfRows, VirtualizedDataTable } from '../../DataTable';
 import { cn } from '../../../lib';
@@ -17,7 +17,11 @@ export const UrlSummaryFetcher = ({ className, type }: UrlSummaryFetcherProps) =
   const [count, setCount] = React.useState(50);
   const [orderBy, setOrderBy] = React.useState('totalCount');
   const [isDesc, setIsDesc] = React.useState(true);
+  const { application, dateRange, agentId } = useUrlStatSearchParameters();
   const { data } = useGetUrlStatSummaryData({
+    applicationName: application?.applicationName,
+    dateRange,
+    agentId,
     count,
     isDesc,
     orderBy,

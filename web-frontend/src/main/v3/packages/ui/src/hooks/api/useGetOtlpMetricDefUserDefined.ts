@@ -1,6 +1,5 @@
 import { END_POINTS, OtlpMetricDefUserDefined } from '@pinpoint-fe/ui/src/constants';
 import { convertParamsToQueryString } from '@pinpoint-fe/ui/src/utils';
-import { useOpenTelemetrySearchParameters } from '../searchParameters';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { queryFn } from './reactQueryHelper';
 
@@ -12,9 +11,10 @@ const getQueryString = (queryParams: Partial<OtlpMetricDefUserDefined.GetParamet
   return '';
 };
 
-export const useGetOtlpMetricDefUserDefined = () => {
-  const { application } = useOpenTelemetrySearchParameters();
-  const queryString = getQueryString({ applicationName: application?.applicationName });
+export const useGetOtlpMetricDefUserDefined = ({
+  applicationName,
+}: Partial<OtlpMetricDefUserDefined.GetParameters>) => {
+  const queryString = getQueryString({ applicationName });
 
   const { data, isLoading, refetch } =
     useSuspenseQuery<OtlpMetricDefUserDefined.GetResponse | null>({

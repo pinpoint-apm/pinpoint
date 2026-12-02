@@ -4,7 +4,6 @@ import {
   ErrorAnalysisChartType as ErrorAnalysisChart,
 } from '@pinpoint-fe/ui/src/constants';
 import { convertParamsToQueryString, toBasicISOString } from '@pinpoint-fe/ui/src/utils';
-import { useErrorAnalysisSearchParameters } from '../searchParameters';
 import { queryFn } from './reactQueryHelper';
 
 const getQueryString = (queryParams: Partial<ErrorAnalysisChart.Parameters>) => {
@@ -14,11 +13,21 @@ const getQueryString = (queryParams: Partial<ErrorAnalysisChart.Parameters>) => 
   return '';
 };
 
-export const useGetErrorAnalysisChartData = () => {
-  const { application, dateRange, agentId, groupBy } = useErrorAnalysisSearchParameters();
+export interface UseGetErrorAnalysisChartDataProps {
+  applicationName?: string;
+  dateRange: { from: Date; to: Date };
+  agentId?: string;
+  groupBy?: string;
+}
+
+export const useGetErrorAnalysisChartData = ({
+  applicationName,
+  dateRange,
+  agentId,
+  groupBy,
+}: UseGetErrorAnalysisChartDataProps) => {
   const from = toBasicISOString(dateRange.from);
   const to = toBasicISOString(dateRange.to);
-  const applicationName = application?.applicationName;
   const queryParams = {
     applicationName,
     from,

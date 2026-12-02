@@ -1,12 +1,9 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
-import { END_POINTS, ActiveThreadDump, ActiveThreadLightDump } from '@pinpoint-fe/ui/src/constants';
+import { END_POINTS, ActiveThreadDump } from '@pinpoint-fe/ui/src/constants';
 import { convertParamsToQueryString } from '@pinpoint-fe/ui/src/utils';
-import { useSearchParameters } from '../searchParameters';
 import { queryFn } from './reactQueryHelper';
 
-const getQueryString = (
-  queryParams: Partial<ActiveThreadDump.Parameters> & Partial<ActiveThreadLightDump.ThreadDumpData>,
-) => {
+const getQueryString = (queryParams: Partial<ActiveThreadDump.Parameters>) => {
   if (
     queryParams?.agentId &&
     queryParams?.applicationName &&
@@ -19,16 +16,17 @@ const getQueryString = (
   return '';
 };
 
-export const useGetActiveThreadDump = (thread?: ActiveThreadLightDump.ThreadDumpData) => {
-  const { searchParameters, application } = useSearchParameters();
-  const applicationName = application?.applicationName;
-  const agentId = searchParameters?.agentId;
-
+export const useGetActiveThreadDump = ({
+  applicationName,
+  agentId,
+  threadName,
+  localTraceId,
+}: Partial<ActiveThreadDump.Parameters>) => {
   const queryString = getQueryString({
     applicationName,
     agentId,
-    threadName: thread?.threadName,
-    localTraceId: thread?.localTraceId,
+    threadName,
+    localTraceId,
   });
 
   const { data, isLoading } = useSuspenseQuery<ActiveThreadDump.Response | null>({

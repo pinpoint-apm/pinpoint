@@ -2,6 +2,7 @@ import React from 'react';
 import { ErrorBoundary, ServerMapCore, ServerMapSkeleton } from '../../../components';
 import { getBaseNodeId } from '@pinpoint-fe/ui/src/utils';
 import {
+  useExperimentals,
   useGetTransactionTraceServerMap,
   useTransactionSearchParameters,
 } from '@pinpoint-fe/ui/src/hooks';
@@ -21,8 +22,17 @@ export const TraceServerMap = (props: TraceServerMapProps) => {
 export interface TraceServerMapFetcherProps {}
 
 export const TraceServerMapFetcher = (_props: TraceServerMapFetcherProps) => {
-  const { application } = useTransactionSearchParameters();
-  const { data } = useGetTransactionTraceServerMap();
+  const { application, transactionInfo } = useTransactionSearchParameters();
+  const { statisticsAgentState } = useExperimentals();
+  const { data } = useGetTransactionTraceServerMap({
+    agentId: transactionInfo?.agentId,
+    spanId: transactionInfo?.spanId,
+    traceId: transactionInfo?.traceId,
+    focusTimestamp: transactionInfo?.focusTimestamp,
+    useStatisticsAgentState: statisticsAgentState.value,
+    linkTraceId: transactionInfo?.linkTraceId,
+    linkSpanId: transactionInfo?.linkSpanId,
+  });
 
   return (
     <ServerMapCore

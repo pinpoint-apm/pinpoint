@@ -1,4 +1,7 @@
-import { useGetInspectorAgentChartData } from '@pinpoint-fe/ui/src/hooks';
+import {
+  useGetInspectorAgentChartData,
+  useInspectorSearchParameters,
+} from '@pinpoint-fe/ui/src/hooks';
 import { useChartConfig } from '../../../../lib';
 import { ChartCore, ChartCoreProps } from '../ChartCore';
 
@@ -38,11 +41,18 @@ export const AgentChartFetcher = ({
   children,
   ...props
 }: AgentChartFetcherProps) => {
+  const {
+    application,
+    dateRange,
+    agentId: agentIdFromSearchParam,
+    version,
+  } = useInspectorSearchParameters();
   const { data } = useGetInspectorAgentChartData({
+    application,
+    dateRange: { from: fromDate || dateRange.from, to: toDate || dateRange.to },
+    agentId: agentId || agentIdFromSearchParam,
+    version,
     metricDefinitionId: chartId,
-    fromDate,
-    toDate,
-    agentId,
   });
   const chartConfig = useChartConfig(data);
 

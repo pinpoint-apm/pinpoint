@@ -9,7 +9,11 @@ import {
 } from 'echarts/components';
 import { CanvasRenderer } from 'echarts/renderers';
 import { SystemMetricMetricInfo } from '@pinpoint-fe/ui/src/constants';
-import { useGetSystemMetricChartData, useGetSystemMetricTagsData } from '@pinpoint-fe/ui/src/hooks';
+import {
+  useGetSystemMetricChartData,
+  useGetSystemMetricTagsData,
+  useSystemMetricSearchParameters,
+} from '@pinpoint-fe/ui/src/hooks';
 import { getFormat } from '@pinpoint-fe/ui/src/utils';
 import { cn } from '../../../lib';
 import {
@@ -60,7 +64,10 @@ export const SystemMetricChartFetcher = ({
   emptyMessage = 'No Data',
 }: SystemMetricChartFetcherProps) => {
   const { metricDefinitionId, tagGroup } = chartInfo;
+  const { hostGroupName, hostName, dateRange } = useSystemMetricSearchParameters();
   const { data: tagData } = useGetSystemMetricTagsData({
+    hostGroupName,
+    hostName,
     metricDefinitionId: tagGroup ? metricDefinitionId : '',
   });
   // 사용자가 직접 고른 tag만 상태로 보관하고, 선택 전에는 tagData의 첫 tag를 파생값으로 사용한다.
@@ -69,6 +76,9 @@ export const SystemMetricChartFetcher = ({
   // 사용자가 고른 tag가 현재 tagData에 없으면(host/metric 전환 등) 첫 tag로 폴백한다.
   const tags = selectedTag && tagData?.includes(selectedTag) ? selectedTag : (tagData?.[0] ?? '');
   const { data: chartData } = useGetSystemMetricChartData({
+    hostGroupName,
+    hostName,
+    dateRange,
     metricDefinitionId,
     tagGroup,
     tags,

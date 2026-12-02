@@ -1,4 +1,7 @@
-import { useGetInspectorApplicationChartData } from '@pinpoint-fe/ui/src/hooks';
+import {
+  useGetInspectorApplicationChartData,
+  useInspectorSearchParameters,
+} from '@pinpoint-fe/ui/src/hooks';
 import { useChartConfig } from '../../../../lib';
 import { colors } from '@pinpoint-fe/ui/src/constants';
 import { ChartCoreProps } from '../ChartCore';
@@ -37,7 +40,11 @@ export const ApplicationChartFetcher = ({
   children,
   ...props
 }: ApplicationChartFetcherProps) => {
+  const { application, dateRange, version } = useInspectorSearchParameters();
   const { data } = useGetInspectorApplicationChartData({
+    application,
+    dateRange,
+    version,
     metricDefinitionId: chartId,
   });
   const chartConfig = useChartConfig(data, {

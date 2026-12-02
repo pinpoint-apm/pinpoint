@@ -45,7 +45,9 @@ export const OpenTelemetryDashboardFetcher = () => {
   const { application } = useOpenTelemetrySearchParameters();
   const applicationName = application?.applicationName || '';
   const { t } = useTranslation();
-  const { data, refetch } = useGetOtlpMetricDefUserDefined();
+  const { data, refetch } = useGetOtlpMetricDefUserDefined({
+    applicationName: application?.applicationName,
+  });
   const metrics = React.useMemo(
     () => sortBy(data?.appMetricDefinitionList, ['layout.y', 'layout.x']),
     [data],
