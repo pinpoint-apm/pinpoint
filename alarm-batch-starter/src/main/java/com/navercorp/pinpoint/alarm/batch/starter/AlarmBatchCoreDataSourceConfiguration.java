@@ -23,11 +23,14 @@ import com.navercorp.pinpoint.alarm.core.service.ApplicationOutCallMetricQuerySe
 import com.navercorp.pinpoint.alarm.core.service.ApplicationResponseMetricQueryService;
 import com.navercorp.pinpoint.alarm.core.service.CoreAlarmDataSourceProvider;
 import com.navercorp.pinpoint.alarm.core.service.RuleApplicationResolver;
+import com.navercorp.pinpoint.alarm.core.service.UriStatMetricQueryService;
+import com.navercorp.pinpoint.alarm.core.uristat.dao.PinotUriStatAlarmDao;
 import com.navercorp.pinpoint.applicationmap.dao.MapOutLinkDao;
 import com.navercorp.pinpoint.applicationmap.dao.MapResponseDao;
 import com.navercorp.pinpoint.common.server.bo.ApplicationFactory;
 import com.navercorp.pinpoint.common.server.dao.AgentEventDao;
 import com.navercorp.pinpoint.common.server.dao.AgentIdDao;
+import com.navercorp.pinpoint.pinot.tenant.TenantProvider;
 import com.navercorp.pinpoint.service.service.ServiceModelResolver;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -93,5 +96,12 @@ public class AlarmBatchCoreDataSourceConfiguration {
             IndexedAgentIdsResolver agentIdsResolver,
             RuleApplicationResolver applicationResolver) {
         return new AgentEventMetricQueryService(agentEventDao, agentIdsResolver, applicationResolver);
+    }
+
+    @Bean
+    public UriStatMetricQueryService uriStatMetricQueryService(PinotUriStatAlarmDao uriStatAlarmDao,
+                                                               TenantProvider tenantProvider,
+                                                               RuleApplicationResolver applicationResolver) {
+        return new UriStatMetricQueryService(uriStatAlarmDao, tenantProvider, applicationResolver);
     }
 }

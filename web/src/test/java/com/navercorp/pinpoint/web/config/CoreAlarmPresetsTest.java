@@ -36,6 +36,7 @@ class CoreAlarmPresetsTest {
 
         assertThat(loader.getPresets()).extracting(AlarmTemplatePreset::name)
                 .extracting(AlarmTemplatePreset.LocalizedText::en)
-                .containsExactlyInAnyOrder("Agent Health Basics", "Response Quality Basics");
+                .containsExactlyInAnyOrder("Agent Health Basics", "Response Quality Basics",
+                        "URI Response Quality Basics");
     }
 }

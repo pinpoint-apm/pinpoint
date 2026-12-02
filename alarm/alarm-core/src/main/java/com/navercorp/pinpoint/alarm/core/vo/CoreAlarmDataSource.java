@@ -17,8 +17,10 @@ package com.navercorp.pinpoint.alarm.core.vo;
 
 import com.navercorp.pinpoint.alarm.evaluation.MetricQueryResult.Detail;
 import com.navercorp.pinpoint.alarm.vo.AlarmDataSource;
+import com.navercorp.pinpoint.alarm.vo.AlarmFilter;
 import com.navercorp.pinpoint.alarm.vo.AlarmMetricDefinition;
 import com.navercorp.pinpoint.alarm.vo.AlarmRuleV2;
+import org.springframework.util.StringUtils;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -113,6 +115,22 @@ public enum CoreAlarmDataSource implements AlarmDataSource {
             List.of(
                     new AlarmMetricDefinition("deadlock_count", "Deadlock Detected", "NEW_GROUP")
             )
+    ),
+    /**
+     * Requests per URI template, read from the URI statistics the collector writes to pinot.
+     * The value is over every URI the filters keep, and which URIs stood out is reported as
+     * detail beside it. Only where the URI statistics are collected does a rule on it see data.
+     */
+    URI_STAT("URI Stat",
+            List.of("uri", "agentId"),
+            List.of(
+                    new AlarmMetricDefinition("total_count", "Total Count", null, Set.of("SUM")),
+                    new AlarmMetricDefinition("failure_count", "Failure Count", null, Set.of("SUM")),
+                    new AlarmMetricDefinition("failure_rate", "Failure Rate (%)"),
+                    new AlarmMetricDefinition("apdex_score", "Apdex Score"),
+                    new AlarmMetricDefinition("avg_response_ms", "Average Response Time (ms)"),
+                    new AlarmMetricDefinition("max_response_ms", "Max Response Time (ms)", null, Set.of("MAX"))
+            )
     );
 
     private final String label;
@@ -146,20 +164,44 @@ public enum CoreAlarmDataSource implements AlarmDataSource {
     }
 
     /**
-     * The map link names the service map. For a service other than DEFAULT the web drops the
-     * application and draws the whole service, and with the service map off the web moves the
-     * link to the server map of the application.
+     * The inspector for the agent data sources, the URL statistic for the URI stats, and the
+     * service map for the rest. The URL statistic opens on the agent that an {@code agentId}
+     * equality filter of the rule names, so it shows what the rule measured. For a service other
+     * than DEFAULT the web drops the application from the map and draws the whole service, and
+     * with the service map off the web moves the link to the server map of the application.
+     *
+     * <p>The URL statistic reads its range with both ends included, so its link ends just before
+     * {@code toMs}, the start of the first bucket the alarm left out.
      */
     @Override
     public String detailPath(AlarmRuleV2 rule, long fromMs, long toMs) {
-        String page = this == AGENT_STAT || this == AGENT_EVENT ? "inspector" : "serviceMap";
-        return pagePath(page, rule, fromMs, toMs);
+        return switch (this) {
+            case AGENT_STAT, AGENT_EVENT -> pagePath("inspector", rule, fromMs, toMs);
+            case URI_STAT -> pagePath("urlStatistic", rule, fromMs, toMs - 1) + filteredAgentParam(rule.getFilters());
+            case APPLICATION_RESPONSE, APPLICATION_OUT_CALL -> pagePath("serviceMap", rule, fromMs, toMs);
+        };
     }
 
     /** The inspector of one agent of the rule's application, as a path under the web's base URL. */
     public static String agentInspectorPath(AlarmRuleV2 rule, String agentId, long fromMs, long toMs) {
-        return pagePath("inspector", rule, fromMs, toMs)
-                + "&agentId=" + URLEncoder.encode(agentId, StandardCharsets.UTF_8);
+        return pagePath("inspector", rule, fromMs, toMs) + agentParam(agentId);
+    }
+
+    private static String filteredAgentParam(List<AlarmFilter> filters) {
+        if (filters == null) {
+            return "";
+        }
+        for (AlarmFilter filter : filters) {
+            if ("agentId".equals(filter.getKey()) && filter.getOp() == AlarmFilter.Op.EQ
+                    && StringUtils.hasText(filter.getValue())) {
+                return agentParam(filter.getValue());
+            }
+        }
+        return "";
+    }
+
+    private static String agentParam(String agentId) {
+        return "&agentId=" + URLEncoder.encode(agentId, StandardCharsets.UTF_8);
     }
 
     /** One detail line about an agent, linked to its inspector. */

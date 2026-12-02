@@ -15,11 +15,14 @@
  */
 package com.navercorp.pinpoint.alarm.core.vo;
 
+import com.navercorp.pinpoint.alarm.vo.AlarmFilter;
+import com.navercorp.pinpoint.alarm.vo.AlarmFilter.Op;
 import com.navercorp.pinpoint.alarm.vo.AlarmRuleV2;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -43,6 +46,24 @@ class CoreAlarmDataSourceTest {
     void aMapStatisticLinksToTheServiceMapOfTheRule() {
         assertEquals("/serviceMap/svc/app@SPRING_BOOT?from=2026-09-29-17-57-32&to=2026-09-29-18-17-32",
                 CoreAlarmDataSource.APPLICATION_OUT_CALL.detailPath(rule(), FROM, TO));
+    }
+
+    @Test
+    void aUriStatLinkOpensOnTheAgentItsRuleIsFilteredTo() {
+        String range = "?from=2026-09-29-17-57-32&to=2026-09-29-18-17-31";
+        AlarmRuleV2 rule = rule();
+        assertEquals("/urlStatistic/svc/app@SPRING_BOOT" + range,
+                CoreAlarmDataSource.URI_STAT.detailPath(rule, FROM, TO));
+
+        rule.setFilters(List.of(new AlarmFilter("uri", Op.EQ, "/api/pay"),
+                new AlarmFilter("agentId", Op.NEQ, "other"),
+                new AlarmFilter("agentId", Op.EQ, "order api#1")));
+        assertEquals("/urlStatistic/svc/app@SPRING_BOOT" + range + "&agentId=order+api%231",
+                CoreAlarmDataSource.URI_STAT.detailPath(rule, FROM, TO));
+
+        rule.setFilters(List.of(new AlarmFilter("agentId", Op.CONTAINS, "order")));
+        assertEquals("/urlStatistic/svc/app@SPRING_BOOT" + range,
+                CoreAlarmDataSource.URI_STAT.detailPath(rule, FROM, TO));
     }
 
     private static AlarmRuleV2 rule() {

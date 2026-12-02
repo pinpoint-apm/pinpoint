@@ -154,8 +154,9 @@ public class AlarmMessageFormatter {
 
     /**
      * How much of a metric's details a channel shows. The SMS and the title keep to the text: the id
-     * and the link are long, and an SMS is billed by length, so a metric with a summary shows the
-     * summary alone. The email and webhook messages show the summary above the lines.
+     * and the link are long, and an SMS is billed by length. A summary counts what the lines name,
+     * so without the lines it says nothing to act on, and a metric with one shows no details there.
+     * The email and webhook messages show the summary above the lines.
      */
     enum DetailStyle {
         TEXT_ONLY,
@@ -503,13 +504,13 @@ public class AlarmMessageFormatter {
         List<Line> lines = new ArrayList<>(details.lines().size() + 1);
         int consumed = 0;
         if (details.summary() != null) {
+            if (!full) {
+                return new Rendered(List.of(), 0);
+            }
             Line summary = new Line(null, summaryText(details.summary(), maxChars), null);
             if (summary.bytes() <= budgetBytes) {
                 lines.add(summary);
                 consumed = summary.bytes();
-            }
-            if (!full) {
-                return new Rendered(lines, 0);
             }
         }
         int shown = 0;

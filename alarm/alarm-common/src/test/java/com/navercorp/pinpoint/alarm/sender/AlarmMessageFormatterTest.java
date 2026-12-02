@@ -773,12 +773,12 @@ class AlarmMessageFormatterTest {
     }
 
     @Test
-    void summary_smsShowsTheSummaryInPlaceOfTheLines() {
+    void summary_smsShowsNeitherTheSummaryNorTheLines() {
         AlarmRuleV2 rule = createNewGroupRule();
         MetricQueryResult results = summarized(rule, 12);
 
         String sms = linkFormatter.formatSmsBody(rule, null, results);
-        assertThat(sms).contains("    - 12 of 20 agents > 80.00%\n").doesNotContain("agent-0", "more");
+        assertThat(sms).contains("Conditions:\n").doesNotContain("agents", "99.00%", "more", "    - ");
     }
 
     // A variable means the same in every channel: the template, not the channel, picks the summary.

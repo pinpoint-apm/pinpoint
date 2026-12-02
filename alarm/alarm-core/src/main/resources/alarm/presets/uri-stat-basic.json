@@ -1,0 +1,87 @@
+{
+  "name": {
+    "ko": "URI 응답 품질 기본",
+    "en": "URI Response Quality Basics"
+  },
+  "description": {
+    "ko": "실패율, 평균 응답 시간, Apdex로 URI 응답 품질을 감시하고 기준을 넘은 URI를 알려주는 표준 세트",
+    "en": "Standard set watching how well the URIs respond: failure rate, average response time and Apdex, naming the URIs past the bar"
+  },
+  "rules": [
+    {
+      "name": {
+        "ko": "URI 실패율 높음",
+        "en": "High URI failure rate"
+      },
+      "description": {
+        "ko": "최근 5분 요청이 100건 이상이고 그중 실패가 5% 이상이면 알립니다. 실패율이 높은 URI를 실패 건수, 요청 건수와 함께 보여줍니다. 헬스 체크 URI는 늘 성공해 실패율을 낮춰 보이게 하므로 뺍니다.",
+        "en": "Fires when the last 5 minutes hold 100 or more requests and 5% or more of them fail. It lists the URIs with the highest failure rates, with their failed and total calls. Health check URIs always succeed and pull the rate down, so they are left out."
+      },
+      "severity": "CRITICAL",
+      "dataSource": "URI_STAT",
+      "checkIntervalSec": 180,
+      "actionIntervalSec": 1800,
+      "conditions": {
+        "type": "GROUP",
+        "operator": "AND",
+        "criteria": [
+          {"type": "LEAF", "metric": "failure_rate", "op": ">=", "threshold": 5, "windowSec": 300},
+          {"type": "LEAF", "metric": "total_count", "op": ">=", "threshold": 100, "windowSec": 300, "aggregation": "SUM"}
+        ]
+      },
+      "filters": [
+        {"key": "uri", "op": "NOT_CONTAINS", "value": "/health"}
+      ]
+    },
+    {
+      "name": {
+        "ko": "URI 평균 응답 지연",
+        "en": "Slow URI average response"
+      },
+      "description": {
+        "ko": "최근 5분 요청이 100건 이상이고 평균 응답 시간이 1초 이상이면 알립니다. 1초를 넘긴 URI를 느린 순으로 보여줍니다. 헬스 체크 URI는 빨라서 평균을 낮춰 보이게 하므로 뺍니다.",
+        "en": "Fires when the last 5 minutes hold 100 or more requests and the average response time reaches 1 second. It lists the URIs over 1 second, slowest first. Health check URIs are fast and pull the average down, so they are left out."
+      },
+      "severity": "WARNING",
+      "dataSource": "URI_STAT",
+      "checkIntervalSec": 180,
+      "actionIntervalSec": 1800,
+      "conditions": {
+        "type": "GROUP",
+        "operator": "AND",
+        "criteria": [
+          {"type": "LEAF", "metric": "avg_response_ms", "op": ">=", "threshold": 1000, "windowSec": 300},
+          {"type": "LEAF", "metric": "total_count", "op": ">=", "threshold": 100, "windowSec": 300, "aggregation": "SUM"}
+        ]
+      },
+      "filters": [
+        {"key": "uri", "op": "NOT_CONTAINS", "value": "/health"}
+      ]
+    },
+    {
+      "name": {
+        "ko": "URI Apdex 저하",
+        "en": "URI Apdex drop"
+      },
+      "description": {
+        "ko": "최근 5분 요청이 100건 이상이고 Apdex가 70 미만이면 알립니다. 점수가 낮은 URI부터 보여줍니다. 헬스 체크 URI는 점수를 높여 보이게 하므로 뺍니다.",
+        "en": "Fires when the last 5 minutes hold 100 or more requests and the Apdex falls below 70. It lists the URIs with the lowest scores first. Health check URIs push the score up, so they are left out."
+      },
+      "severity": "WARNING",
+      "dataSource": "URI_STAT",
+      "checkIntervalSec": 180,
+      "actionIntervalSec": 1800,
+      "conditions": {
+        "type": "GROUP",
+        "operator": "AND",
+        "criteria": [
+          {"type": "LEAF", "metric": "apdex_score", "op": "<", "threshold": 70, "windowSec": 300},
+          {"type": "LEAF", "metric": "total_count", "op": ">=", "threshold": 100, "windowSec": 300, "aggregation": "SUM"}
+        ]
+      },
+      "filters": [
+        {"key": "uri", "op": "NOT_CONTAINS", "value": "/health"}
+      ]
+    }
+  ]
+}
