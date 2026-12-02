@@ -1,8 +1,6 @@
 package com.navercorp.pinpoint.batch.alarm.sender;
 
 import com.navercorp.pinpoint.batch.alarm.checker.AlarmCheckerInterface;
-import com.navercorp.pinpoint.batch.alarm.checker.PinotAlarmCheckerInterface;
-import com.navercorp.pinpoint.batch.alarm.vo.sender.payload.PinotAlarmWebhookPayload;
 import com.navercorp.pinpoint.batch.alarm.vo.sender.payload.WebhookPayload;
 
 import java.util.Objects;
@@ -18,9 +16,5 @@ public class WebhookPayloadFactory {
 
     public WebhookPayload newPayload(AlarmCheckerInterface checker, int sequenceCount) {
         return new WebhookPayload(pinpointUrl, batchEnv, checker, sequenceCount);
-    }
-
-    public PinotAlarmWebhookPayload newPayload(PinotAlarmCheckerInterface checker, int index) {
-        return new PinotAlarmWebhookPayload(pinpointUrl, batchEnv, checker, index);
     }
 }

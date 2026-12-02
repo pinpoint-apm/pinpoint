@@ -63,17 +63,9 @@ public class BatchJobLauncher extends JobLaunchSupport {
         if (batchProperties.isAlarmJobEnable()) {
             run("alarmJob", createTimeParameter());
         } else {
-            logger.debug("Skip alarmJob, because 'enableUriStatAlarmJob' is disabled.");
+            logger.debug("Skip alarmJob, because 'job.alarm.enable' is disabled.");
         }
 
-    }
-
-    public void uriStatAlarmJob() {
-        if (batchProperties.isUriStatAlarmJobEnable()) {
-            run("uriAlarmJob", createTimeParameter());
-        } else {
-            logger.debug("Skip uriAlarmJob, because 'enableUriStatAlarmJob' is disabled.");
-        }
     }
 
     public static JobParameters createTimeParameter() {

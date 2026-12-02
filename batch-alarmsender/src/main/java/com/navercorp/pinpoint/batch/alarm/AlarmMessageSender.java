@@ -17,7 +17,6 @@
 package com.navercorp.pinpoint.batch.alarm;
 
 import com.navercorp.pinpoint.batch.alarm.checker.AlarmCheckerInterface;
-import com.navercorp.pinpoint.batch.alarm.checker.PinotAlarmCheckerInterface;
 
 /**
  * @author minwoo.jung
@@ -26,7 +25,4 @@ public interface AlarmMessageSender {
     void sendSms(AlarmCheckerInterface checker, int sequenceCount);
     void sendEmail(AlarmCheckerInterface checker, int sequenceCount);
     void sendWebhook(AlarmCheckerInterface checker, int sequenceCount);
-    void sendSms(PinotAlarmCheckerInterface<? extends Number> checker, int sequenceCount);
-    void sendEmail(PinotAlarmCheckerInterface<? extends Number> checker, int sequenceCount);
-    void sendWebhook(PinotAlarmCheckerInterface<? extends Number> checker, int sequenceCount);
 }

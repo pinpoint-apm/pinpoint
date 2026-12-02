@@ -19,6 +19,7 @@ package com.navercorp.pinpoint.batch.config;
 import com.navercorp.pinpoint.alarm.core.agentstat.dao.pinot.AgentStatRegistryHandler;
 import com.navercorp.pinpoint.alarm.core.agentstat.dao.pinot.PinotAgentStatAlarmDao;
 import com.navercorp.pinpoint.mybatis.MyBatisConfigurationCustomizer;
+import com.navercorp.pinpoint.pinot.config.PinotConfiguration;
 import com.navercorp.pinpoint.pinot.mybatis.PinotAsyncTemplate;
 import org.apache.ibatis.session.Configuration;
 import org.apache.ibatis.session.SqlSessionFactory;
@@ -32,6 +33,7 @@ import org.springframework.beans.factory.FactoryBean;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
 import org.springframework.core.io.Resource;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -42,6 +44,7 @@ import javax.sql.DataSource;
  */
 
 @org.springframework.context.annotation.Configuration
+@Import(PinotConfiguration.class)
 public class BatchPinotDaoConfiguration {
     private final Logger logger = LogManager.getLogger(BatchPinotDaoConfiguration.class);
 

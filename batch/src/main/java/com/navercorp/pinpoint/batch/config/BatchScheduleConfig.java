@@ -82,14 +82,6 @@ public class BatchScheduleConfig implements SchedulingConfigurer {
                 }
         );
 
-        taskRegistrar.addTriggerTask(
-                batchJobLauncher::uriStatAlarmJob,
-                triggerContext -> {
-                    String cron = batchProperties.getUriStatAlarmJobCron();
-                    return new CronTrigger(cron).nextExecution(triggerContext);
-                }
-        );
-
         // OTLP link join: registered only when job.otlp.link-join.enable=true creates the launcher
         final OtlpLinkJoinLauncher linkJoinLauncher = otlpLinkJoinLauncher.getIfAvailable();
         if (linkJoinLauncher != null) {

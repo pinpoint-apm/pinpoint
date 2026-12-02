@@ -61,12 +61,6 @@ public class BatchProperties {
     @Value("${job.agent.count.service-list.limit:20000}")
     private int agentCountServiceListLimit;
 
-    @Value("${job.alarm.uristat.enable:true}")
-    private boolean uriStatAlarmJobEnable;
-
-    @Value("${job.alarm.uristat.cron}")
-    private String uriStatAlarmJobCron;
-
     @Value("${job.cleanup.inactive.agents.duration.days:30}")
     private int cleanupInactiveAgentsDurationDays;
 
@@ -129,10 +123,6 @@ public class BatchProperties {
         return batchEnv;
     }
 
-    public boolean isUriStatAlarmJobEnable() {
-        return uriStatAlarmJobEnable;
-    }
-
     public boolean isAlarmJobEnable() {
         return alarmJobEnable;
     }
@@ -155,10 +145,6 @@ public class BatchProperties {
 
     public int getAgentCountServiceListLimit() {
         return agentCountServiceListLimit;
-    }
-
-    public String getUriStatAlarmJobCron() {
-        return uriStatAlarmJobCron;
     }
 
     public int getCleanupInactiveAgentsDurationDays() {
@@ -230,8 +216,6 @@ public class BatchProperties {
                 ", agentCountJobCron='" + agentCountJobCron + '\'' +
                 ", agentCountAllServicesEnable=" + agentCountAllServicesEnable +
                 ", agentCountServiceListLimit=" + agentCountServiceListLimit +
-                ", uriStatAlarmJobEnable=" + uriStatAlarmJobEnable +
-                ", uriStatAlarmJobCron='" + uriStatAlarmJobCron + '\'' +
                 ", cleanupInactiveAgentsDurationDays=" + cleanupInactiveAgentsDurationDays +
                 '}';
     }

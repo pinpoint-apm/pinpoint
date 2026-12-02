@@ -16,12 +16,10 @@
 package com.navercorp.pinpoint.batch.alarm.sender;
 
 import com.navercorp.pinpoint.batch.alarm.checker.AlarmCheckerInterface;
-import com.navercorp.pinpoint.batch.alarm.checker.PinotAlarmCheckerInterface;
 
 /**
  * @author minwoo.jung
  */
 public interface MailSender {
     void sendEmail(AlarmCheckerInterface checker, int sequenceCount);
-    void sendEmail(PinotAlarmCheckerInterface checker, int index);
 }
