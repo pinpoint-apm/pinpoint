@@ -301,14 +301,6 @@ class AlarmMessageFormatterTest {
     }
 
     @Test
-    void numbersRenderWithAtMostTwoDecimals() {
-        assertEquals("40.99", AlarmMessageFormatter.formatNumber(40.98925754941743));
-        assertEquals("7", AlarmMessageFormatter.formatNumber(7.0));
-        assertEquals("0.5", AlarmMessageFormatter.formatNumber(0.5));
-        assertEquals("", AlarmMessageFormatter.formatNumber(null));
-    }
-
-    @Test
     void defaultBody_longMessage_isTruncated() {
         AlarmRuleV2 rule = createNewGroupRule();
         String body = formatter.formatBody(rule, null, metricResults(rule, 1.0,

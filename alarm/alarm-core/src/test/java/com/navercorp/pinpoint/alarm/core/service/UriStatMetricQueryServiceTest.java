@@ -108,13 +108,13 @@ class UriStatMetricQueryServiceTest {
 
     @Test
     void aValueJustPastTheThresholdDoesNotPrintAsTheThreshold() {
-        totals(new UriStatTotals(10, 0, 0, 500.4, 0, 1));
-        lines(new UriStatLine("/edge", 500.4, 1, 0, 0));
+        totals(new UriStatTotals(10, 0, 0, 500.004, 0, 1));
+        lines(new UriStatLine("/edge", 500.004, 1, 0, 0));
 
         Details details = onlyDetails(query(List.of(leaf("avg_response_ms", 500)), List.of()));
 
         assertEquals("1 of 1 URI > 500ms", details.summary());
-        assertEquals("500.4ms", details.lines().get(0).text());
+        assertEquals("500.004ms", details.lines().get(0).text());
     }
 
     @Test

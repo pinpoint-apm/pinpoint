@@ -15,6 +15,7 @@
  */
 package com.navercorp.pinpoint.alarm.sender;
 
+import com.navercorp.pinpoint.alarm.util.AlarmNumberUtils;
 import com.navercorp.pinpoint.alarm.vo.AlarmDataSource;
 import com.navercorp.pinpoint.alarm.service.AlarmDataSourceRegistry;
 import com.navercorp.pinpoint.alarm.evaluation.ConditionUtils;
@@ -35,8 +36,6 @@ import org.springframework.web.util.HtmlUtils;
 import org.thymeleaf.TemplateEngine;
 import org.thymeleaf.context.Context;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -95,8 +94,6 @@ public class AlarmMessageFormatter {
      */
     private static final Pattern INVISIBLE_CONTROLS =
             Pattern.compile("[\\u200B\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069\\uFEFF]");
-    /** Past this a difference between a value and a threshold is double noise, not data. */
-    private static final int MAX_DISPLAY_SCALE = 10;
 
     /**
      * Wraps base64-encoded PNG text as a data URI usable in the email template.
@@ -353,31 +350,18 @@ public class AlarmMessageFormatter {
                     : leaves.stream().filter(AlarmMessageFormatter::hasDisplayCondition).toList();
             int scale = displayScale(value, shown);
             if (shown.isEmpty()) {
-                return new Measured(formatNumber(value, scale), null, null);
+                return new Measured(AlarmNumberUtils.format(value, scale), null, null);
             }
             String conditions = shown.stream()
-                    .map(l -> nullSafe(l.getOp()) + " " + formatNumber(l.getThreshold(), scale))
+                    .map(l -> nullSafe(l.getOp()) + " " + AlarmNumberUtils.format(l.getThreshold(), scale))
                     .distinct()
                     .collect(Collectors.joining(", "));
-            return new Measured(formatNumber(value, scale), conditions, shown.get(0).getWindowSec());
+            return new Measured(AlarmNumberUtils.format(value, scale), conditions, shown.get(0).getWindowSec());
         }
     }
 
     private static int displayScale(Double value, List<AlarmCondition> leaves) {
-        int scale = 2;
-        if (value == null || !Double.isFinite(value)) {
-            return scale;
-        }
-        for (AlarmCondition leaf : leaves) {
-            Double threshold = leaf.getThreshold();
-            if (threshold == null || !Double.isFinite(threshold) || threshold.equals(value)) {
-                continue;
-            }
-            while (scale < MAX_DISPLAY_SCALE && round(value, scale).compareTo(round(threshold, scale)) == 0) {
-                scale++;
-            }
-        }
-        return scale;
+        return AlarmNumberUtils.displayScale(value, leaves.stream().map(AlarmCondition::getThreshold).toList());
     }
 
     private static void appendWindow(StringBuilder sb, Integer windowSec) {
@@ -720,7 +704,7 @@ public class AlarmMessageFormatter {
                 Double firstValue = metricResults.values().get(MetricQueryKey.from(firstLeaf));
                 variables.put("op", nullSafe(firstLeaf.getOp()));
                 variables.put("threshold",
-                        formatNumber(firstLeaf.getThreshold(), displayScale(firstValue, List.of(firstLeaf))));
+                        AlarmNumberUtils.format(firstLeaf.getThreshold(), displayScale(firstValue, List.of(firstLeaf))));
             }
         }
 
@@ -805,25 +789,6 @@ public class AlarmMessageFormatter {
     // ComparisonOp.toString() is its symbol, so formatted output matches the raw string form
     private static String nullSafe(Object value) {
         return Objects.toString(value, "");
-    }
-
-    /** Two decimals at most and no trailing zeros: 7.0 reads 7, 40.98925 reads 40.99. */
-    static String formatNumber(Double value) {
-        return formatNumber(value, 2);
-    }
-
-    private static String formatNumber(Double value, int scale) {
-        if (value == null) {
-            return "";
-        }
-        if (!Double.isFinite(value)) {
-            return String.valueOf(value);
-        }
-        return round(value, scale).stripTrailingZeros().toPlainString();
-    }
-
-    private static BigDecimal round(double value, int scale) {
-        return BigDecimal.valueOf(value).setScale(scale, RoundingMode.HALF_UP);
     }
 
     private static String metricName(MetricQueryKey metricKey) {

@@ -101,9 +101,9 @@ class AgentStatMetricQueryServiceTest {
                 AlarmCondition.ComparisonOp.GT, 200.0);
         MetricQueryKey key = result.values().keySet().iterator().next();
 
-        assertEquals("2 of 3 agents > 200.00", result.details(key).summary());
+        assertEquals("2 of 3 agents > 200", result.details(key).summary());
         List<Detail> lines = result.details(key).lines();
-        assertEquals(List.of("8000.00", "300.00"), lines.stream().map(Detail::text).toList());
+        assertEquals(List.of("8000", "300"), lines.stream().map(Detail::text).toList());
         assertEquals(List.of("agent-b", "agent-c"), lines.stream().map(Detail::id).toList());
         assertTrue(lines.get(0).link().startsWith("/inspector/DEFAULT/app@?from="), lines.get(0).link());
         assertTrue(lines.get(0).link().endsWith("&agentId=agent-b"), lines.get(0).link());
@@ -125,8 +125,8 @@ class AgentStatMetricQueryServiceTest {
                 AlarmCondition.ComparisonOp.LT, 10.0);
         MetricQueryKey key = result.values().keySet().iterator().next();
 
-        assertEquals("2 of 3 agents < 10.00%", result.details(key).summary());
-        assertEquals(List.of("3.00%", "7.00%"), result.details(key).lines().stream().map(Detail::text).toList());
+        assertEquals("2 of 3 agents < 10%", result.details(key).summary());
+        assertEquals(List.of("3%", "7%"), result.details(key).lines().stream().map(Detail::text).toList());
     }
 
     // "> 90 OR < 1" on one metric: the lines of either leaf would contradict the other.
@@ -150,7 +150,7 @@ class AgentStatMetricQueryServiceTest {
 
         assertEquals(0.5, result.values().get(key));
         assertEquals(List.of(), result.details(key).lines());
-        assertEquals("max 0.50 over 2 agents", result.details(key).summary());
+        assertEquals("max 0.5 over 2 agents", result.details(key).summary());
     }
 
     @Test
@@ -166,7 +166,7 @@ class AgentStatMetricQueryServiceTest {
                 AlarmCondition.ComparisonOp.GT, 0.0);
         MetricQueryKey key = result.values().keySet().iterator().next();
 
-        assertEquals("12 of 12 agents > 0.00", result.details(key).summary());
+        assertEquals("12 of 12 agents > 0", result.details(key).summary());
         assertEquals(10, result.details(key).lines().size());
         assertEquals("agent-11", result.details(key).lines().get(0).id());
         assertEquals(2, result.details(key).omitted());
@@ -238,9 +238,9 @@ class AgentStatMetricQueryServiceTest {
                 AlarmCondition.ComparisonOp.GT, 80.0);
         MetricQueryKey key = result.values().keySet().iterator().next();
 
-        assertEquals("2 of 3 agents > 80.00%", result.details(key).summary());
+        assertEquals("2 of 3 agents > 80%", result.details(key).summary());
         List<Detail> lines = result.details(key).lines();
-        assertEquals(List.of("95.00% billing", "90.00% billing", "85.00% orders"),
+        assertEquals(List.of("95% billing", "90% billing", "85% orders"),
                 lines.stream().map(Detail::text).toList());
         assertEquals(List.of("agent-a", "agent-b", "agent-a"), lines.stream().map(Detail::id).toList());
     }
@@ -255,7 +255,7 @@ class AgentStatMetricQueryServiceTest {
         MetricQueryResult result = query(dao, List.of("datasource_connection_usage_rate"), null);
         MetricQueryKey key = result.values().keySet().iterator().next();
 
-        assertEquals(List.of("90.00% orders", "10.00% orders"),
+        assertEquals(List.of("90% orders", "10% orders"),
                 result.details(key).lines().stream().map(Detail::text).toList());
     }
 

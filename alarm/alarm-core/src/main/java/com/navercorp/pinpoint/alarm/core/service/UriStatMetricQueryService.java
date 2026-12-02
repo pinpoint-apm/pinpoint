@@ -28,6 +28,7 @@ import com.navercorp.pinpoint.alarm.evaluation.MetricQueryResult.Detail;
 import com.navercorp.pinpoint.alarm.evaluation.MetricQueryResult.Details;
 import com.navercorp.pinpoint.alarm.evaluation.MetricQueryResult.QueriedRange;
 import com.navercorp.pinpoint.alarm.evaluation.MetricQueryService;
+import com.navercorp.pinpoint.alarm.util.AlarmNumberUtils;
 import com.navercorp.pinpoint.alarm.vo.AlarmCondition;
 import com.navercorp.pinpoint.alarm.vo.AlarmCondition.ComparisonOp;
 import com.navercorp.pinpoint.alarm.vo.AlarmDataSource;
@@ -39,8 +40,6 @@ import com.navercorp.pinpoint.pinot.tenant.TenantProvider;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -171,8 +170,9 @@ public class UriStatMetricQueryService implements MetricQueryService {
             return Details.NONE;
         }
         long met = lines.isEmpty() ? 0 : lines.get(0).met();
+        Double threshold = metric.isCount() ? null : leaf.getThreshold();
         List<Detail> described = lines.stream()
-                .map(line -> new Detail(metric.lineText(line), line.uri(), null))
+                .map(line -> new Detail(metric.lineText(line, threshold), line.uri(), null))
                 .toList();
         return new Details(summary(leaf, metric, met, totals.uris()), described, Math.toIntExact(met - lines.size()));
     }
@@ -198,7 +198,7 @@ public class UriStatMetricQueryService implements MetricQueryService {
             case TOTAL_COUNT -> uriCount(uris);
             case FAILURE_COUNT -> String.format("%d of %s failed", met, uriCount(uris));
             default -> String.format("%d of %s %s %s", met, uriCount(uris),
-                    leaf.getOp().symbol(), metric.format(leaf.getThreshold()));
+                    leaf.getOp().symbol(), metric.format(leaf.getThreshold(), null));
         };
     }
 
@@ -249,14 +249,13 @@ public class UriStatMetricQueryService implements MetricQueryService {
             };
         }
 
-        /** Two decimals at most, so a value just past the threshold does not print as the threshold. */
-        String format(double value) {
-            return BigDecimal.valueOf(value).setScale(2, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString() + unit;
+        String format(double value, Double threshold) {
+            return AlarmNumberUtils.format(value, threshold) + unit;
         }
 
         /** A rate also carries its counts, since one failed call of one ranks as high as it gets. */
-        String lineText(UriStatLine line) {
-            String text = format(line.value());
+        String lineText(UriStatLine line, Double threshold) {
+            String text = format(line.value(), threshold);
             if (this == FAILURE_RATE) {
                 return text + " (" + line.failures() + " of " + line.calls() + ")";
             }
