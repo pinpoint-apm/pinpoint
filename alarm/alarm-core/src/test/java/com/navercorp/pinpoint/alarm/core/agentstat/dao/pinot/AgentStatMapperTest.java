@@ -16,6 +16,7 @@
 package com.navercorp.pinpoint.alarm.core.agentstat.dao.pinot;
 
 import com.navercorp.pinpoint.common.server.util.json.Jackson;
+import com.navercorp.pinpoint.alarm.core.uristat.dao.PinotUriStatAlarmDao;
 import org.apache.ibatis.builder.xml.XMLMapperBuilder;
 import org.apache.ibatis.session.Configuration;
 import org.junit.jupiter.api.Test;
@@ -54,8 +55,8 @@ class AgentStatMapperTest {
     void everyStatementTheDaoCallsIsDefinedWhereTheDeployablesLook() throws IOException {
         Resource[] mappers = new PathMatchingResourcePatternResolver()
                 .getResources(PinotAgentStatAlarmDao.MAPPER_LOCATION);
-        assertEquals(1, mappers.length,
-                "expected the agent stat mapper at " + PinotAgentStatAlarmDao.MAPPER_LOCATION);
+        assertEquals(2, mappers.length,
+                "expected the agent stat and URI stat mappers at " + PinotAgentStatAlarmDao.MAPPER_LOCATION);
 
         Configuration config = new Configuration();
         new AgentStatRegistryHandler(Jackson.shared()).registerHandlers(config);
@@ -70,6 +71,10 @@ class AgentStatMapperTest {
         for (String statement : STATEMENTS) {
             assertTrue(config.hasStatement(NAMESPACE + statement),
                     "the dao calls " + statement + " but the mapper does not define it");
+        }
+        for (String statement : List.of("selectTotals", "selectLines")) {
+            assertTrue(config.hasStatement(PinotUriStatAlarmDao.class.getName() + "." + statement),
+                    "the URI stat dao calls " + statement + " but the mapper does not define it");
         }
     }
 }

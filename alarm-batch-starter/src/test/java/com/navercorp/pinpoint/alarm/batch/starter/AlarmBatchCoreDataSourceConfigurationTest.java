@@ -16,6 +16,7 @@
 package com.navercorp.pinpoint.alarm.batch.starter;
 
 import com.navercorp.pinpoint.alarm.core.agentstat.dao.AgentStatAlarmDao;
+import com.navercorp.pinpoint.alarm.core.uristat.dao.PinotUriStatAlarmDao;
 import com.navercorp.pinpoint.alarm.core.vo.CoreAlarmDataSource;
 import com.navercorp.pinpoint.alarm.evaluation.MetricQueryService;
 import com.navercorp.pinpoint.alarm.service.AlarmDataSourceProvider;
@@ -25,6 +26,7 @@ import com.navercorp.pinpoint.applicationmap.dao.MapResponseDao;
 import com.navercorp.pinpoint.common.server.bo.ApplicationFactory;
 import com.navercorp.pinpoint.common.server.dao.AgentEventDao;
 import com.navercorp.pinpoint.common.server.dao.AgentIdDao;
+import com.navercorp.pinpoint.pinot.tenant.TenantProvider;
 import com.navercorp.pinpoint.service.service.ServiceModelResolver;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -103,6 +105,16 @@ class AlarmBatchCoreDataSourceConfigurationTest {
         @Bean
         AgentStatAlarmDao agentStatAlarmDao() {
             return Mockito.mock(AgentStatAlarmDao.class);
+        }
+
+        @Bean
+        PinotUriStatAlarmDao uriStatAlarmDao() {
+            return Mockito.mock(PinotUriStatAlarmDao.class);
+        }
+
+        @Bean
+        TenantProvider tenantProvider() {
+            return Mockito.mock(TenantProvider.class);
         }
 
         @Bean

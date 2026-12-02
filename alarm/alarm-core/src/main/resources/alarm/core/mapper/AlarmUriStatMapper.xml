@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.navercorp.pinpoint.alarm.core.uristat.dao.PinotUriStatAlarmDao">
+
+    <resultMap id="uriStatTotals" type="com.navercorp.pinpoint.alarm.core.uristat.vo.UriStatTotals">
+        <constructor>
+            <arg column="totalCount" javaType="_double"/>
+            <arg column="failureCount" javaType="_double"/>
+            <arg column="apdexScore" javaType="_double"/>
+            <arg column="avgResponseMs" javaType="_double"/>
+            <arg column="maxResponseMs" javaType="_double"/>
+            <arg column="uris" javaType="_long"/>
+        </constructor>
+    </resultMap>
+
+    <resultMap id="uriStatLine" type="com.navercorp.pinpoint.alarm.core.uristat.vo.UriStatLine">
+        <constructor>
+            <arg column="uri" javaType="string"/>
+            <arg column="metricValue" javaType="_double"/>
+            <arg column="met" javaType="_long"/>
+            <arg column="failures" javaType="_long"/>
+            <arg column="calls" javaType="_long"/>
+        </constructor>
+    </resultMap>
+
+    <!-- Pinot STRPOS counts from 0 and gives -1 when the value is absent. -->
+    <sql id="fromRange">
+        FROM uriStat
+        WHERE tenantId = #{tenantId}
+          AND serviceName = #{serviceName}
+          AND applicationName = #{applicationName}
+          AND "timestamp" &gt;= #{from} AND "timestamp" &lt; #{to}
+          <foreach collection="filters" item="f">
+              <choose>
+                  <when test="f.op.name() == 'EQ'">AND ${f.column} = #{f.value}</when>
+                  <when test="f.op.name() == 'NEQ'">AND ${f.column} != #{f.value}</when>
+                  <when test="f.op.name() == 'CONTAINS'">AND STRPOS(${f.column}, #{f.value}) &gt;= 0</when>
+                  <when test="f.op.name() == 'NOT_CONTAINS'">AND STRPOS(${f.column}, #{f.value}) &lt; 0</when>
+              </choose>
+          </foreach>
+    </sql>
+
+    <!-- The multi-stage engine sums a long column to a long, so a ratio divides a double. -->
+    <sql id="apdexScore">CAST(SUM(apdexRaw) AS DOUBLE) * 100 / SUM("count")</sql>
+    <sql id="failureRate">CAST(SUM(failureCount) AS DOUBLE) * 100 / SUM("count")</sql>
+    <sql id="avgResponseMs">CAST(SUM(totalTimeMs) AS DOUBLE) / SUM("count")</sql>
+
+    <select id="selectTotals" parameterType="com.navercorp.pinpoint.alarm.core.uristat.vo.UriStatAlarmQuery"
+            resultMap="uriStatTotals">
+        SELECT SUM("count") AS totalCount,
+               SUM(failureCount) AS failureCount,
+               <include refid="apdexScore"/> AS apdexScore,
+               <include refid="avgResponseMs"/> AS avgResponseMs,
+               MAX(maxLatencyMs) AS maxResponseMs,
+               DISTINCTCOUNT(uri) AS uris
+        <include refid="fromRange"/>
+    </select>
+
+    <!--
+        An application can serve hundreds of thousands of URIs in a day, so the URIs are compared
+        and ranked here and only the lines come back.
+    -->
+    <select id="selectLines" parameterType="com.navercorp.pinpoint.alarm.core.uristat.vo.UriStatLineQuery"
+            resultMap="uriStatLine">
+        SET useMultiStageEngine = true;
+        SELECT uri, metricValue, failures, calls, COUNT(*) OVER () AS met
+        FROM (
+            SELECT uri,
+                   <choose>
+                       <when test="metric == 'total_count'">SUM("count")</when>
+                       <when test="metric == 'failure_count'">SUM(failureCount)</when>
+                       <when test="metric == 'failure_rate'"><include refid="failureRate"/></when>
+                       <when test="metric == 'apdex_score'"><include refid="apdexScore"/></when>
+                       <when test="metric == 'avg_response_ms'"><include refid="avgResponseMs"/></when>
+                       <when test="metric == 'max_response_ms'">MAX(maxLatencyMs)</when>
+                   </choose> AS metricValue,
+                   SUM(failureCount) AS failures,
+                   SUM("count") AS calls
+            <include refid="fromRange"/>
+            GROUP BY uri
+            HAVING SUM("count") > 0
+        )
+        WHERE metricValue ${opSymbol} #{threshold}
+        ORDER BY metricValue <choose><when test="ascending">ASC</when><otherwise>DESC</otherwise></choose>
+        LIMIT #{limit}
+    </select>
+</mapper>

@@ -19,6 +19,7 @@ import tools.jackson.databind.json.JsonMapper;
 import com.navercorp.pinpoint.alarm.core.agentstat.dao.AgentStatAlarmDao;
 import com.navercorp.pinpoint.alarm.core.agentstat.dao.pinot.AgentStatRegistryHandler;
 import com.navercorp.pinpoint.alarm.core.agentstat.dao.pinot.PinotAgentStatAlarmDao;
+import com.navercorp.pinpoint.alarm.core.uristat.dao.PinotUriStatAlarmDao;
 import com.navercorp.pinpoint.common.server.metric.dao.TableNameManager;
 import com.navercorp.pinpoint.mybatis.MyBatisConfigurationCustomizer;
 import com.navercorp.pinpoint.pinot.config.PinotConfiguration;
@@ -41,9 +42,9 @@ import javax.sql.DataSource;
 
 /**
  * The pinot side of what a rule can measure: what the agents of an application reported about
- * themselves.
+ * themselves, and what its URIs served.
  *
- * <p>How many tables those samples are spread over is a property of the installation that
+ * <p>How many tables the agent samples are spread over is a property of the installation that
  * collected them, so it is read from configuration here and handed to the dao rather than
  * being known by it.
  */
@@ -112,5 +113,10 @@ public class AlarmBatchPinotConfiguration {
         TableNameManager tableNameManager =
                 new TableNameManager(tablePrefix, tablePaddingLength, tableCount);
         return new PinotAgentStatAlarmDao(pinotAsyncTemplate, pinotTemplate, tableNameManager);
+    }
+
+    @Bean
+    public PinotUriStatAlarmDao uriStatAlarmDao(@Qualifier("batchPinotTemplate") SqlSessionTemplate pinotTemplate) {
+        return new PinotUriStatAlarmDao(pinotTemplate);
     }
 }
