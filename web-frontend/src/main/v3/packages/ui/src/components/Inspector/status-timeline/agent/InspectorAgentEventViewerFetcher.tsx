@@ -1,4 +1,8 @@
-import { useGetInspectorAgentEvents, useTimezone } from '@pinpoint-fe/ui/src/hooks';
+import {
+  useGetInspectorAgentEvents,
+  useInspectorSearchParameters,
+  useTimezone,
+} from '@pinpoint-fe/ui/src/hooks';
 import { formatInTimeZone } from 'date-fns-tz';
 import { DataTable } from '../../../DataTable';
 import { ColumnDef } from '@tanstack/react-table';
@@ -13,7 +17,8 @@ export const InspectorAgentEventViewerFetcher = ({
   eventRange,
   className,
 }: InspectorAgentEventViewerFetcherProps) => {
-  const { data } = useGetInspectorAgentEvents({ range: eventRange });
+  const { agentId } = useInspectorSearchParameters();
+  const { data } = useGetInspectorAgentEvents({ agentId, range: eventRange });
   const [timezone] = useTimezone();
 
   return (

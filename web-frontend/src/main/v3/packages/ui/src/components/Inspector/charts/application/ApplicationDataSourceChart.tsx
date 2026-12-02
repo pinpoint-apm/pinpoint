@@ -1,5 +1,8 @@
 import React from 'react';
-import { useGetInspectorApplicationDataSourceChartData } from '@pinpoint-fe/ui/src/hooks';
+import {
+  useGetInspectorApplicationDataSourceChartData,
+  useInspectorSearchParameters,
+} from '@pinpoint-fe/ui/src/hooks';
 import { InspectorChart } from '../InspectorChart';
 import { useChartConfig } from '../../../../lib';
 import { ApplicationDataSourceChartTable, ApplicationDataSourceChartTableData } from '.';
@@ -11,7 +14,11 @@ export interface ApplicationDataSourceChartProps {
 }
 
 export const ApplicationDataSourceChart = ({ ...props }: ApplicationDataSourceChartProps) => {
+  const { application, dateRange, version } = useInspectorSearchParameters();
   const { data } = useGetInspectorApplicationDataSourceChartData({
+    application,
+    dateRange,
+    version,
     metricDefinitionId: 'dataSource',
   });
   const [selectedChartIndex, setSelectedChartIndex] = React.useState<number>(0);

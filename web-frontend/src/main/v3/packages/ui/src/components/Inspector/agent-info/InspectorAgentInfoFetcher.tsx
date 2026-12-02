@@ -9,7 +9,11 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '../../ui';
-import { useGetInspectorAgentInfoData, useTimezone } from '@pinpoint-fe/ui/src/hooks';
+import {
+  useGetInspectorAgentInfoData,
+  useInspectorSearchParameters,
+  useTimezone,
+} from '@pinpoint-fe/ui/src/hooks';
 import { InspectorAgentInfoServiceType } from './InspectorAgentInfoServiceType';
 import { LuChevronsUpDown } from 'react-icons/lu';
 import { insertIf } from '@pinpoint-fe/ui/src/utils';
@@ -27,7 +31,8 @@ export interface InspectorAgentInfoFetcherProps {}
 const AGENT_INFO_TIMESTAMP_FORMAT = 'yyyy.MM.dd HH:mm:ss XXX';
 export const InspectorAgentInfoFetcher = () => {
   const [timezone] = useTimezone();
-  const { data } = useGetInspectorAgentInfoData();
+  const { agentId, dateRange } = useInspectorSearchParameters();
+  const { data } = useGetInspectorAgentInfoData({ agentId, dateRange });
   const agentInfoDefinitionList: InfoDefinition[] = data
     ? [
         {

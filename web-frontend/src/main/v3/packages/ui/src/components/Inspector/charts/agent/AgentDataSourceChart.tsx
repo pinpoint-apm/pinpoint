@@ -1,4 +1,7 @@
-import { useGetInspectorAgentDataSourceChartData } from '@pinpoint-fe/ui/src/hooks';
+import {
+  useGetInspectorAgentDataSourceChartData,
+  useInspectorSearchParameters,
+} from '@pinpoint-fe/ui/src/hooks';
 import { InspectorChart } from '../InspectorChart';
 import { DATA_SOURCE_TOOLTIP_ID, useDataSourceChartConfig } from '../../../../lib';
 
@@ -8,7 +11,14 @@ export interface AgentDataSourceChartProps {
 }
 
 export const AgentDataSourceChart = ({ ...props }: AgentDataSourceChartProps) => {
-  const { data } = useGetInspectorAgentDataSourceChartData({ metricDefinitionId: 'dataSource' });
+  const { application, dateRange, agentId, version } = useInspectorSearchParameters();
+  const { data } = useGetInspectorAgentDataSourceChartData({
+    application,
+    dateRange,
+    agentId,
+    version,
+    metricDefinitionId: 'dataSource',
+  });
   const chartConfig = useDataSourceChartConfig(data);
 
   return (

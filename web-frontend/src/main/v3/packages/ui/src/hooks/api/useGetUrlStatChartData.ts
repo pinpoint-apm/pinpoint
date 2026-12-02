@@ -1,7 +1,6 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { END_POINTS, UrlStatChartType as UrlStatChart } from '@pinpoint-fe/ui/src/constants';
 import { convertParamsToQueryString, toBasicISOString } from '@pinpoint-fe/ui/src/utils';
-import { useUrlStatSearchParameters } from '../searchParameters';
 import { queryFn } from './reactQueryHelper';
 
 const getQueryString = (queryParams: Partial<UrlStatChart.Parameters>) => {
@@ -11,11 +10,23 @@ const getQueryString = (queryParams: Partial<UrlStatChart.Parameters>) => {
   return '';
 };
 
-export const useGetUrlStatChartData = ({ type, uri = '' }: { type: string; uri: string }) => {
-  const { application, dateRange, agentId } = useUrlStatSearchParameters();
+export interface UseGetUrlStatChartDataProps {
+  applicationName?: string;
+  dateRange: { from: Date; to: Date };
+  agentId?: string;
+  type: string;
+  uri?: string;
+}
+
+export const useGetUrlStatChartData = ({
+  applicationName,
+  dateRange,
+  agentId,
+  type,
+  uri = '',
+}: UseGetUrlStatChartDataProps) => {
   const from = toBasicISOString(dateRange.from);
   const to = toBasicISOString(dateRange.to);
-  const applicationName = application?.applicationName;
   const queryParams = {
     applicationName,
     from,

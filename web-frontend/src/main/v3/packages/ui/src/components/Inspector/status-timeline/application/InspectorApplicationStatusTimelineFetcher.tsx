@@ -1,4 +1,7 @@
-import { useGetInspectorAgentStatusTimeline } from '@pinpoint-fe/ui/src/hooks';
+import {
+  useGetInspectorAgentStatusTimeline,
+  useInspectorSearchParameters,
+} from '@pinpoint-fe/ui/src/hooks';
 import { cn } from '../../../../lib';
 import { StatusTimeline } from '../StatusTimeline';
 
@@ -9,7 +12,12 @@ export interface InspectorApplicationStatusTimelineFetcherProps {
 export const InspectorApplicationStatusTimelineFetcher = ({
   className,
 }: InspectorApplicationStatusTimelineFetcherProps) => {
-  const { totalRange, activeRange } = useGetInspectorAgentStatusTimeline();
+  const { application, agentId, dateRange } = useInspectorSearchParameters();
+  const { totalRange, activeRange } = useGetInspectorAgentStatusTimeline({
+    applicationName: application?.applicationName,
+    agentId,
+    dateRange,
+  });
   const data = {
     agentStatusTimeline: {
       timelineSegments: [

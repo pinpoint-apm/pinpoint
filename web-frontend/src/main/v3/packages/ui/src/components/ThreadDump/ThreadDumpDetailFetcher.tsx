@@ -1,5 +1,5 @@
 import { ActiveThreadDump } from '@pinpoint-fe/ui/src/constants';
-import { useGetActiveThreadDump } from '@pinpoint-fe/ui/src/hooks';
+import { useGetActiveThreadDump, useSearchParameters } from '@pinpoint-fe/ui/src/hooks';
 import { ClipboardCopyButton } from '../../components/Button/ClipboardCopyButton';
 import { HighLightCode } from '../../components/HighLightCode/HighLightCode';
 import { Separator } from '../../components';
@@ -9,7 +9,13 @@ export interface ThreadDumpDetailFetcherProps {
 }
 
 export const ThreadDumpDetailFetcher = ({ thread }: ThreadDumpDetailFetcherProps) => {
-  const { data } = useGetActiveThreadDump(thread);
+  const { searchParameters, application } = useSearchParameters();
+  const { data } = useGetActiveThreadDump({
+    applicationName: application?.applicationName,
+    agentId: searchParameters?.agentId,
+    threadName: thread?.threadName,
+    localTraceId: thread?.localTraceId,
+  });
   const detail =
     data?.code === -1
       ? `${data?.message}`

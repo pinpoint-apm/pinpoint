@@ -1,6 +1,6 @@
 import { useAtomValue } from 'jotai';
 import { urlSelectedSummaryDataAtom } from '@pinpoint-fe/ui/src/atoms';
-import { useGetUrlStatChartData } from '@pinpoint-fe/ui/src/hooks';
+import { useGetUrlStatChartData, useUrlStatSearchParameters } from '@pinpoint-fe/ui/src/hooks';
 import { UrlStatDefaultChart } from './UrlStatDefaultChart';
 import { UrlStatEChartsChart } from './UrlStatEChartsChart';
 import { colors } from '@pinpoint-fe/ui/src/constants';
@@ -33,7 +33,14 @@ export const UrlStatChartFetcher = ({
   guideMessage,
 }: UrlStatChartFetcherProps) => {
   const selectedSummaryData = useAtomValue(urlSelectedSummaryDataAtom);
-  const { data } = useGetUrlStatChartData({ type, uri: selectedSummaryData?.uri });
+  const { application, dateRange, agentId } = useUrlStatSearchParameters();
+  const { data } = useGetUrlStatChartData({
+    applicationName: application?.applicationName,
+    dateRange,
+    agentId,
+    type,
+    uri: selectedSummaryData?.uri,
+  });
   const isEmpty = data?.metricValueGroups[0].metricValues.length === 0;
 
   if (!selectedSummaryData?.uri || isEmpty) {

@@ -1,7 +1,5 @@
 import { END_POINTS, TransactionTraceServerMap } from '@pinpoint-fe/ui/src/constants';
 import { convertParamsToQueryString } from '@pinpoint-fe/ui/src/utils';
-import { useTransactionSearchParameters } from '../searchParameters';
-import { useExperimentals } from '../utility';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { queryFn } from './reactQueryHelper';
 
@@ -21,18 +19,23 @@ const getQueryString = (queryParams: Partial<TransactionTraceServerMap.Parameter
   return '';
 };
 
-export const useGetTransactionTraceServerMap = () => {
-  const { statisticsAgentState } = useExperimentals();
-  const { transactionInfo } = useTransactionSearchParameters();
-
+export const useGetTransactionTraceServerMap = ({
+  agentId,
+  spanId,
+  traceId,
+  focusTimestamp,
+  useStatisticsAgentState,
+  linkTraceId,
+  linkSpanId,
+}: Partial<TransactionTraceServerMap.Parameters>) => {
   const queryParams: Partial<TransactionTraceServerMap.Parameters> = {
-    agentId: transactionInfo?.agentId,
-    spanId: transactionInfo?.spanId,
-    traceId: transactionInfo?.traceId,
-    focusTimestamp: transactionInfo?.focusTimestamp,
-    useStatisticsAgentState: statisticsAgentState.value,
-    linkTraceId: transactionInfo?.linkTraceId,
-    linkSpanId: transactionInfo?.linkSpanId,
+    agentId,
+    spanId,
+    traceId,
+    focusTimestamp,
+    useStatisticsAgentState,
+    linkTraceId,
+    linkSpanId,
   };
 
   const queryString = getQueryString(queryParams);

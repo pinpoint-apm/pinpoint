@@ -20,8 +20,14 @@ export const ErrorAnalysisGroupedTableFetcher = ({
   className,
 }: ErrorAnalysisGroupedTableFetcherProps) => {
   const navigate = useNavigate();
-  const { data } = useGetErrorAnalysisGroupedErrorListData();
-  const { parsedGroupBy, agentId, application, dateRange } = useErrorAnalysisSearchParameters();
+  const { parsedGroupBy, groupBy, agentId, application, dateRange } =
+    useErrorAnalysisSearchParameters();
+  const { data } = useGetErrorAnalysisGroupedErrorListData({
+    applicationName: application?.applicationName,
+    dateRange,
+    agentId,
+    groupBy,
+  });
   const serviceName = useRequestService();
 
   const columns = errorGroupedTableColumns({

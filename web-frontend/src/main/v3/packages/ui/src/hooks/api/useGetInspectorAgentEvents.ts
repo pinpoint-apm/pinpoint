@@ -2,7 +2,6 @@ import { useSuspenseQuery } from '@tanstack/react-query';
 import { END_POINTS, InspectorAgentEvents } from '@pinpoint-fe/ui/src/constants';
 import { queryFn } from './reactQueryHelper';
 import { convertParamsToQueryString, toBasicISOString } from '@pinpoint-fe/ui/src/utils';
-import { useInspectorSearchParameters } from '../searchParameters';
 
 const getQueryString = (queryParams: Partial<InspectorAgentEvents.Parameters>) => {
   if (queryParams.agentId && queryParams.from && queryParams.to) {
@@ -11,8 +10,13 @@ const getQueryString = (queryParams: Partial<InspectorAgentEvents.Parameters>) =
   return '';
 };
 
-export const useGetInspectorAgentEvents = ({ range: [from, to] }: { range: number[] }) => {
-  const { agentId } = useInspectorSearchParameters();
+export const useGetInspectorAgentEvents = ({
+  agentId,
+  range: [from, to],
+}: {
+  agentId?: string;
+  range: number[];
+}) => {
   const queryParams = {
     agentId,
     from: toBasicISOString(new Date(from)),

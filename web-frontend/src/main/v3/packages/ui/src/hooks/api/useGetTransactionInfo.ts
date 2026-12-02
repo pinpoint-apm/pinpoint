@@ -2,7 +2,6 @@ import React from 'react';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { END_POINTS, TransactionInfoType as TransactionInfo } from '@pinpoint-fe/ui/src/constants';
 import { convertParamsToQueryString } from '@pinpoint-fe/ui/src/utils';
-import { useTransactionSearchParameters } from '../searchParameters';
 import { queryFn } from './reactQueryHelper';
 
 const hasLinkParams = (queryParams: Partial<TransactionInfo.Parameters>) =>
@@ -21,16 +20,21 @@ const getQueryString = (queryParams: Partial<TransactionInfo.Parameters>) => {
   return '';
 };
 
-export const useGetTransactionInfo = () => {
-  const { transactionInfo } = useTransactionSearchParameters();
-
+export const useGetTransactionInfo = ({
+  agentId,
+  spanId,
+  traceId,
+  focusTimestamp,
+  linkTraceId,
+  linkSpanId,
+}: Partial<TransactionInfo.Parameters>) => {
   const queryParams: Partial<TransactionInfo.Parameters> = {
-    agentId: transactionInfo?.agentId,
-    spanId: transactionInfo?.spanId,
-    traceId: transactionInfo?.traceId,
-    focusTimestamp: transactionInfo?.focusTimestamp,
-    linkTraceId: transactionInfo?.linkTraceId,
-    linkSpanId: transactionInfo?.linkSpanId,
+    agentId,
+    spanId,
+    traceId,
+    focusTimestamp,
+    linkTraceId,
+    linkSpanId,
   };
 
   const queryString = getQueryString(queryParams);

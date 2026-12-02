@@ -6,7 +6,6 @@ import {
 } from '@pinpoint-fe/ui/src/constants';
 import { queryFn } from './reactQueryHelper';
 import { convertParamsToQueryString } from '@pinpoint-fe/ui/src/utils';
-import { useInspectorSearchParameters } from '../searchParameters';
 
 const getQueryString = (queryParams: Partial<InspectorAgentStatusTimeline.Parameters>) => {
   if (queryParams.agentId && queryParams.from && queryParams.to) {
@@ -15,12 +14,19 @@ const getQueryString = (queryParams: Partial<InspectorAgentStatusTimeline.Parame
   return '';
 };
 
-export const useGetInspectorAgentStatusTimeline = () => {
-  const { application, dateRange, agentId } = useInspectorSearchParameters();
+export const useGetInspectorAgentStatusTimeline = ({
+  applicationName,
+  agentId,
+  dateRange,
+}: {
+  applicationName?: string;
+  agentId?: string;
+  dateRange: { from: Date; to: Date };
+}) => {
   const from = dateRange.from.getTime();
   const to = dateRange.to.getTime();
   const queryParams = {
-    applicationName: application?.applicationName,
+    applicationName,
     agentId,
     from: calcFrom(from, to),
     to,

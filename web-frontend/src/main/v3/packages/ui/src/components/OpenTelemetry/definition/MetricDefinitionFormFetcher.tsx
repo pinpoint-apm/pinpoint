@@ -104,7 +104,9 @@ export const MetricDefinitionFormFetcher = ({
   const formId = '__metric_definition__';
   const { application } = useOpenTelemetrySearchParameters();
   const applicationName = application?.applicationName || '';
-  const { refetch } = useGetOtlpMetricDefUserDefined();
+  const { refetch } = useGetOtlpMetricDefUserDefined({
+    applicationName: application?.applicationName,
+  });
   const setUserMetricConfig = useSetAtom(userMetricConfigAtom);
   const { t } = useTranslation();
   const metricDefinitionFormSchema = metricDefinitionFormSchemaFactory(t);
@@ -133,7 +135,9 @@ export const MetricDefinitionFormFetcher = ({
         : undefined,
     },
   });
-  const { data: defPropertyData } = useGetOtlpMetricDefProperty();
+  const { data: defPropertyData } = useGetOtlpMetricDefProperty({
+    applicationName: application?.applicationName,
+  });
 
   const [
     metricGroupName,
@@ -292,7 +296,9 @@ export const MetricDefinitionFormFetcher = ({
       }
     },
   });
-  const { data } = useGetOtlpMetricDefUserDefined();
+  const { data } = useGetOtlpMetricDefUserDefined({
+    applicationName: application?.applicationName,
+  });
   const metrics = data?.appMetricDefinitionList;
 
   React.useEffect(() => {

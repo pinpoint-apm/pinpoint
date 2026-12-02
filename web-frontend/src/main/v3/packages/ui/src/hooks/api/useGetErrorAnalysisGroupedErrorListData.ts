@@ -2,7 +2,6 @@ import React from 'react';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { END_POINTS, ErrorAnalysisGroupedErrorList } from '@pinpoint-fe/ui/src/constants';
 import { convertParamsToQueryString, toBasicISOString } from '@pinpoint-fe/ui/src/utils';
-import { useErrorAnalysisSearchParameters } from '../searchParameters';
 import { queryFn } from './reactQueryHelper';
 
 const getQueryString = (queryParams: Partial<ErrorAnalysisGroupedErrorList.Parameters>) => {
@@ -12,11 +11,21 @@ const getQueryString = (queryParams: Partial<ErrorAnalysisGroupedErrorList.Param
   return '';
 };
 
-export const useGetErrorAnalysisGroupedErrorListData = () => {
-  const { application, dateRange, agentId, groupBy } = useErrorAnalysisSearchParameters();
+export interface UseGetErrorAnalysisGroupedErrorListDataProps {
+  applicationName?: string;
+  dateRange: { from: Date; to: Date };
+  agentId?: string;
+  groupBy?: string;
+}
+
+export const useGetErrorAnalysisGroupedErrorListData = ({
+  applicationName,
+  dateRange,
+  agentId,
+  groupBy,
+}: UseGetErrorAnalysisGroupedErrorListDataProps) => {
   const from = toBasicISOString(dateRange.from);
   const to = toBasicISOString(dateRange.to);
-  const applicationName = application?.applicationName;
   const [queryParams, setQueryParams] = React.useState<
     Partial<ErrorAnalysisGroupedErrorList.Parameters>
   >({
@@ -32,13 +41,13 @@ export const useGetErrorAnalysisGroupedErrorListData = () => {
   React.useEffect(() => {
     setQueryParams((prev) => ({
       ...prev,
-      applicationName: application?.applicationName,
+      applicationName,
       from,
       to,
       agentId,
       groupBy,
     }));
-  }, [application?.applicationName, application?.serviceType, from, to, agentId, groupBy]);
+  }, [applicationName, from, to, agentId, groupBy]);
 
   const { data, isLoading, isFetching } =
     useSuspenseQuery<ErrorAnalysisGroupedErrorList.Response | null>({

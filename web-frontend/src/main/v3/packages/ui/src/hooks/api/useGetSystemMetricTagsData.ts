@@ -1,6 +1,5 @@
 import { END_POINTS, SystemMetricTags } from '@pinpoint-fe/ui/src/constants';
 import { convertParamsToQueryString } from '@pinpoint-fe/ui/src/utils';
-import { useSystemMetricSearchParameters } from '../searchParameters';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { queryFn } from './reactQueryHelper';
 
@@ -12,11 +11,10 @@ const getQueryString = (queryParams: Partial<SystemMetricTags.Parameters>) => {
 };
 
 export const useGetSystemMetricTagsData = ({
+  hostGroupName,
+  hostName,
   metricDefinitionId,
-}: {
-  metricDefinitionId: string;
-}) => {
-  const { hostGroupName, hostName } = useSystemMetricSearchParameters();
+}: Partial<SystemMetricTags.Parameters>) => {
   const queryParams = {
     hostGroupName,
     hostName,

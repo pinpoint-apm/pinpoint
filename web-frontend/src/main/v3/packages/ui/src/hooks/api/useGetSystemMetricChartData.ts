@@ -1,6 +1,5 @@
 import { END_POINTS, SystemMetricChart } from '@pinpoint-fe/ui/src/constants';
 import { convertParamsToQueryString, toBasicISOString } from '@pinpoint-fe/ui/src/utils';
-import { useSystemMetricSearchParameters } from '../searchParameters';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { queryFn } from './reactQueryHelper';
 
@@ -19,16 +18,23 @@ const getQueryString = (queryParams: Partial<SystemMetricChart.Parameters>, tagG
   return '';
 };
 
-export const useGetSystemMetricChartData = ({
-  metricDefinitionId,
-  tagGroup,
-  tags,
-}: {
+export interface UseGetSystemMetricChartDataProps {
+  hostGroupName?: string;
+  hostName?: string;
+  dateRange: { from: Date; to: Date };
   metricDefinitionId: string;
   tagGroup?: boolean;
   tags?: string;
-}) => {
-  const { hostGroupName, hostName, dateRange } = useSystemMetricSearchParameters();
+}
+
+export const useGetSystemMetricChartData = ({
+  hostGroupName,
+  hostName,
+  dateRange,
+  metricDefinitionId,
+  tagGroup,
+  tags,
+}: UseGetSystemMetricChartDataProps) => {
   const from = toBasicISOString(dateRange.from);
   const to = toBasicISOString(dateRange.to);
   const queryParams = {

@@ -1,7 +1,10 @@
 import React from 'react';
 import Fuse from 'fuse.js';
 import { RxCheck } from 'react-icons/rx';
-import { useGetSystemMetricHostData } from '@pinpoint-fe/ui/src/hooks';
+import {
+  useGetSystemMetricHostData,
+  useSystemMetricSearchParameters,
+} from '@pinpoint-fe/ui/src/hooks';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../ui';
 import { cn } from '../../lib';
 
@@ -21,7 +24,8 @@ export const HostListFetcher = ({
   onClickHost,
   style,
 }: HostListFetcherProps) => {
-  const { data } = useGetSystemMetricHostData();
+  const { hostGroupName } = useSystemMetricSearchParameters();
+  const { data } = useGetSystemMetricHostData({ hostGroupName });
   const fuzzySearch = React.useMemo(() => {
     return new Fuse(data || [], {
       threshold: 0.3,

@@ -26,13 +26,16 @@ export const ServerMapFetcher = ({ shouldPoll, ...props }: ServerMapFetcherProps
   const setDataAtom = useSetAtom(serverMapDataAtom);
   const setCurrentServer = useSetAtom(currentServerAtom);
   const setServerMapCurrentTarget = useSetAtom(serverMapCurrentTargetAtom);
-  const { application } = useServerMapSearchParameters();
+  const { application, dateRange, queryOption } = useServerMapSearchParameters();
   const experimentalOption = useExperimentals();
   const useStatisticsAgentState = experimentalOption.statisticsAgentState.value || true;
 
   const { data, isLoading, error } = useGetServerMapDataV2({
     shouldPoll: !!shouldPoll,
     useStatisticsAgentState,
+    application,
+    dateRange,
+    queryOption,
   });
   const { t } = useTranslation();
 

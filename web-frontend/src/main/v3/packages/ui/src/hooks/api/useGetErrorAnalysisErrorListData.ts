@@ -1,7 +1,6 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { END_POINTS, ErrorAnalysisErrorList } from '@pinpoint-fe/ui/src/constants';
 import { convertParamsToQueryString, toBasicISOString } from '@pinpoint-fe/ui/src/utils';
-import { useErrorAnalysisSearchParameters } from '../searchParameters';
 import { queryFn } from './reactQueryHelper';
 
 const getQueryString = (queryParams: Partial<ErrorAnalysisErrorList.Parameters>) => {
@@ -11,19 +10,25 @@ const getQueryString = (queryParams: Partial<ErrorAnalysisErrorList.Parameters>)
   return '';
 };
 
-export const useGetErrorAnalysisErrorListData = ({
-  orderBy,
-  isDesc,
-  count,
-}: {
+export interface UseGetErrorAnalysisErrorListDataProps {
+  applicationName?: string;
+  dateRange: { from: Date; to: Date };
+  agentId?: string;
   orderBy?: string;
   isDesc?: boolean;
   count?: number;
-}) => {
-  const { application, dateRange, agentId } = useErrorAnalysisSearchParameters();
+}
+
+export const useGetErrorAnalysisErrorListData = ({
+  applicationName,
+  dateRange,
+  agentId,
+  orderBy,
+  isDesc,
+  count,
+}: UseGetErrorAnalysisErrorListDataProps) => {
   const from = toBasicISOString(dateRange.from);
   const to = toBasicISOString(dateRange.to);
-  const applicationName = application?.applicationName;
   const queryParams = {
     applicationName,
     from,

@@ -1,7 +1,11 @@
 import React from 'react';
 import { Row } from '@tanstack/react-table';
 import { ErrorAnalysisErrorList } from '@pinpoint-fe/ui/src/constants';
-import { useGetErrorAnalysisErrorListData, useTimezone } from '@pinpoint-fe/ui/src/hooks';
+import {
+  useErrorAnalysisSearchParameters,
+  useGetErrorAnalysisErrorListData,
+  useTimezone,
+} from '@pinpoint-fe/ui/src/hooks';
 import { DataTable, DataTableCountOfRows } from '../../DataTable';
 import { errorTableColumns } from './errorAnalysisTableColumns';
 import { cn } from '../../../lib';
@@ -20,7 +24,11 @@ export const ErrorAnalysisTableFetcher = ({
   const [orderBy, setOrderBy] = React.useState<string>();
   const [isDesc, setIsDesc] = React.useState<boolean>();
   const [timezone] = useTimezone();
+  const { application, dateRange, agentId } = useErrorAnalysisSearchParameters();
   const { data } = useGetErrorAnalysisErrorListData({
+    applicationName: application?.applicationName,
+    dateRange,
+    agentId,
     orderBy,
     isDesc,
     count,

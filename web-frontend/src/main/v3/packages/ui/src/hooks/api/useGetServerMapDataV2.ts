@@ -1,7 +1,6 @@
 import React from 'react';
 import { GetServerMap, END_POINTS } from '@pinpoint-fe/ui/src/constants';
 import { convertParamsToQueryString, toBasicISOString } from '@pinpoint-fe/ui/src/utils';
-import { useServerMapSearchParameters } from '../searchParameters';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { queryFn } from './reactQueryHelper';
 
@@ -19,14 +18,26 @@ const getQueryString = (queryParams: Partial<GetServerMap.Parameters>) => {
   return '';
 };
 
+export interface UseGetServerMapDataV2Props {
+  shouldPoll: boolean;
+  useStatisticsAgentState?: boolean;
+  application?: { applicationName?: string; serviceType?: string } | null;
+  dateRange: { from: Date; to: Date };
+  queryOption: {
+    inbound: number;
+    outbound: number;
+    wasOnly?: boolean;
+    bidirectional?: boolean;
+  };
+}
+
 export const useGetServerMapDataV2 = ({
   shouldPoll = false,
   useStatisticsAgentState,
-}: {
-  shouldPoll: boolean;
-  useStatisticsAgentState?: boolean;
-}) => {
-  const { dateRange, search, application, queryOption } = useServerMapSearchParameters();
+  application,
+  dateRange,
+  queryOption,
+}: UseGetServerMapDataV2Props) => {
   const from = toBasicISOString(dateRange.from);
   const to = toBasicISOString(dateRange.to);
 
@@ -61,7 +72,10 @@ export const useGetServerMapDataV2 = ({
     application?.serviceType,
     from,
     to,
-    search,
+    queryOption.inbound,
+    queryOption.outbound,
+    queryOption.wasOnly,
+    queryOption.bidirectional,
     useStatisticsAgentState,
   ]);
 
