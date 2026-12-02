@@ -64,7 +64,7 @@ public class BatchModuleTest {
     // BatchJobLauncher looks these up by name at cron time, so a mismatch would not fail at startup
     @Test
     public void launchedJobsAreRegistered() throws Exception {
-        List<String> jobNames = List.of("alarmJob", "uriAlarmJob", "agentCountJob", CleanupAgentAndApplicationJobConfig.JOB_NAME, BatchMetaCleanupJobConfig.JOB_NAME);
+        List<String> jobNames = List.of("alarmJob", "agentCountJob", CleanupAgentAndApplicationJobConfig.JOB_NAME, BatchMetaCleanupJobConfig.JOB_NAME);
         for (String jobName : jobNames) {
             assertThat(jobRegistry.getJob(jobName).getName()).isEqualTo(jobName);
         }

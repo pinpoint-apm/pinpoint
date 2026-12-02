@@ -51,12 +51,6 @@
         WHERE rule_id = #{ruleId};
     </select>
 
-    <select id="selectWebhookByPinotAlarmRuleId" resultType="Webhook">
-        SELECT webhook.*, webhook.application_id AS application_name FROM webhook
-        JOIN pinot_webhook_send ON webhook.webhook_id = pinot_webhook_send.webhook_id
-        WHERE rule_id = #{ruleId};
-    </select>
-
     <select id="selectWebhook" resultType="Webhook">
         SELECT *, application_id AS application_name FROM webhook
         WHERE webhook_id = #{webhookId};

@@ -83,7 +83,6 @@ import java.util.List;
         WebHbaseModule.class,
         RestTemplateConfiguration.class,
         UserModule.class,
-        UriStatAlarmConfiguration.class,
         AlarmSenderConfiguration.class,
         CommonCacheManagerConfiguration.class
 })

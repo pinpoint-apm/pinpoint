@@ -17,7 +17,6 @@ package com.navercorp.pinpoint.batch.alarm.sender;
 
 import com.navercorp.pinpoint.batch.alarm.AlarmSenderProperties;
 import com.navercorp.pinpoint.batch.alarm.checker.AlarmCheckerInterface;
-import com.navercorp.pinpoint.batch.alarm.checker.PinotAlarmCheckerInterface;
 import com.navercorp.pinpoint.user.service.UserGroupService;
 import jakarta.mail.Message;
 import jakarta.mail.MessagingException;
@@ -106,30 +105,6 @@ public class SpringSmtpMailSender implements MailSender, InitializingBean {
         message.setSubject(subject);
         message.setContent(mailTemplate.createBody(), "text/html");
         return message;
-    }
-
-    @Override
-    public void sendEmail(PinotAlarmCheckerInterface checker, int index) {
-        String userGroupId = checker.getUserGroupId(index);
-        List<String> receivers = userGroupService.selectEmailOfMember(userGroupId);
-        if (receivers.isEmpty()) {
-            return;
-        }
-
-        try {
-            PinotAlarmMailTemplate mailTemplate = new PinotAlarmMailTemplate(pinpointUrl, batchEnv, checker, index);
-            MimeMessage message = springMailSender.createMimeMessage();
-            message.setFrom(senderEmailAddress);
-            message.setRecipients(Message.RecipientType.TO, getReceivers(receivers));
-
-            final String subject = mailTemplate.createSubject();
-            message.setSubject(subject);
-            message.setContent(mailTemplate.createBody(), "text/html");
-            springMailSender.send(message);
-            logger.info("send email : {}", subject);
-        } catch (Exception e) {
-            logger.error("can't send alarm email. {}", checker.toString(), e);
-        }
     }
 
     private InternetAddress[] getReceivers(List<String> receivers) {

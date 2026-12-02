@@ -16,8 +16,6 @@
 package com.navercorp.pinpoint.batch.alarm.sender;
 
 import com.navercorp.pinpoint.batch.alarm.checker.AlarmCheckerInterface;
-import com.navercorp.pinpoint.batch.alarm.checker.PinotAlarmCheckerInterface;
-import com.navercorp.pinpoint.batch.alarm.vo.sender.payload.PinotAlarmWebhookPayload;
 import com.navercorp.pinpoint.batch.alarm.vo.sender.payload.WebhookPayload;
 import com.navercorp.pinpoint.web.webhook.model.Webhook;
 import com.navercorp.pinpoint.web.webhook.service.WebhookService;
@@ -61,16 +59,6 @@ public class WebhookSenderImpl implements WebhookSender {
         WebhookPayload webhookPayload = webhookPayloadFactory.newPayload(checker, sequenceCount);
 
         List<Webhook> webhookSendInfoList = webhookService.selectWebhookByRuleId(checker.getRuleId());
-
-        sendWebhooks(webhookPayload, webhookSendInfoList, checker);
-        logger.info("Finished sending webhooks for checker : {}", checker);
-    }
-
-    @Override
-    public void sendWebhook(PinotAlarmCheckerInterface checker, int index) {
-        PinotAlarmWebhookPayload webhookPayload = webhookPayloadFactory.newPayload(checker, index);
-
-        List<Webhook> webhookSendInfoList = webhookService.selectWebhookByPinotAlarmRuleId(checker.getRuleId(index));
 
         sendWebhooks(webhookPayload, webhookSendInfoList, checker);
         logger.info("Finished sending webhooks for checker : {}", checker);

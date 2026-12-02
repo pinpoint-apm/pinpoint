@@ -16,7 +16,6 @@
 package com.navercorp.pinpoint.batch.alarm;
 
 import com.navercorp.pinpoint.batch.alarm.checker.AlarmCheckerInterface;
-import com.navercorp.pinpoint.batch.alarm.checker.PinotAlarmCheckerInterface;
 import com.navercorp.pinpoint.batch.alarm.sender.EmptySmsSender;
 import com.navercorp.pinpoint.batch.alarm.sender.MailSender;
 import com.navercorp.pinpoint.batch.alarm.sender.SmsSender;
@@ -57,20 +56,5 @@ public class DefaultAlarmMessageSender implements AlarmMessageSender {
     @Override
     public void sendWebhook(AlarmCheckerInterface checker, int sequenceCount) {
         webhookSender.sendWebhook(checker, sequenceCount);
-    }
-
-    @Override
-    public void sendSms(PinotAlarmCheckerInterface<? extends Number> checker, int index) {
-        this.smsSender.sendSms(checker, index);
-    }
-
-    @Override
-    public void sendEmail(PinotAlarmCheckerInterface<? extends Number> checker, int index) {
-        this.mailSender.sendEmail(checker, index);
-    }
-
-    @Override
-    public void sendWebhook(PinotAlarmCheckerInterface<? extends Number> checker, int index) {
-        webhookSender.sendWebhook(checker, index);
     }
 }
