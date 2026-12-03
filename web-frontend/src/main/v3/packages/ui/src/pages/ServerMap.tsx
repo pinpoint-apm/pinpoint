@@ -10,6 +10,7 @@ import {
   findNodeOrSubNodeOfApplication,
   getFormattedDateRange,
   getRealtimePath,
+  withServiceGroupChildren,
 } from '@pinpoint-fe/ui/src/utils';
 import { useConfiguration, useServerMapSearchParameters } from '@pinpoint-fe/ui/src/hooks';
 import { useServerMapCurrentTarget } from '@pinpoint-fe/ui/src/hooks/serverMap';
@@ -17,6 +18,7 @@ import {
   serverMapDataAtom,
   serverMapCurrentTargetAtom,
   serverMapFocusNodeIdAtom,
+  currentServerAtom,
   CurrentTarget,
 } from '@pinpoint-fe/ui/src/atoms';
 import {
@@ -99,6 +101,7 @@ export const ServerMapPage = ({
     useServerMapSearchParameters();
   const setServerMapCurrentTarget = useSetAtom(serverMapCurrentTargetAtom);
   const setServerMapFocusNodeId = useSetAtom(serverMapFocusNodeIdAtom);
+  const setCurrentServer = useSetAtom(currentServerAtom);
   // 이전 경로에서 고른 선택은 이 map에서 살려 두지 않는다. 아톰을 그대로 읽으면 (merged 노드처럼
   // `nodes`를 들고 있는 선택은) 아래 effect가 그것을 그대로 유지하며 지금 경로로 도장을 다시
   // 찍어, 이 map에 없는 노드가 선택된 상태가 된다. 그러면 조회 대상이 없는데도 우측 패널이
@@ -153,6 +156,30 @@ export const ServerMapPage = ({
     };
   }, []);
 
+  /**
+   * 처음 들어왔을 때의 선택. 기준 application이 있는 map(DEFAULT)은 그 노드, 없는 map(비DEFAULT
+   * servicemap)이나 map에 그 노드가 없으면 아무것도 고르지 않는다(우측 패널은 노드를 고르라는 안내).
+   */
+  const getBaseNodeTarget = (mapData: typeof serverMapData): CurrentTarget | undefined => {
+    // key 형식이 map API마다 다르므로(servermap 2단, servicemap 3단) 형식에 무관한 매처를 쓴다.
+    const applicationInfo = findNodeOfApplication(
+      mapData?.applicationMapData?.nodeDataArray as GetServerMap.NodeData[] | undefined,
+      application,
+    );
+
+    if (!applicationInfo) {
+      return undefined;
+    }
+
+    const { applicationName, serviceType } = applicationInfo;
+    return {
+      applicationName,
+      serviceType,
+      imgPath: getServerImagePath({ applicationName, serviceType }),
+      type: 'node',
+    };
+  };
+
   React.useEffect(() => {
     setShowFilter(false);
 
@@ -161,38 +188,34 @@ export const ServerMapPage = ({
       serverMapData?.applicationMapData?.nodeDataArray &&
       serverMapData?.applicationMapData?.nodeDataArray.length
     ) {
-      let currentTarget: CurrentTarget;
+      // service group의 자식(팝업에서 고른 노드, 펼친 group 안에서 클릭한 노드)도 선택 대상이므로
+      // 자식까지 펼쳐서 찾는다. 최상위만 보면 그대로 있는 자식 선택도 사라진 것으로 판단한다.
+      const nodes = withServiceGroupChildren(
+        serverMapData.applicationMapData.nodeDataArray as GetServerMap.NodeData[],
+      );
+      const links = withServiceGroupChildren(
+        serverMapData.applicationMapData.linkDataArray as GetServerMap.LinkData[],
+      );
+      const hasNode = (id?: string) => nodes.some((node) => node.key === id || node.nodeKey === id);
+      const hasLink = (id?: string) => links.some((link) => link.key === id || link.linkKey === id);
+      // merged 묶음의 id는 그래프가 만든 합성값이라 응답에 없다. 묶인 노드/링크가 모두 남아 있을
+      // 때만 유지한다 — 하나라도 사라졌으면 그것을 조회하는 요청이 나간다.
+      const isMergedTargetIncluded =
+        !!(serverMapCurrentTarget?.nodes || serverMapCurrentTarget?.edges) &&
+        (serverMapCurrentTarget.nodes ?? []).every((node) => hasNode(node.id)) &&
+        (serverMapCurrentTarget.edges ?? []).every((edge) => hasLink(edge.id));
       const isTargetIncluded =
-        serverMapCurrentTarget &&
-        ((serverMapData.applicationMapData.nodeDataArray as GetServerMap.NodeData[]).some(
-          (node) =>
-            node.key === serverMapCurrentTarget.id || node.nodeKey === serverMapCurrentTarget.id,
-        ) ||
-          (serverMapData.applicationMapData.linkDataArray as GetServerMap.LinkData[]).some(
-            (link) =>
-              link.key === serverMapCurrentTarget.id || link.linkKey === serverMapCurrentTarget.id,
-          ));
+        !!serverMapCurrentTarget &&
+        (hasNode(serverMapCurrentTarget.id) ||
+          hasLink(serverMapCurrentTarget.id) ||
+          isMergedTargetIncluded);
 
-      if (isTargetIncluded || serverMapCurrentTarget?.nodes || serverMapCurrentTarget?.edges) {
-        currentTarget = serverMapCurrentTarget;
-        setServerMapCurrentTarget(currentTarget);
+      if (isTargetIncluded) {
+        setServerMapCurrentTarget(serverMapCurrentTarget);
       } else {
-        // key 형식이 map API마다 다르므로(servermap 2단, servicemap 3단) 형식에 무관한 매처를 쓴다.
-        const applicationInfo = findNodeOfApplication(
-          serverMapData.applicationMapData.nodeDataArray as GetServerMap.NodeData[],
-          application,
-        );
-
-        if (applicationInfo) {
-          const { applicationName, serviceType } = applicationInfo;
-          currentTarget = {
-            applicationName,
-            serviceType,
-            imgPath: getServerImagePath({ applicationName, serviceType }),
-            type: 'node',
-          };
-          setServerMapCurrentTarget(currentTarget);
-        }
+        // 고른 노드가 이 map에 없으면(조회 구간을 바꿔 사라진 경우 등) 기준 노드로 되돌린다.
+        // 이전 선택을 남겨 두면 응답에 없는 노드의 표시용 필드로 통계를 조회해 400이 난다(이슈 #11316).
+        setServerMapCurrentTarget(getBaseNodeTarget(serverMapData));
       }
     } else {
       setServerMapCurrentTarget(undefined);
@@ -238,6 +261,18 @@ export const ServerMapPage = ({
       if (isRealtime) {
         navigate(`${getRealtimePagePath(application!)}`);
       } else {
+        // 조회 구간을 바꾸면 고른 노드를 놓고 처음 들어온 상태(기준 노드 / 선택 없음)로 돌린다.
+        // 새 구간의 map에는 그 노드가 없을 수 있는데, 남겨 두면 새 map이 오기 전에 우측 패널이 그
+        // 노드로 새 구간을 조회한다(이슈 #11316). URL을 보는 effect에서 바꾸면 한 박자 늦어
+        // 패널(자식)의 조회가 먼저 나가므로, 이동하기 전에 바꿔 같은 렌더에 반영되게 한다.
+        if (
+          formattedDate?.from !== searchParameters.from ||
+          formattedDate?.to !== searchParameters.to
+        ) {
+          setServerMapCurrentTarget(getBaseNodeTarget(serverMapData));
+          setCurrentServer(undefined);
+        }
+
         navigate(
           `${getPagePath(application!)}?${convertParamsToQueryString({
             ...formattedDate,
@@ -246,7 +281,16 @@ export const ServerMapPage = ({
         );
       }
     }) as DatetimePickerChangeHandler,
-    [application?.applicationName, queryOption, getPagePath, getRealtimePagePath],
+    [
+      application?.applicationName,
+      application?.serviceType,
+      queryOption,
+      getPagePath,
+      getRealtimePagePath,
+      searchParameters.from,
+      searchParameters.to,
+      serverMapData,
+    ],
   );
 
   const initPage = () => {
