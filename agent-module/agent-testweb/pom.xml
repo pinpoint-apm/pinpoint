@@ -18,20 +18,44 @@
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/maven-v4_0_0.xsd">
     <modelVersion>4.0.0</modelVersion>
-    <parent>
-        <groupId>com.navercorp.pinpoint</groupId>
-        <artifactId>pinpoint-agent-module</artifactId>
-        <version>4.1.0-SNAPSHOT</version>
-    </parent>
 
+    <!-- No parent on purpose: the testwebs must not inherit the dependency management of the pinpoint root pom,
+         which pins library versions for the Spring Boot 4 based server modules. -->
+    <!-- The version is not inherited, so it must be changed together with the pinpoint version on every release.
+         'versions:set' skips the testwebs unless -DprocessAllModules=true is given. -->
+    <groupId>com.navercorp.pinpoint</groupId>
     <artifactId>pinpoint-agent-testweb</artifactId>
+    <version>4.1.0-SNAPSHOT</version>
     <packaging>pom</packaging>
 
+    <modules>
+        <module>agent-testweb-commons</module>
+        <module>spring-boot2</module>
+        <module>spring-boot3</module>
+        <module>spring-boot4</module>
+        <module>vertx-3-plugin-testweb</module>
+        <module>vertx-4-plugin-testweb</module>
+        <module>undertow-plugin-testweb</module>
+        <module>jetty-plugin-testweb</module>
+        <module>jetty12-plugin-testweb</module>
+        <module>kafka-streams-testweb</module>
+        <module>ktor-plugin-testweb</module>
+        <module>closed-module-testlib</module>
+        <module>quarkus-opentelemetry-testweb</module>
+    </modules>
+
     <properties>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+
         <jdk.version>1.8</jdk.version>
         <jdk.home>${env.JAVA_8_HOME}</jdk.home>
+        <maven.compiler.source>${jdk.version}</maven.compiler.source>
+        <maven.compiler.target>${jdk.version}</maven.compiler.target>
+        <maven.compiler.executable>${jdk.home}/bin/javac</maven.compiler.executable>
 
         <spring-boot-build-skip>false</spring-boot-build-skip>
+        <spring-boot-maven-plugin.attatch>false</spring-boot-maven-plugin.attatch>
 
         <pinpoint.agent.profile>local</pinpoint.agent.profile>
         <pinpoint.agent.sampling-rate>1</pinpoint.agent.sampling-rate>
@@ -48,107 +72,36 @@
         </pinpoint.agent.default.jvmargument>
         <pinpoint.agent.jvmargument>${pinpoint.agent.default.jvmargument}</pinpoint.agent.jvmargument>
 
-        <spring-boot.version>${spring-boot2.version}</spring-boot.version>
-        <spring.version>${spring5.version}</spring.version>
-        <spring-cloud.version>${spring-cloud3.version}</spring-cloud.version>
+        <plugin.compiler.version>3.15.0</plugin.compiler.version>
+        <plugin.resources.version>3.5.0</plugin.resources.version>
+        <plugin.jar.version>3.5.0</plugin.jar.version>
+        <plugin.surefire.version>3.5.5</plugin.surefire.version>
+        <plugin.shade.version>3.6.2</plugin.shade.version>
+        <exec-maven-plugin.version>3.6.2</exec-maven-plugin.version>
+        <plugin.protobuf.version>0.6.1</plugin.protobuf.version>
+        <plugin.jacoco.version>0.8.12</plugin.jacoco.version>
 
-        <!-- springdoc 1.x is the last line for Spring Boot 2 / Java 8; 2.x targets Spring Boot 3 -->
-        <testweb.springdoc.version>1.8.0</testweb.springdoc.version>
-        <testweb.springdoc3.version>2.9.1</testweb.springdoc3.version>
-        <!-- raise the swagger-core pulled in by springdoc 1.x to the version used by springdoc 2.9.x -->
-        <testweb.swagger-core.version>2.2.55</testweb.swagger-core.version>
+        <testcontainers.version>2.0.5</testcontainers.version>
+
+        <!-- Kotlin versions shared by several testwebs; the version of the library under test is declared by each testweb -->
+        <testweb.kotlin1.version>1.9.25</testweb.kotlin1.version>
+        <testweb.kotlin2.version>2.3.21</testweb.kotlin2.version>
+        <testweb.kotlinx-coroutines.version>1.7.3</testweb.kotlinx-coroutines.version>
     </properties>
-
-    <modules>
-        <module>agent-testweb-commons</module>
-        <module>agentsdk-async-testweb</module>
-        <module>thread-plugin-testweb</module>
-        <module>paho-mqtt-plugin-testweb</module>
-        <module>reactor-netty-plugin-testweb</module>
-        <module>rocketmq-plugin-testweb</module>
-        <module>activemq-plugin-testweb</module>
-        <module>rabbitmq-plugin-testweb</module>
-        <module>dubbo-plugin-testweb</module>
-        <module>spring-cloud-gateway-plugin-testweb</module>
-        <module>spring-webflux-plugin-testweb</module>
-        <module>spring-boot2-plugin-testweb</module>
-        <module>jdk-http-plugin-testweb</module>
-        <module>jdk-httpclient-plugin-testweb</module>
-        <module>vertx-3-plugin-testweb</module>
-        <module>vertx-4-plugin-testweb</module>
-        <module>mongodb-plugin-testweb</module>
-        <module>mongodb-reactive-plugin-testweb</module>
-        <module>reactor-plugin-testweb</module>
-        <module>thrift-plugin-testweb</module>
-        <module>elasticsearch-plugin-testweb</module>
-        <module>elasticsearch-8-plugin-testweb</module>
-        <module>postgresql-plugin-testweb</module>
-        <module>undertow-plugin-testweb</module>
-        <module>redis-lettuce-plugin-testweb</module>
-        <module>jetty-plugin-testweb</module>
-        <module>spring-data-r2dbc-plugin-testweb</module>
-        <module>httpclient5-plugin-testweb</module>
-        <module>httpclient4-plugin-testweb</module>
-        <module>kafka-plugin-testweb</module>
-        <module>kafka-4-plugin-testweb</module>
-        <module>kafka-streams-testweb</module>
-        <module>cassandra3-plugin-testweb</module>
-        <module>cassandra4-plugin-testweb</module>
-        <module>agent-proxy-plugin-testweb</module>
-        <module>ning-asynchttpclient-plugin-testweb</module>
-        <module>okhttp-plugin-testweb</module>
-        <module>okhttp5-plugin-testweb</module>
-        <module>grpc-plugin-testweb</module>
-        <module>resilience4j-plugin-testweb</module>
-        <module>ktor-plugin-testweb</module>
-        <module>closed-module-testweb</module>
-        <module>closed-module-testlib</module>
-        <module>mariadb-jdbc-plugin-testweb</module>
-        <module>arcus-plugin-testweb</module>
-        <module>mysql-jdbc-plugin-testweb</module>
-        <module>spring-restclient-plugin-testweb</module>
-        <module>pulsar-plugin-testweb</module>
-        <module>spring-kafka-plugin-testweb</module>
-        <module>spring-kafka-4-plugin-testweb</module>
-        <module>aws-sdk-s3-plugin-testweb</module>
-        <module>db2-jdbc-plugin-testweb</module>
-        <module>spring-boot3-testweb</module>
-        <module>spring-boot3-webflux-plugin-testweb</module>
-        <module>spring-boot3-micrometer-tracing-testweb</module>
-        <module>spring-boot3-otel-starter-testweb</module>
-        <module>jetty12-plugin-testweb</module>
-        <module>spring-boot4-plugin-testweb</module>
-        <module>spring-boot4-webflux-plugin-testweb</module>
-        <module>spring-boot4-opentelemetry-testweb</module>
-        <module>quarkus-opentelemetry-testweb</module>
-    </modules>
 
     <dependencyManagement>
         <dependencies>
             <dependency>
+                <groupId>org.testcontainers</groupId>
+                <artifactId>testcontainers-bom</artifactId>
+                <version>${testcontainers.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
                 <groupId>com.navercorp.pinpoint</groupId>
                 <artifactId>pinpoint-agent-testweb-commons</artifactId>
                 <version>${project.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>org.springdoc</groupId>
-                <artifactId>springdoc-openapi-ui</artifactId>
-                <version>${testweb.springdoc.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>org.springdoc</groupId>
-                <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
-                <version>${testweb.springdoc3.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>org.springdoc</groupId>
-                <artifactId>springdoc-openapi-starter-webflux-ui</artifactId>
-                <version>${testweb.springdoc3.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>io.swagger.core.v3</groupId>
-                <artifactId>swagger-core</artifactId>
-                <version>${testweb.swagger-core.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>
@@ -157,8 +110,51 @@
         <pluginManagement>
             <plugins>
                 <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-compiler-plugin</artifactId>
+                    <version>${plugin.compiler.version}</version>
+                    <configuration>
+                        <fork>true</fork>
+                        <debug>true</debug>
+                        <parameters>true</parameters>
+                    </configuration>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-resources-plugin</artifactId>
+                    <version>${plugin.resources.version}</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-jar-plugin</artifactId>
+                    <version>${plugin.jar.version}</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-surefire-plugin</artifactId>
+                    <version>${plugin.surefire.version}</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-shade-plugin</artifactId>
+                    <version>${plugin.shade.version}</version>
+                    <configuration>
+                        <createDependencyReducedPom>false</createDependencyReducedPom>
+                    </configuration>
+                </plugin>
+                <!-- The build of the repository runs jacoco:report on every module. The testwebs are not measured. -->
+                <plugin>
+                    <groupId>org.jacoco</groupId>
+                    <artifactId>jacoco-maven-plugin</artifactId>
+                    <version>${plugin.jacoco.version}</version>
+                    <configuration>
+                        <skip>true</skip>
+                    </configuration>
+                </plugin>
+                <plugin>
                     <groupId>org.springframework.boot</groupId>
                     <artifactId>spring-boot-maven-plugin</artifactId>
+                    <version>${spring-boot.version}</version>
                     <configuration>
                         <skip>${spring-boot-build-skip}</skip>
                         <executable>true</executable>
@@ -166,10 +162,14 @@
                         <classifier>exec</classifier>
                         <jvmArguments>${pinpoint.agent.jvmargument}</jvmArguments>
                         <agents>${maven.multiModuleProjectDirectory}/agent-module/agent/target/pinpoint-agent-${project.version}/pinpoint-bootstrap.jar</agents>
-
-                        <commandlineArguments>
-                        </commandlineArguments>
                     </configuration>
+                    <executions>
+                        <execution>
+                            <goals>
+                                <goal>repackage</goal>
+                            </goals>
+                        </execution>
+                    </executions>
                 </plugin>
             </plugins>
         </pluginManagement>

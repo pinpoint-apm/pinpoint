@@ -5,7 +5,7 @@ Pinpoint-agent sample app
 [Install pinpoint](../doc/installation.md#quick-overview-of-installation) and start [pinpoint-web](../web/README.md) and [pinpoint-collector](../collector/README.md)
 
 ## Sample App
-[ThreadPlugin-Test](thread-plugin-testweb/README.md)
+[ThreadPlugin-Test](spring-boot2/thread-plugin-testweb/README.md)
 
 ## Using CLI
 The sample apps attach `agent-module/agent/target/pinpoint-agent-<version>/pinpoint-bootstrap.jar`, so build the agent

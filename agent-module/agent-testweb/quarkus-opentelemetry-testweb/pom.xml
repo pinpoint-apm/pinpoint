@@ -21,6 +21,7 @@
         <!-- OTel SDK app: the pinpoint agent must NOT be attached (duplicate instrumentation).
              Reused as the packaging switch: -Dspring-boot-build-skip=false runs the quarkus build (target/quarkus-app). -->
         <spring-boot-build-skip>true</spring-boot-build-skip>
+        <brotli4j.version>1.24.0</brotli4j.version>
     </properties>
 
     <dependencyManagement>
