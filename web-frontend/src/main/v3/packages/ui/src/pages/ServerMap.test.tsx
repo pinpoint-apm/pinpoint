@@ -19,6 +19,13 @@ import { ServerMapPage } from './ServerMap';
  * map과 우측 패널은 각자 테스트가 있으므로 표지로 바꾸고, 페이지가 세운 선택만 본다.
  */
 
+/** 날짜 선택기가 부르는 onChange. 테스트가 조회 구간을 바꾸는 데 쓴다. */
+const datePicker = vi.hoisted(() => ({
+  onChange: undefined as
+    | ((state: { formattedDates?: { from: string; to: string }; isRealtime?: boolean }) => void)
+    | undefined,
+}));
+
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
@@ -26,7 +33,10 @@ vi.mock('react-i18next', () => ({
 // 루트 barrel은 패키지 전체(cytoscape, echarts …)를 끌어온다. 이 테스트에는 필요 없다.
 vi.mock('@pinpoint-fe/ui', () => ({
   MainHeader: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  DatetimePicker: () => null,
+  DatetimePicker: ({ onChange }: { onChange: typeof datePicker.onChange }) => {
+    datePicker.onChange = onChange;
+    return null;
+  },
   FilterWizard: () => null,
   HelpPopover: () => null,
   ApplicationCombinedList: () => null,
@@ -93,7 +103,11 @@ const Probe = () => {
   );
 };
 
-const renderPage = (path: string, initialData?: GetServerMap.Response) => {
+const renderPage = (
+  path: string,
+  initialData?: GetServerMap.Response,
+  { requiresApplication = false }: { requiresApplication?: boolean } = {},
+) => {
   const store = createStore();
   store.set(serverMapDataAtom, initialData);
 
@@ -102,7 +116,7 @@ const renderPage = (path: string, initialData?: GetServerMap.Response) => {
       <MemoryRouter initialEntries={[path]}>
         <ServerMapPage
           MapView={FakeMapView as never}
-          requiresApplication={false}
+          requiresApplication={requiresApplication}
           serviceName={SERVICE}
           getPagePath={(application, queryParams) =>
             getServiceMapPath(SERVICE, application, queryParams)
@@ -112,6 +126,8 @@ const renderPage = (path: string, initialData?: GetServerMap.Response) => {
       </MemoryRouter>
     </Provider>,
   );
+
+  return store;
 };
 
 const currentTarget = () => {
@@ -201,5 +217,156 @@ describe('ServerMapPage without a base application', () => {
     act(() => deliver(mapOf([appNode(`${SERVICE}^b-1^TOMCAT`, 'b-1')])));
 
     expect(currentTarget()).toBeUndefined();
+  });
+});
+
+/**
+ * 조회 구간을 바꾸면 map이 다시 오는데, 고른 노드가 새 map에 없을 수 있다. 그 선택을 남겨 두면
+ * 응답에 없는 노드를 표시용 필드로 조회해 `/histogram/statistics`가 400을 받는다. (이슈 #11316)
+ */
+describe('ServerMapPage when a new map arrives', () => {
+  const a1 = appNode(`${SERVICE}^a-1^TOMCAT`, 'a-1');
+  const s3 = appNode(`${SERVICE}^S3^S3`, 'S3', 'S3');
+  const clickNode = (store: ReturnType<typeof createStore>, node: GetServerMap.NodeData) =>
+    act(() =>
+      store.set(serverMapCurrentTargetAtom, {
+        id: node.key,
+        applicationName: node.applicationName,
+        serviceType: node.serviceType,
+        type: 'node',
+      }),
+    );
+
+  test('selects the base node again when the clicked node is gone', () => {
+    const store = renderPage(`/serviceMap/${SERVICE}/a-1@TOMCAT?${PERIOD}`, undefined, {
+      requiresApplication: true,
+    });
+    act(() => deliver(mapOf([a1, s3])));
+    clickNode(store, s3);
+
+    act(() => deliver(mapOf([a1])));
+
+    expect(currentTarget()).toMatchObject({
+      applicationName: 'a-1',
+      serviceType: 'TOMCAT',
+      type: 'node',
+    });
+  });
+
+  test('clears the selection when the clicked node is gone and the map has no base node', () => {
+    const store = renderPage(`/serviceMap/${SERVICE}?${PERIOD}`);
+    act(() => deliver(mapOf([a1, s3])));
+    clickNode(store, s3);
+
+    act(() => deliver(mapOf([a1])));
+
+    expect(currentTarget()).toBeUndefined();
+  });
+
+  test('keeps the clicked node when it is still there', () => {
+    const store = renderPage(`/serviceMap/${SERVICE}?${PERIOD}`);
+    act(() => deliver(mapOf([a1, s3])));
+    clickNode(store, s3);
+
+    act(() => deliver(mapOf([a1, s3])));
+
+    expect(currentTarget()).toMatchObject({ id: s3.key, applicationName: 'S3' });
+  });
+
+  // 팝업에서 고른 service group의 자식도 선택이다. 최상위 노드만 보면 사라진 것으로 잘못 판단한다.
+  test('keeps a child of a service group when it is still there', () => {
+    const child = appNode('B^b-1^TOMCAT', 'b-1');
+    const group = { key: 'B', applicationName: 'B', serviceType: 'SERVICE', subNodes: [child] };
+    const store = renderPage(`/serviceMap/${SERVICE}/a-1@TOMCAT?${PERIOD}`, undefined, {
+      requiresApplication: true,
+    });
+    act(() => deliver(mapOf([a1, group as never])));
+    clickNode(store, child);
+
+    act(() => deliver(mapOf([a1, { ...group } as never])));
+
+    expect(currentTarget()).toMatchObject({ id: child.key, applicationName: 'b-1' });
+  });
+
+  test('selects the base node again when a node of the merged group is gone', () => {
+    const mysql1 = appNode(`${SERVICE}^db1^MYSQL`, 'db1', 'MYSQL');
+    const mysql2 = appNode(`${SERVICE}^db2^MYSQL`, 'db2', 'MYSQL');
+    const store = renderPage(`/serviceMap/${SERVICE}/a-1@TOMCAT?${PERIOD}`, undefined, {
+      requiresApplication: true,
+    });
+    act(() => deliver(mapOf([a1, mysql1, mysql2])));
+    act(() =>
+      store.set(serverMapCurrentTargetAtom, {
+        id: `${a1.key}_MergeSingleNodesByServerMap^MYSQL`,
+        type: 'node',
+        nodes: [mysql1, mysql2].map(({ key, applicationName }) => ({
+          id: key,
+          label: applicationName,
+        })),
+      }),
+    );
+
+    act(() => deliver(mapOf([a1, mysql1, mysql2])));
+    expect(currentTarget()).toMatchObject({ id: `${a1.key}_MergeSingleNodesByServerMap^MYSQL` });
+
+    act(() => deliver(mapOf([a1, mysql1])));
+    expect(currentTarget()).toMatchObject({ applicationName: 'a-1', serviceType: 'TOMCAT' });
+  });
+});
+
+/**
+ * 조회 구간을 바꾸면 고른 노드를 놓고 처음 들어온 상태로 돌린다 — DEFAULT는 기준 노드, 그 밖의
+ * service는 선택 없음. 새 map이 오기 전에 이전 노드로 새 구간을 조회하지 않도록 이동하기 전에
+ * 바꾼다. (이슈 #11316)
+ */
+describe('ServerMapPage when the search period changes', () => {
+  const a1 = appNode(`${SERVICE}^a-1^TOMCAT`, 'a-1');
+  const s3 = appNode(`${SERVICE}^S3^S3`, 'S3', 'S3');
+  const NEW_PERIOD = { from: '2026-11-25-10-00-00', to: '2026-11-26-10-00-00' };
+  const clickS3 = (store: ReturnType<typeof createStore>) =>
+    act(() =>
+      store.set(serverMapCurrentTargetAtom, {
+        id: s3.key,
+        applicationName: 'S3',
+        serviceType: 'S3',
+        type: 'node',
+      }),
+    );
+
+  test('selects the base node before the new map arrives on the DEFAULT service', () => {
+    const store = renderPage(`/serviceMap/${SERVICE}/a-1@TOMCAT?${PERIOD}`, undefined, {
+      requiresApplication: true,
+    });
+    act(() => deliver(mapOf([a1, s3])));
+    clickS3(store);
+
+    act(() => datePicker.onChange?.({ formattedDates: NEW_PERIOD }));
+
+    expect(currentTarget()).toMatchObject({ applicationName: 'a-1', serviceType: 'TOMCAT' });
+    expect(currentTarget().id).toBeUndefined();
+  });
+
+  test('selects nothing on a service without a base application', () => {
+    const store = renderPage(`/serviceMap/${SERVICE}?${PERIOD}`);
+    act(() => deliver(mapOf([a1, s3])));
+    clickS3(store);
+
+    act(() => datePicker.onChange?.({ formattedDates: NEW_PERIOD }));
+
+    expect(currentTarget()).toBeUndefined();
+  });
+
+  test('keeps the clicked node when the same period is chosen again', () => {
+    const store = renderPage(`/serviceMap/${SERVICE}?${PERIOD}`);
+    act(() => deliver(mapOf([a1, s3])));
+    clickS3(store);
+
+    act(() =>
+      datePicker.onChange?.({
+        formattedDates: { from: '2026-11-26-10-00-00', to: '2026-11-26-10-05-00' },
+      }),
+    );
+
+    expect(currentTarget()).toMatchObject({ id: s3.key });
   });
 });
