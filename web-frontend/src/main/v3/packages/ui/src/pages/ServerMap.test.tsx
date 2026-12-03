@@ -346,6 +346,22 @@ describe('ServerMapPage when the search period changes', () => {
     expect(currentTarget().id).toBeUndefined();
   });
 
+  // 기준 노드로 세운 선택에는 id가 없다. nodeKey가 없는 노드와 undefined끼리 같다고 보면 기준
+  // 노드가 사라져도 그 선택이 남는다.
+  test('clears the base node selection when the new map no longer has the base node', () => {
+    const store = renderPage(`/serviceMap/${SERVICE}/a-1@TOMCAT?${PERIOD}`, undefined, {
+      requiresApplication: true,
+    });
+    act(() => deliver(mapOf([a1, s3])));
+    clickS3(store);
+    act(() => datePicker.onChange?.({ formattedDates: NEW_PERIOD }));
+    expect(currentTarget()).toMatchObject({ applicationName: 'a-1' });
+
+    act(() => deliver(mapOf([s3])));
+
+    expect(currentTarget()).toBeUndefined();
+  });
+
   test('selects nothing on a service without a base application', () => {
     const store = renderPage(`/serviceMap/${SERVICE}?${PERIOD}`);
     act(() => deliver(mapOf([a1, s3])));
