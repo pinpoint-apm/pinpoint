@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>com.navercorp.pinpoint</groupId>
+        <artifactId>pinpoint-agent-testweb-spring-boot3-parent</artifactId>
+        <version>4.1.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>pinpoint-spring-boot3-otel-starter-testweb</artifactId>
+    <packaging>jar</packaging>
+
+    <properties>
+        <opentelemetry-instrumentation.version>2.28.1</opentelemetry-instrumentation.version>
+
+        <!-- OTel SDK app: the pinpoint agent must NOT be attached (duplicate instrumentation) -->
+        <spring-boot-build-skip>true</spring-boot-build-skip>
+    </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <!-- takes precedence over the Spring Boot BOM imported by the parent -->
+            <dependency>
+                <groupId>org.jetbrains.kotlin</groupId>
+                <artifactId>kotlin-bom</artifactId>
+                <version>${testweb.kotlin2.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <!-- the OTel instrumentation BOM takes precedence over the Spring Boot BOM as well -->
+            <dependency>
+                <groupId>io.opentelemetry.instrumentation</groupId>
+                <artifactId>opentelemetry-instrumentation-bom</artifactId>
+                <version>${opentelemetry-instrumentation.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter</artifactId>
+            <exclusions>
+                <exclusion>
+                    <groupId>org.springframework.boot</groupId>
+                    <artifactId>spring-boot-starter-logging</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-log4j2</artifactId>
+        </dependency>
+
+        <!-- OpenTelemetry Spring Boot Starter (OTel SDK autoconfigure + Spring instrumentation, no javaagent) -->
+        <dependency>
+            <groupId>io.opentelemetry.instrumentation</groupId>
+            <artifactId>opentelemetry-spring-boot-starter</artifactId>
+        </dependency>
+        <!-- otel.traces.exporter=otlp,logging-otlp -> additionally dump spans as OTLP JSON -->
+        <dependency>
+            <groupId>io.opentelemetry</groupId>
+            <artifactId>opentelemetry-exporter-logging-otlp</artifactId>
+        </dependency>
+
+    </dependencies>
+
+    <build>
+        <plugins>
+            <!-- jdk 17 is required: ./mvnw -pl agent-module/agent-testweb/spring-boot3/spring-boot3-otel-starter-testweb package -Dspring-boot-build-skip=false -->
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+                <configuration>
+                    <skip>${spring-boot-build-skip}</skip>
+                    <!-- this app is instrumented by its own OTel SDK: never attach the pinpoint agent -->
+                    <agents combine.self="override"/>
+                    <jvmArguments combine.self="override"/>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+
+</project>

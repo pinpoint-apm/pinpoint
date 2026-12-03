@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.navercorp.pinpoint</groupId>
+        <artifactId>pinpoint-agent-testweb-spring-boot4-parent</artifactId>
+        <version>4.1.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>pinpoint-activemq-plugin-testweb</artifactId>
+    <packaging>pom</packaging>
+
+    <!-- ActiveMQ 5.x speaks javax.jms and 6.x speaks jakarta.jms, so each line has its own app -->
+    <modules>
+        <module>activemq-5</module>
+        <module>activemq-6</module>
+    </modules>
+</project>
