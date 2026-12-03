@@ -196,8 +196,13 @@ export const ServerMapPage = ({
       const links = withServiceGroupChildren(
         serverMapData.applicationMapData.linkDataArray as GetServerMap.LinkData[],
       );
-      const hasNode = (id?: string) => nodes.some((node) => node.key === id || node.nodeKey === id);
-      const hasLink = (id?: string) => links.some((link) => link.key === id || link.linkKey === id);
+      // id가 없는 선택(기준 노드로 세운 선택)은 찾지 않는다. `nodeKey`/`linkKey`가 없는 항목과
+      // undefined끼리 같다고 판정되어, 기준 노드가 사라져도 남은 것으로 보인다. 그런 선택은 아래에서
+      // 기준 노드를 다시 찾는다.
+      const hasNode = (id?: string) =>
+        !!id && nodes.some((node) => node.key === id || node.nodeKey === id);
+      const hasLink = (id?: string) =>
+        !!id && links.some((link) => link.key === id || link.linkKey === id);
       // merged 묶음의 id는 그래프가 만든 합성값이라 응답에 없다. 묶인 노드/링크가 모두 남아 있을
       // 때만 유지한다 — 하나라도 사라졌으면 그것을 조회하는 요청이 나간다.
       const isMergedTargetIncluded =
