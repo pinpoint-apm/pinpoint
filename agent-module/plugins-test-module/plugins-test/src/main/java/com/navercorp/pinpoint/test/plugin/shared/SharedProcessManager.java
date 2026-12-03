@@ -18,6 +18,7 @@ package com.navercorp.pinpoint.test.plugin.shared;
 
 import com.navercorp.pinpoint.test.plugin.api.SharedPluginTestConstants;
 import com.navercorp.pinpoint.bootstrap.config.Profiles;
+import com.navercorp.pinpoint.profiler.context.provider.plugin.ProfilerPluginContextLoaderProvider;
 import com.navercorp.pinpoint.test.plugin.ConfigResolver;
 import com.navercorp.pinpoint.test.plugin.PinpointPluginTestInstance;
 import com.navercorp.pinpoint.test.plugin.PluginForkedTestContext;
@@ -184,6 +185,12 @@ public class SharedProcessManager implements ProcessManager {
         Path logLocationConfig = context.getLogLocationConfig();
         if (logLocationConfig != null) {
             option.addSystemProperty(Profiles.LOG_CONFIG_LOCATION_KEY, logLocationConfig.toString());
+        }
+
+        // e.g. ./mvnw verify -Dprofiler.plugin.classloading.pluginclassloader.all=true
+        final String pluginClassLoaderAll = System.getProperty(ProfilerPluginContextLoaderProvider.PLUGIN_CLASS_LOADER_ALL);
+        if (pluginClassLoaderAll != null) {
+            option.addSystemProperty(ProfilerPluginContextLoaderProvider.PLUGIN_CLASS_LOADER_ALL, pluginClassLoaderAll);
         }
 
         option.addOptions(getVmArgs());

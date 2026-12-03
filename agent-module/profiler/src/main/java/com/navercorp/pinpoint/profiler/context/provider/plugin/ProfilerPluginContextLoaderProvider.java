@@ -39,6 +39,11 @@ import java.util.Objects;
  */
 public class ProfilerPluginContextLoaderProvider implements Provider<ProfilerPluginContextLoader> {
 
+    public static final String SPRING_BOOT_NESTED_HANDLER = "profiler.plugin.classloading.springboot.nested.handler";
+    public static final String SPRING_BOOT_NESTED_HANDLER_PLAIN = "plain";
+    public static final String SPRING_BOOT_NESTED_HANDLER_PLUGIN = "plugin";
+    public static final String PLUGIN_CLASS_LOADER_ALL = "profiler.plugin.classloading.pluginclassloader.all";
+
     private final ProfilerConfig profilerConfig;
     private final PluginLoadingConfig pluginLoadingConfig;
     private final ServiceType configuredApplicationType;
@@ -60,7 +65,11 @@ public class ProfilerPluginContextLoaderProvider implements Provider<ProfilerPlu
         this.pluginSetup = Objects.requireNonNull(pluginSetup, "pluginSetup");
         Objects.requireNonNull(instrumentEngine, "instrumentEngine");
         Objects.requireNonNull(bootstrapCore, "bootstrapCore");
-        this.classInjectorFactory = new ClassInjectorFactory(instrumentEngine, bootstrapCore);
+        final boolean pluginClassLoaderForAll = profilerConfig.readBoolean(PLUGIN_CLASS_LOADER_ALL, false);
+        // plain, if the value is not plugin
+        final String springBootNestedHandler = profilerConfig.readString(SPRING_BOOT_NESTED_HANDLER, SPRING_BOOT_NESTED_HANDLER_PLAIN);
+        final boolean pluginClassLoaderForNested = SPRING_BOOT_NESTED_HANDLER_PLUGIN.equalsIgnoreCase(springBootNestedHandler.trim());
+        this.classInjectorFactory = new ClassInjectorFactory(instrumentEngine, bootstrapCore, pluginClassLoaderForNested, pluginClassLoaderForAll);
         this.pluginJars = Objects.requireNonNull(pluginJars, "pluginJars");
     }
 
