@@ -85,6 +85,20 @@ import com.navercorp.pinpoint.profiler.instrument.mock.setter.FieldWildcardMapSe
 import com.navercorp.pinpoint.profiler.interceptor.factory.ExceptionHandlerFactory;
 import com.navercorp.pinpoint.profiler.metadata.ApiMetaDataService;
 import com.navercorp.pinpoint.profiler.objectfactory.ObjectBinderFactory;
+import com.navercorp.pinpoint.bootstrap.instrument.InstrumentException;
+import com.navercorp.pinpoint.profiler.instrument.classloading.ClassInjector;
+import com.navercorp.pinpoint.profiler.instrument.classloading.DefineClass;
+import com.navercorp.pinpoint.profiler.instrument.classloading.DefineClassFactory;
+import com.navercorp.pinpoint.profiler.instrument.classloading.PluginClassIndex;
+import com.navercorp.pinpoint.profiler.instrument.classloading.PluginClassLoader;
+import com.navercorp.pinpoint.profiler.instrument.classloading.PluginClassLoaderHandler;
+import com.navercorp.pinpoint.profiler.instrument.classloading.PluginJarFixture;
+import com.navercorp.pinpoint.profiler.instrument.classloading.pluginloader.library.FixtureLibrary;
+import com.navercorp.pinpoint.profiler.instrument.classloading.pluginloader.plugin.FixtureAccessor;
+import com.navercorp.pinpoint.profiler.instrument.classloading.pluginloader.plugin.FixtureGetter;
+import com.navercorp.pinpoint.profiler.instrument.classloading.pluginloader.plugin.FixtureInterceptor;
+import com.navercorp.pinpoint.profiler.instrument.classloading.pluginloader.plugin.FixtureSetter;
+import com.navercorp.pinpoint.profiler.plugin.PluginConfig;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.invocation.InvocationOnMock;
@@ -93,6 +107,9 @@ import org.objectweb.asm.tree.ClassNode;
 
 import java.io.InputStream;
 import java.lang.reflect.Method;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -101,6 +118,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 import static org.mockito.ArgumentMatchers.any;
@@ -717,6 +735,64 @@ public class ASMClassTest {
         assertTrue(clazz.isInterceptable());
     }
 
+
+    @Test
+    public void addField_exposedAccessor() throws Exception {
+        final DefineClass defineClass = DefineClassFactory.getDefineClass();
+        final ClassInjector injector = new PluginClassLoaderHandler(defineClass, PluginJarFixture.newPluginConfig(PluginJarFixture.newPluginJar(PluginJarFixture.PLUGIN_CLASSES)));
+        final ClassLoader target = new PluginJarFixture.TargetClassLoader();
+        final Class<?> interceptorClass = injector.injectClass(target, FixtureInterceptor.class.getName());
+        // the accessor is defined into the target class loader. Its field type is a class of the plugin jar
+        final Class<?> accessorClass = injector.injectClass(target, FixtureAccessor.class.getName());
+        assertEquals(target, accessorClass.getClassLoader());
+
+        final ClassNode classNode = loader.get(FixtureLibrary.class.getName());
+        final ASMClass clazz = ASMClass.load(engineComponent, pluginContext, target, getClass().getProtectionDomain(), classNode);
+        clazz.addField(accessorClass);
+        final Class<?> libraryClass = defineClass.defineClass(target, FixtureLibrary.class.getName(), clazz.toBytecode());
+
+        // the types of the added members are resolved by the target class loader
+        assertNotNull(libraryClass.getDeclaredMethods());
+        assertNotNull(libraryClass.getDeclaredFields());
+        assertEquals(accessorClass, libraryClass.getInterfaces()[0]);
+        // the plugin class sees the same accessor
+        final Object library = libraryClass.getDeclaredConstructor().newInstance();
+        final Object interceptor = interceptorClass.getDeclaredConstructor().newInstance();
+        assertEquals(Boolean.TRUE, interceptorClass.getMethod("isAccessor", Object.class).invoke(interceptor, library));
+    }
+
+    @Test
+    public void addField_notVisibleToTargetClassLoader() throws Exception {
+        final DefineClass defineClass = DefineClassFactory.getDefineClass();
+        final PluginConfig pluginConfig = PluginJarFixture.newPluginConfig(PluginJarFixture.newPluginJar(PluginJarFixture.PLUGIN_CLASSES));
+        final ClassLoader target = new PluginJarFixture.TargetClassLoader();
+        // No class is exposed, so the accessor types are defined by the plugin class loader.
+        final Set<String> classNames = new HashSet<>();
+        for (Class<?> pluginClass : PluginJarFixture.PLUGIN_CLASSES) {
+            classNames.add(pluginClass.getName());
+        }
+        final PluginClassLoader pluginClassLoader = new PluginClassLoader(target, defineClass);
+        pluginClassLoader.addPluginJar(pluginConfig, new PluginClassIndex(classNames, Collections.<String>emptySet()));
+        final Class<?> accessorClass = pluginClassLoader.loadClass(FixtureAccessor.class.getName());
+        final Class<?> getterClass = pluginClassLoader.loadClass(FixtureGetter.class.getName());
+        final Class<?> setterClass = pluginClassLoader.loadClass(FixtureSetter.class.getName());
+        assertEquals(pluginClassLoader, accessorClass.getClassLoader());
+
+        final ASMClass clazz = getClass("com.navercorp.pinpoint.profiler.instrument.mock.BaseClass");
+
+        // The target class would fail to load, so the transformation is abandoned.
+        assertNotVisible(assertThrows(InstrumentException.class, () -> clazz.addField(accessorClass)));
+        assertNotVisible(assertThrows(InstrumentException.class, () -> clazz.addGetter(getterClass, "s")));
+        assertNotVisible(assertThrows(InstrumentException.class, () -> clazz.addSetter(setterClass, "s")));
+    }
+
+    private void assertNotVisible(InstrumentException e) {
+        Throwable cause = e;
+        while (cause.getCause() != null) {
+            cause = cause.getCause();
+        }
+        assertThat(cause.getMessage()).contains("not visible to the target class loader");
+    }
 
     private ASMClass getClass(final String targetClassName) throws Exception {
         ClassNode classNode = loader.get(targetClassName);

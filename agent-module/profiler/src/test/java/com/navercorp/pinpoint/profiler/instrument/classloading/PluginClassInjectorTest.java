@@ -19,6 +19,8 @@ package com.navercorp.pinpoint.profiler.instrument.classloading;
 import com.navercorp.pinpoint.bootstrap.classloader.PinpointClassLoaderFactory;
 import com.navercorp.pinpoint.common.util.ClassLoaderUtils;
 import com.navercorp.pinpoint.common.util.CodeSourceUtils;
+import com.navercorp.pinpoint.profiler.instrument.InstrumentEngine;
+import com.navercorp.pinpoint.profiler.instrument.classloading.pluginloader.plugin.FixtureInterceptor;
 import com.navercorp.pinpoint.profiler.plugin.JarPlugin;
 import com.navercorp.pinpoint.profiler.plugin.Plugin;
 import com.navercorp.pinpoint.profiler.plugin.PluginConfig;
@@ -47,6 +49,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 /**
  * @author Woonduk Kang(emeroad)
@@ -200,6 +203,133 @@ public class PluginClassInjectorTest {
 
         verify(boot).injectClass(booptstrapCl, "java.lang.String");
         verify(boot, never()).injectClass(this.getClass().getClassLoader(), "Test");
+    }
+
+    @Test
+    public void from_urlClassLoader() throws Exception {
+        final PluginConfig pluginConfig = PluginJarFixture.newPluginConfig(PluginJarFixture.newPluginJar(PluginJarFixture.PLUGIN_CLASSES));
+        final String className = FixtureInterceptor.class.getName();
+
+        // default: the plugin jar is added to the URLClassLoader
+        final ClassInjector urlInjector = PluginClassInjector.from(pluginConfig, newInstrumentEngine(), new BootstrapCore(Collections.emptyList()));
+        try (URLClassLoader target = new URLClassLoader(new URL[0], null)) {
+            final Class<?> clazz = urlInjector.injectClass(target, className);
+            Assertions.assertSame(target, clazz.getClassLoader());
+        }
+
+        // option: the URLClassLoader is handled by the plugin class loader
+        final ClassInjector pluginClassLoaderInjector = PluginClassInjector.from(pluginConfig, newInstrumentEngine(), new BootstrapCore(Collections.emptyList()), false, true);
+        try (URLClassLoader target = new URLClassLoader(new URL[0], null)) {
+            final Class<?> clazz = pluginClassLoaderInjector.injectClass(target, className);
+            Assertions.assertTrue(clazz.getClassLoader() instanceof PluginClassLoader);
+            Assertions.assertSame(target, clazz.getClassLoader().getParent());
+            Assertions.assertEquals(0, target.getURLs().length);
+        }
+    }
+
+    @Test
+    public void from_plainClassLoader() throws Exception {
+        final PluginConfig pluginConfig = PluginJarFixture.newPluginConfig(PluginJarFixture.newPluginJar(PluginJarFixture.PLUGIN_CLASSES));
+        final String className = FixtureInterceptor.class.getName();
+
+        // default: the plugin classes are defined into the class loader
+        final ClassInjector plainInjector = PluginClassInjector.from(pluginConfig, newInstrumentEngine(), new BootstrapCore(Collections.emptyList()));
+        final ClassLoader plainTarget = new ClassLoader(this.getClass().getClassLoader().getParent()) {
+        };
+        final Class<?> plainClass = plainInjector.injectClass(plainTarget, className);
+        Assertions.assertSame(plainTarget, plainClass.getClassLoader());
+
+        // option: the class loader is handled by the plugin class loader
+        final ClassInjector pluginClassLoaderInjector = PluginClassInjector.from(pluginConfig, newInstrumentEngine(), new BootstrapCore(Collections.emptyList()), false, true);
+        final ClassLoader target = new ClassLoader(this.getClass().getClassLoader().getParent()) {
+        };
+        final Class<?> clazz = pluginClassLoaderInjector.injectClass(target, className);
+        Assertions.assertTrue(clazz.getClassLoader() instanceof PluginClassLoader);
+        Assertions.assertSame(target, clazz.getClassLoader().getParent());
+    }
+
+    @Test
+    public void bootNestedLoaderUsesItsOwnHandler() throws Exception {
+        try (URLClassLoader ordinary = new URLClassLoader(new URL[0], null);
+             URLClassLoader activeBoot = bootLoader(true)) {
+            Field optimization = activeBoot.getClass().getDeclaredField("nestedOnlyOptimizedLoader");
+            optimization.setAccessible(true);
+            optimization.set(activeBoot, new Object());
+            final ClassLoader plainLoader = new ClassLoader(null) {
+            };
+
+            ClassInjector url = mock(ClassInjector.class);
+            ClassInjector plain = mock(ClassInjector.class);
+            ClassInjector bootNested = mock(ClassInjector.class);
+            ClassInjector injector = new PluginClassInjector(new BootstrapCore(Collections.emptyList()), mock(ClassInjector.class), url, plain, new BootNestedLoaderUrlInjectionPolicy(), bootNested);
+
+            injector.injectClass(activeBoot, "example.Plugin");
+            injector.getResourceAsStream(activeBoot, "example/Plugin.class");
+            verify(bootNested).injectClass(activeBoot, "example.Plugin");
+            verify(bootNested).getResourceAsStream(activeBoot, "example/Plugin.class");
+            verifyNoInteractions(url, plain);
+
+            injector.injectClass(ordinary, "example.Plugin");
+            verify(url).injectClass(ordinary, "example.Plugin");
+
+            injector.injectClass(plainLoader, "example.Plugin");
+            verify(plain).injectClass(plainLoader, "example.Plugin");
+
+            // The plugin class loader is passed as the target class loader by an interceptor factory.
+            final ClassLoader pluginClassLoader = new PluginClassLoader(activeBoot, defineClass);
+            injector.injectClass(pluginClassLoader, "example.Helper");
+            verify(bootNested).injectClass(pluginClassLoader, "example.Helper");
+            verify(plain, never()).injectClass(pluginClassLoader, "example.Helper");
+        }
+    }
+
+    @Test
+    public void from_springBootNestedLoader() throws Exception {
+        final PluginConfig pluginConfig = PluginJarFixture.newPluginConfig(PluginJarFixture.newPluginJar(PluginJarFixture.PLUGIN_CLASSES));
+        final String className = FixtureInterceptor.class.getName();
+
+        // default(plain): the plugin classes are defined into the Spring Boot nested-only loader
+        final ClassInjector plainInjector = PluginClassInjector.from(pluginConfig, newInstrumentEngine(), new BootstrapCore(Collections.emptyList()));
+        try (URLClassLoader activeBoot = activeBootLoader()) {
+            final Class<?> clazz = plainInjector.injectClass(activeBoot, className);
+            Assertions.assertSame(activeBoot, clazz.getClassLoader());
+            Assertions.assertNull(PluginClassLoaderRegistry.find(activeBoot));
+        }
+
+        // plugin: the Spring Boot nested-only loader is handled by the plugin class loader
+        final ClassInjector pluginInjector = PluginClassInjector.from(pluginConfig, newInstrumentEngine(), new BootstrapCore(Collections.emptyList()), true, false);
+        try (URLClassLoader activeBoot = activeBootLoader()) {
+            final Class<?> clazz = pluginInjector.injectClass(activeBoot, className);
+            Assertions.assertTrue(clazz.getClassLoader() instanceof PluginClassLoader);
+            Assertions.assertSame(activeBoot, clazz.getClassLoader().getParent());
+        }
+        // plugin: the other class loaders are handled as before
+        try (URLClassLoader target = new URLClassLoader(new URL[0], null)) {
+            final Class<?> clazz = pluginInjector.injectClass(target, className);
+            Assertions.assertSame(target, clazz.getClassLoader());
+            Assertions.assertEquals(1, target.getURLs().length);
+        }
+
+        // The option for every class loader takes precedence.
+        final ClassInjector allInjector = PluginClassInjector.from(pluginConfig, newInstrumentEngine(), new BootstrapCore(Collections.emptyList()), false, true);
+        try (URLClassLoader activeBoot = activeBootLoader()) {
+            final Class<?> clazz = allInjector.injectClass(activeBoot, className);
+            Assertions.assertTrue(clazz.getClassLoader() instanceof PluginClassLoader);
+        }
+    }
+
+    private static URLClassLoader activeBootLoader() throws ReflectiveOperationException {
+        final URLClassLoader activeBoot = bootLoader(true);
+        final Field optimization = activeBoot.getClass().getDeclaredField("nestedOnlyOptimizedLoader");
+        optimization.setAccessible(true);
+        optimization.set(activeBoot, new Object());
+        return activeBoot;
+    }
+
+    private InstrumentEngine newInstrumentEngine() {
+        final InstrumentEngine instrumentEngine = mock(InstrumentEngine.class);
+        when(instrumentEngine.getDefineClass()).thenReturn(defineClass);
+        return instrumentEngine;
     }
 
 }

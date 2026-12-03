@@ -35,6 +35,7 @@ import com.navercorp.pinpoint.bootstrap.plugin.ObjectFactory;
 import com.navercorp.pinpoint.common.util.JvmUtils;
 import com.navercorp.pinpoint.common.util.JvmVersion;
 import com.navercorp.pinpoint.exception.PinpointException;
+import com.navercorp.pinpoint.profiler.instrument.classloading.PluginClassLoader;
 import com.navercorp.pinpoint.profiler.objectfactory.AutoBindingObjectFactory;
 import com.navercorp.pinpoint.profiler.objectfactory.InterceptorArgumentProvider;
 import com.navercorp.pinpoint.profiler.objectfactory.ObjectBinderFactory;
@@ -270,6 +271,7 @@ public class ASMClass implements InstrumentClass {
         Objects.requireNonNull(accessorClass, "accessorClass");
         try {
 
+            checkVisibleToTargetClassLoader(accessorClass);
             final AccessorAnalyzer.AccessorDetails accessorDetails = AccessorAnalyzer.instance().analyze(accessorClass);
 
             final Type type = accessorDetails.getFieldType();
@@ -301,6 +303,7 @@ public class ASMClass implements InstrumentClass {
         Objects.requireNonNull(fieldName, "fieldName");
 
         try {
+            checkVisibleToTargetClassLoader(getterClass);
             final GetterAnalyzer.GetterDetails getterDetails = GetterAnalyzer.instance().analyze(getterClass);
             final ASMFieldNodeAdapter fieldNode = this.classNode.getField(fieldName, null);
             if (fieldNode == null) {
@@ -332,6 +335,7 @@ public class ASMClass implements InstrumentClass {
     public void addSetter(Class<?> setterClass, String fieldName, boolean removeFinal) throws InstrumentException {
         Objects.requireNonNull(setterClass, "setterClass");
         try {
+            checkVisibleToTargetClassLoader(setterClass);
             final SetterAnalyzer.SetterDetails setterDetails = SetterAnalyzer.instance().analyze(setterClass);
             final ASMFieldNodeAdapter fieldNode = this.classNode.getField(fieldName, null);
             if (fieldNode == null) {
@@ -376,6 +380,14 @@ public class ASMClass implements InstrumentClass {
             }
         } catch (Exception e) {
             throw new InstrumentException("Failed to add setter: " + setterClass.getName(), e);
+        }
+    }
+
+    // A type defined by the plugin class loader is not visible to the target class loader.
+    // The target class that implements it fails to load, so the transformation is abandoned.
+    private void checkVisibleToTargetClassLoader(Class<?> type) {
+        if (type.getClassLoader() instanceof PluginClassLoader) {
+            throw new IllegalArgumentException("The type is not visible to the target class loader. type=" + type.getName());
         }
     }
 
