@@ -39,7 +39,7 @@ final class AlarmOwnerships {
     private AlarmOwnerships() {
     }
 
-    /** The scope every alarm request is bound to, taken from the {@code pServiceName} header. */
+    /** The scope every alarm request is bound to, resolved by {@code @ServiceParam} in the controllers. */
     static void verifyServiceName(String serviceName) {
         if (!com.navercorp.pinpoint.common.util.StringUtils.hasText(serviceName)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "serviceName is required");

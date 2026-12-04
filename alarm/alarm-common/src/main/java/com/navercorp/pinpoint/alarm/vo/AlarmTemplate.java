@@ -37,7 +37,7 @@ public class AlarmTemplate {
 
     private Long id;
 
-    // No @NotBlank: the controller fills this in from the service header, the same
+    // No @NotBlank: the controller fills this in from the resolved serviceName, the same
     // way AlarmRuleV2 does, so a request body never carries it.
     @Size(max = AlarmValidationConstants.MAX_APPLICATION_IDENTIFIER_LENGTH, message = "serviceName is too long")
     private String serviceName;

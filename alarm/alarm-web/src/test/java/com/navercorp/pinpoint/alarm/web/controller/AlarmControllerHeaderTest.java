@@ -47,7 +47,9 @@ class AlarmControllerHeaderTest {
     @Test
     void createRuleUsesDefaultServiceNameWhenHeaderIsMissing() throws Exception {
         AlarmRuleService service = ruleService();
-        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new AlarmRuleController(service)).build();
+        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new AlarmRuleController(service))
+                .setCustomArgumentResolvers(ServiceParamResolvers.serviceParamResolver())
+                .build();
 
         mockMvc.perform(post("/api/alarm/rule")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -60,7 +62,9 @@ class AlarmControllerHeaderTest {
     @Test
     void createRuleUsesServiceNameHeader() throws Exception {
         AlarmRuleService service = ruleService();
-        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new AlarmRuleController(service)).build();
+        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new AlarmRuleController(service))
+                .setCustomArgumentResolvers(ServiceParamResolvers.serviceParamResolver())
+                .build();
 
         mockMvc.perform(post("/api/alarm/rule")
                         .header(ServiceConstants.KEY, "service-a")
@@ -75,7 +79,9 @@ class AlarmControllerHeaderTest {
     void createChannelUsesDefaultServiceNameWhenHeaderIsMissing() throws Exception {
         AlarmChannelService service = channelService();
         MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new AlarmChannelController(
-                service, new AlarmNotificationChannelApiMapper(new JsonMapper()))).build();
+                service, new AlarmNotificationChannelApiMapper(new JsonMapper())))
+                .setCustomArgumentResolvers(ServiceParamResolvers.serviceParamResolver())
+                .build();
 
         mockMvc.perform(post("/api/alarm/channel")
                         .param("applicationName", "test-app")
@@ -91,7 +97,9 @@ class AlarmControllerHeaderTest {
     void createChannelUsesServiceNameHeader() throws Exception {
         AlarmChannelService service = channelService();
         MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new AlarmChannelController(
-                service, new AlarmNotificationChannelApiMapper(new JsonMapper()))).build();
+                service, new AlarmNotificationChannelApiMapper(new JsonMapper())))
+                .setCustomArgumentResolvers(ServiceParamResolvers.serviceParamResolver())
+                .build();
 
         mockMvc.perform(post("/api/alarm/channel")
                         .header(ServiceConstants.KEY, "service-a")
@@ -107,10 +115,10 @@ class AlarmControllerHeaderTest {
     @Test
     void listRulesTakesTheServiceFromTheHeader() throws Exception {
         AlarmRuleService service = ruleService();
-        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new AlarmRuleController(service)).build();
+        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new AlarmRuleController(service))
+                .setCustomArgumentResolvers(ServiceParamResolvers.serviceParamResolver())
+                .build();
 
-        // The header is the only place the writes read the service from, so the reads
-        // have to agree with them.
         mockMvc.perform(get("/api/alarm/rule")
                         .header(ServiceConstants.KEY, "service-a")
                         .param("applicationName", "test-app")
@@ -118,6 +126,74 @@ class AlarmControllerHeaderTest {
                 .andExpect(status().isOk());
 
         assertEquals("service-a", listedApplication(service).getServiceName());
+    }
+
+    @Test
+    void createRuleUsesServiceNameQueryParam() throws Exception {
+        AlarmRuleService service = ruleService();
+        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new AlarmRuleController(service))
+                .setCustomArgumentResolvers(ServiceParamResolvers.serviceParamResolver())
+                .build();
+
+        mockMvc.perform(post("/api/alarm/rule")
+                        .param(ServiceConstants.QUERY_PARAM_KEY, "service-a")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(ruleBody()))
+                .andExpect(status().isCreated());
+
+        assertEquals("service-a", createdRule(service).getServiceName());
+    }
+
+    @Test
+    void createRulePrefersServiceNameQueryParamOverHeader() throws Exception {
+        AlarmRuleService service = ruleService();
+        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new AlarmRuleController(service))
+                .setCustomArgumentResolvers(ServiceParamResolvers.serviceParamResolver())
+                .build();
+
+        mockMvc.perform(post("/api/alarm/rule")
+                        .param(ServiceConstants.QUERY_PARAM_KEY, "service-query")
+                        .header(ServiceConstants.KEY, "service-header")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(ruleBody()))
+                .andExpect(status().isCreated());
+
+        assertEquals("service-query", createdRule(service).getServiceName());
+    }
+
+    @Test
+    void createChannelUsesServiceNameQueryParam() throws Exception {
+        AlarmChannelService service = channelService();
+        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new AlarmChannelController(
+                        service, new AlarmNotificationChannelApiMapper(new JsonMapper())))
+                .setCustomArgumentResolvers(ServiceParamResolvers.serviceParamResolver())
+                .build();
+
+        mockMvc.perform(post("/api/alarm/channel")
+                        .param(ServiceConstants.QUERY_PARAM_KEY, "service-a")
+                        .param("applicationName", "test-app")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(channelBody()))
+                .andExpect(status().isCreated());
+
+        assertEquals("service-a", createdChannel(service).getServiceName());
+    }
+
+    @Test
+    void listRulesTakesTheServiceFromTheQueryParam() throws Exception {
+        AlarmRuleService service = ruleService();
+        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new AlarmRuleController(service))
+                .setCustomArgumentResolvers(ServiceParamResolvers.serviceParamResolver())
+                .build();
+
+        mockMvc.perform(get("/api/alarm/rule")
+                        .param(ServiceConstants.QUERY_PARAM_KEY, "service-query")
+                        .header(ServiceConstants.KEY, "service-header")
+                        .param("applicationName", "test-app")
+                        .param("applicationType", "javascript"))
+                .andExpect(status().isOk());
+
+        assertEquals("service-query", listedApplication(service).getServiceName());
     }
 
     private static String ruleBody() {

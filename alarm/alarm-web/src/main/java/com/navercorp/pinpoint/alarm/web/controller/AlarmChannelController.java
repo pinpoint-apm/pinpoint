@@ -20,12 +20,12 @@ import com.navercorp.pinpoint.alarm.web.view.AlarmNotificationChannelApiMapper;
 import com.navercorp.pinpoint.alarm.web.view.AlarmNotificationChannelRequest;
 import com.navercorp.pinpoint.alarm.web.view.AlarmNotificationChannelResponse;
 import com.navercorp.pinpoint.alarm.vo.AlarmApplication;
-import com.navercorp.pinpoint.alarm.validation.AlarmValidationConstants;
+import com.navercorp.pinpoint.alarm.vo.AlarmNotificationChannel;
 import com.navercorp.pinpoint.alarm.vo.AlarmRuleChannel;
-import com.navercorp.pinpoint.service.web.vo.ServiceConstants;
+import com.navercorp.pinpoint.service.web.resolver.ServiceParam;
+import com.navercorp.pinpoint.service.web.vo.ServiceName;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
@@ -36,7 +36,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -46,7 +45,7 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * A channel belongs to the service, and the header names that service.
+ * A channel belongs to the service, and {@link ServiceParam} resolves that service.
  * <p>
  * The {@code applicationName} parameter of the write endpoints is not stored. The
  * permission checker reads it only for the DEFAULT service, which has no user group of
@@ -72,83 +71,65 @@ public class AlarmChannelController {
 
     /**
      * Fills in the serviceName of the {@link AlarmApplication} the read endpoints bind,
-     * so that reads take it from the same place the writes do -- the header.
+     * so that reads resolve it the same way the writes do -- through {@link ServiceParam}.
      * <p>
-     * A {@code ?serviceName=} parameter binds onto the attribute and wins over this
-     * value. The read permission is checked against the bound value, so that is left alone.
+     * A {@code ?serviceName=} parameter also binds onto the attribute. Both take the
+     * query parameter first, so the bound value and this value agree.
      */
     @ModelAttribute
     AlarmApplication alarmApplication(
-            @RequestHeader(value = ServiceConstants.KEY, defaultValue = ServiceConstants.DEFAULT)
-            @NotBlank
-            @Size(max = AlarmValidationConstants.MAX_APPLICATION_IDENTIFIER_LENGTH, message = "serviceName is too long")
-            String serviceName) {
+            @ServiceParam ServiceName serviceName) {
         AlarmApplication application = new AlarmApplication();
-        application.setServiceName(serviceName);
+        application.setServiceName(serviceName.getName());
         return application;
     }
 
-    @PreAuthorize("@naverPermissionEvaluator.hasAlarmReadPermission(#serviceName, null)")
+    @PreAuthorize("@naverPermissionEvaluator.hasAlarmReadPermission(#serviceName.getName(), null)")
     @GetMapping
     public List<AlarmNotificationChannelResponse> getChannels(
-            @RequestHeader(value = ServiceConstants.KEY, defaultValue = ServiceConstants.DEFAULT)
-            @NotBlank
-            @Size(max = AlarmValidationConstants.MAX_APPLICATION_IDENTIFIER_LENGTH, message = "serviceName is too long")
-            String serviceName) {
-        return channelApiMapper.toResponses(channelService.getChannelsByServiceName(serviceName));
+            @ServiceParam ServiceName serviceName) {
+        return channelApiMapper.toResponses(channelService.getChannelsByServiceName(serviceName.getName()));
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("@naverPermissionEvaluator.hasAlarmPermission(#serviceName, #applicationName, T(com.navercorp.pinpoint.web.security.PermissionChecker).PERMISSION_ALARM_EDIT_ALARM_ONLY_MANAGER)")
+    @PreAuthorize("@naverPermissionEvaluator.hasAlarmPermission(#serviceName.getName(), #applicationName, T(com.navercorp.pinpoint.web.security.PermissionChecker).PERMISSION_ALARM_EDIT_ALARM_ONLY_MANAGER)")
     public AlarmNotificationChannelResponse createChannel(
-            @RequestHeader(value = ServiceConstants.KEY, defaultValue = ServiceConstants.DEFAULT)
-            @NotBlank
-            @Size(max = AlarmValidationConstants.MAX_APPLICATION_IDENTIFIER_LENGTH, message = "serviceName is too long")
-            String serviceName,
+            @ServiceParam ServiceName serviceName,
             @RequestParam(required = false, defaultValue = "") String applicationName,
             @RequestBody @Valid AlarmNotificationChannelRequest request) {
         return channelApiMapper.toResponse(
-                channelService.createChannel(channelApiMapper.toModel(serviceName, request)));
+                channelService.createChannel(channelApiMapper.toModel(serviceName.getName(), request)));
     }
 
-    @PreAuthorize("@naverPermissionEvaluator.hasAlarmReadPermission(#serviceName, null)")
+    @PreAuthorize("@naverPermissionEvaluator.hasAlarmReadPermission(#serviceName.getName(), null)")
     @GetMapping("/{id}")
     public AlarmNotificationChannelResponse getChannel(
             @PathVariable Long id,
-            @RequestHeader(value = ServiceConstants.KEY, defaultValue = ServiceConstants.DEFAULT)
-            @NotBlank
-            @Size(max = AlarmValidationConstants.MAX_APPLICATION_IDENTIFIER_LENGTH, message = "serviceName is too long")
-            String serviceName) {
-        return channelApiMapper.toResponse(channelService.getChannel(serviceName, id));
+            @ServiceParam ServiceName serviceName) {
+        return channelApiMapper.toResponse(channelService.getChannel(serviceName.getName(), id));
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("@naverPermissionEvaluator.hasAlarmPermission(#serviceName, #applicationName, T(com.navercorp.pinpoint.web.security.PermissionChecker).PERMISSION_ALARM_EDIT_ALARM_ONLY_MANAGER)")
+    @PreAuthorize("@naverPermissionEvaluator.hasAlarmPermission(#serviceName.getName(), #applicationName, T(com.navercorp.pinpoint.web.security.PermissionChecker).PERMISSION_ALARM_EDIT_ALARM_ONLY_MANAGER)")
     public void updateChannel(
             @PathVariable Long id,
-            @RequestHeader(value = ServiceConstants.KEY, defaultValue = ServiceConstants.DEFAULT)
-            @NotBlank
-            @Size(max = AlarmValidationConstants.MAX_APPLICATION_IDENTIFIER_LENGTH, message = "serviceName is too long")
-            String serviceName,
+            @ServiceParam ServiceName serviceName,
             @RequestParam(required = false, defaultValue = "") String applicationName,
             @RequestBody @Valid AlarmNotificationChannelRequest request) {
-        var channel = channelApiMapper.toModel(serviceName, request);
+        AlarmNotificationChannel channel = channelApiMapper.toModel(serviceName.getName(), request);
         channel.setId(id);
-        channelService.updateChannel(serviceName, channel);
+        channelService.updateChannel(serviceName.getName(), channel);
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @PreAuthorize("@naverPermissionEvaluator.hasAlarmPermission(#serviceName, #applicationName, T(com.navercorp.pinpoint.web.security.PermissionChecker).PERMISSION_ALARM_EDIT_ALARM_ONLY_MANAGER)")
+    @PreAuthorize("@naverPermissionEvaluator.hasAlarmPermission(#serviceName.getName(), #applicationName, T(com.navercorp.pinpoint.web.security.PermissionChecker).PERMISSION_ALARM_EDIT_ALARM_ONLY_MANAGER)")
     public void deleteChannel(
             @PathVariable Long id,
-            @RequestHeader(value = ServiceConstants.KEY, defaultValue = ServiceConstants.DEFAULT)
-            @NotBlank
-            @Size(max = AlarmValidationConstants.MAX_APPLICATION_IDENTIFIER_LENGTH, message = "serviceName is too long")
-            String serviceName,
+            @ServiceParam ServiceName serviceName,
             @RequestParam(required = false, defaultValue = "") String applicationName) {
-        channelService.deleteChannel(serviceName, id);
+        channelService.deleteChannel(serviceName.getName(), id);
     }
 
     // ---- Rule-Channel mapping ----
@@ -164,13 +145,10 @@ public class AlarmChannelController {
 
     @PostMapping("/rule/{ruleId}/{channelId}")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("@naverPermissionEvaluator.hasAlarmPermission(#serviceName, #applicationName, T(com.navercorp.pinpoint.web.security.PermissionChecker).PERMISSION_ALARM_EDIT_ALARM_ONLY_MANAGER)")
+    @PreAuthorize("@naverPermissionEvaluator.hasAlarmPermission(#serviceName.getName(), #applicationName, T(com.navercorp.pinpoint.web.security.PermissionChecker).PERMISSION_ALARM_EDIT_ALARM_ONLY_MANAGER)")
     public void linkRuleChannel(@PathVariable Long ruleId,
                                  @PathVariable Long channelId,
-                                 @RequestHeader(value = ServiceConstants.KEY, defaultValue = ServiceConstants.DEFAULT)
-                                 @NotBlank
-                                 @Size(max = AlarmValidationConstants.MAX_APPLICATION_IDENTIFIER_LENGTH, message = "serviceName is too long")
-                                 String serviceName,
+                                 @ServiceParam ServiceName serviceName,
                                  @RequestParam("applicationName") @NotBlank String applicationName,
                                  @RequestParam("applicationType") @NotBlank String applicationType,
                                  @RequestBody(required = false) AlarmRuleChannel ruleChannel) {
@@ -179,59 +157,47 @@ public class AlarmChannelController {
         }
         ruleChannel.setRuleId(ruleId);
         ruleChannel.setChannelId(channelId);
-        channelService.linkRuleChannel(new AlarmApplication(serviceName, applicationName, applicationType), ruleChannel);
+        channelService.linkRuleChannel(new AlarmApplication(serviceName.getName(), applicationName, applicationType), ruleChannel);
     }
 
     @DeleteMapping("/rule/{ruleId}/{channelId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @PreAuthorize("@naverPermissionEvaluator.hasAlarmPermission(#serviceName, #applicationName, T(com.navercorp.pinpoint.web.security.PermissionChecker).PERMISSION_ALARM_EDIT_ALARM_ONLY_MANAGER)")
+    @PreAuthorize("@naverPermissionEvaluator.hasAlarmPermission(#serviceName.getName(), #applicationName, T(com.navercorp.pinpoint.web.security.PermissionChecker).PERMISSION_ALARM_EDIT_ALARM_ONLY_MANAGER)")
     public void unlinkRuleChannel(@PathVariable Long ruleId,
                                    @PathVariable Long channelId,
-                                   @RequestHeader(value = ServiceConstants.KEY, defaultValue = ServiceConstants.DEFAULT)
-                                   @NotBlank
-                                   @Size(max = AlarmValidationConstants.MAX_APPLICATION_IDENTIFIER_LENGTH, message = "serviceName is too long")
-                                   String serviceName,
+                                   @ServiceParam ServiceName serviceName,
                                    @RequestParam("applicationName") @NotBlank String applicationName,
                                    @RequestParam("applicationType") @NotBlank String applicationType) {
-        channelService.unlinkRuleChannel(new AlarmApplication(serviceName, applicationName, applicationType),
+        channelService.unlinkRuleChannel(new AlarmApplication(serviceName.getName(), applicationName, applicationType),
                 ruleId, channelId);
     }
 
-    @PreAuthorize("@naverPermissionEvaluator.hasAlarmReadPermission(#serviceName, null)")
+    @PreAuthorize("@naverPermissionEvaluator.hasAlarmReadPermission(#serviceName.getName(), null)")
     @GetMapping("/template/{templateId}")
     public List<AlarmNotificationChannelResponse> getChannelsByTemplate(
             @PathVariable Long templateId,
-            @RequestHeader(value = ServiceConstants.KEY, defaultValue = ServiceConstants.DEFAULT)
-            @NotBlank
-            @Size(max = AlarmValidationConstants.MAX_APPLICATION_IDENTIFIER_LENGTH, message = "serviceName is too long")
-            String serviceName) {
+            @ServiceParam ServiceName serviceName) {
         return channelApiMapper.toResponses(
-                channelService.getChannelsByTemplateId(serviceName, templateId));
+                channelService.getChannelsByTemplateId(serviceName.getName(), templateId));
     }
 
     @PostMapping("/template/{templateId}/{channelId}")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("@naverPermissionEvaluator.hasAlarmPermission(#serviceName, #applicationName, T(com.navercorp.pinpoint.web.security.PermissionChecker).PERMISSION_ALARM_EDIT_ALARM_ONLY_MANAGER)")
+    @PreAuthorize("@naverPermissionEvaluator.hasAlarmPermission(#serviceName.getName(), #applicationName, T(com.navercorp.pinpoint.web.security.PermissionChecker).PERMISSION_ALARM_EDIT_ALARM_ONLY_MANAGER)")
     public void linkTemplateChannel(@PathVariable Long templateId,
                                     @PathVariable Long channelId,
-                                    @RequestHeader(value = ServiceConstants.KEY, defaultValue = ServiceConstants.DEFAULT)
-                                    @NotBlank
-                                    @Size(max = AlarmValidationConstants.MAX_APPLICATION_IDENTIFIER_LENGTH, message = "serviceName is too long")
-                                    String serviceName,
+                                    @ServiceParam ServiceName serviceName,
                                     @RequestParam(value = "applicationName", required = false, defaultValue = "") String applicationName) {
-        channelService.linkTemplateChannel(serviceName, templateId, channelId);
+        channelService.linkTemplateChannel(serviceName.getName(), templateId, channelId);
     }
 
     @DeleteMapping("/template/{templateId}/{channelId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @PreAuthorize("@naverPermissionEvaluator.hasAlarmPermission(#serviceName, #applicationName, T(com.navercorp.pinpoint.web.security.PermissionChecker).PERMISSION_ALARM_EDIT_ALARM_ONLY_MANAGER)")
+    @PreAuthorize("@naverPermissionEvaluator.hasAlarmPermission(#serviceName.getName(), #applicationName, T(com.navercorp.pinpoint.web.security.PermissionChecker).PERMISSION_ALARM_EDIT_ALARM_ONLY_MANAGER)")
     public void unlinkTemplateChannel(@PathVariable Long templateId,
                                       @PathVariable Long channelId,
-                                      @RequestHeader(value = ServiceConstants.KEY, defaultValue = ServiceConstants.DEFAULT)
-                                      @NotBlank
-                                      @Size(max = AlarmValidationConstants.MAX_APPLICATION_IDENTIFIER_LENGTH, message = "serviceName is too long")
-                                      String serviceName,
+                                      @ServiceParam ServiceName serviceName,
                                       @RequestParam(value = "applicationName", required = false, defaultValue = "") String applicationName) {
-        channelService.unlinkTemplateChannel(serviceName, templateId, channelId);
+        channelService.unlinkTemplateChannel(serviceName.getName(), templateId, channelId);
     }
 }

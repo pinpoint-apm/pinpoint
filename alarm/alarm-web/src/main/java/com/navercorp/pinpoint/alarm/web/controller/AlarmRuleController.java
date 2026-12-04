@@ -19,14 +19,13 @@ import com.navercorp.pinpoint.alarm.web.model.EffectiveAlarmRule;
 import com.navercorp.pinpoint.alarm.web.service.AlarmRuleService;
 import com.navercorp.pinpoint.alarm.web.view.AlarmRuleResponse;
 import com.navercorp.pinpoint.alarm.vo.AlarmApplication;
-import com.navercorp.pinpoint.alarm.validation.AlarmValidationConstants;
 import com.navercorp.pinpoint.alarm.vo.AlarmHistoryV2;
 import com.navercorp.pinpoint.alarm.vo.AlarmRuleV2;
 import com.navercorp.pinpoint.alarm.vo.AlarmState;
-import com.navercorp.pinpoint.service.web.vo.ServiceConstants;
+import com.navercorp.pinpoint.service.web.resolver.ServiceParam;
+import com.navercorp.pinpoint.service.web.vo.ServiceName;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
@@ -38,7 +37,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -62,32 +60,26 @@ public class AlarmRuleController {
 
     /**
      * Fills in the serviceName of the {@link AlarmApplication} the read endpoints bind,
-     * so that reads take it from the same place the writes do -- the header.
+     * so that reads resolve it the same way the writes do -- through {@link ServiceParam}.
      * <p>
-     * A {@code ?serviceName=} parameter binds onto the attribute and wins over this
-     * value. The read permission is checked against the bound value, so that is left alone.
+     * A {@code ?serviceName=} parameter also binds onto the attribute. Both take the
+     * query parameter first, so the bound value and this value agree.
      */
     @ModelAttribute
     AlarmApplication alarmApplication(
-            @RequestHeader(value = ServiceConstants.KEY, defaultValue = ServiceConstants.DEFAULT)
-            @NotBlank
-            @Size(max = AlarmValidationConstants.MAX_APPLICATION_IDENTIFIER_LENGTH, message = "serviceName is too long")
-            String serviceName) {
+            @ServiceParam ServiceName serviceName) {
         AlarmApplication application = new AlarmApplication();
-        application.setServiceName(serviceName);
+        application.setServiceName(serviceName.getName());
         return application;
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("@naverPermissionEvaluator.hasAlarmPermission(#serviceName, #rule.applicationName, T(com.navercorp.pinpoint.web.security.PermissionChecker).PERMISSION_ALARM_EDIT_ALARM_ONLY_MANAGER)")
+    @PreAuthorize("@naverPermissionEvaluator.hasAlarmPermission(#serviceName.getName(), #rule.applicationName, T(com.navercorp.pinpoint.web.security.PermissionChecker).PERMISSION_ALARM_EDIT_ALARM_ONLY_MANAGER)")
     public AlarmRuleV2 createRule(
-            @RequestHeader(value = ServiceConstants.KEY, defaultValue = ServiceConstants.DEFAULT)
-            @NotBlank
-            @Size(max = AlarmValidationConstants.MAX_APPLICATION_IDENTIFIER_LENGTH, message = "serviceName is too long")
-            String serviceName,
+            @ServiceParam ServiceName serviceName,
             @RequestBody @Valid AlarmRuleV2 rule) {
-        rule.setServiceName(serviceName);
+        rule.setServiceName(serviceName.getName());
         return alarmRuleService.createRule(rule);
     }
 
@@ -110,37 +102,28 @@ public class AlarmRuleController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("@naverPermissionEvaluator.hasAlarmPermission(#serviceName, #rule.applicationName, T(com.navercorp.pinpoint.web.security.PermissionChecker).PERMISSION_ALARM_EDIT_ALARM_ONLY_MANAGER)")
+    @PreAuthorize("@naverPermissionEvaluator.hasAlarmPermission(#serviceName.getName(), #rule.applicationName, T(com.navercorp.pinpoint.web.security.PermissionChecker).PERMISSION_ALARM_EDIT_ALARM_ONLY_MANAGER)")
     public void updateRule(@PathVariable Long id,
-                           @RequestHeader(value = ServiceConstants.KEY, defaultValue = ServiceConstants.DEFAULT)
-                           @NotBlank
-                           @Size(max = AlarmValidationConstants.MAX_APPLICATION_IDENTIFIER_LENGTH, message = "serviceName is too long")
-                           String serviceName,
+                           @ServiceParam ServiceName serviceName,
                            @RequestBody @Valid AlarmRuleV2 rule) {
-        rule.setServiceName(serviceName);
+        rule.setServiceName(serviceName.getName());
         alarmRuleService.updateRule(id, rule);
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @PreAuthorize("@naverPermissionEvaluator.hasAlarmPermission(#serviceName, #applicationName, T(com.navercorp.pinpoint.web.security.PermissionChecker).PERMISSION_ALARM_EDIT_ALARM_ONLY_MANAGER)")
+    @PreAuthorize("@naverPermissionEvaluator.hasAlarmPermission(#serviceName.getName(), #applicationName, T(com.navercorp.pinpoint.web.security.PermissionChecker).PERMISSION_ALARM_EDIT_ALARM_ONLY_MANAGER)")
     public void deleteRule(@PathVariable Long id,
-                           @RequestHeader(value = ServiceConstants.KEY, defaultValue = ServiceConstants.DEFAULT)
-                           @NotBlank
-                           @Size(max = AlarmValidationConstants.MAX_APPLICATION_IDENTIFIER_LENGTH, message = "serviceName is too long")
-                           String serviceName,
+                           @ServiceParam ServiceName serviceName,
                            @RequestParam("applicationName") @NotBlank String applicationName,
                            @RequestParam("applicationType") @NotBlank String applicationType) {
-        alarmRuleService.deleteRule(new AlarmApplication(serviceName, applicationName, applicationType), id);
+        alarmRuleService.deleteRule(new AlarmApplication(serviceName.getName(), applicationName, applicationType), id);
     }
 
     @PatchMapping("/{id}")
-    @PreAuthorize("@naverPermissionEvaluator.hasAlarmPermission(#serviceName, #applicationName, T(com.navercorp.pinpoint.web.security.PermissionChecker).PERMISSION_ALARM_EDIT_ALARM_ONLY_MANAGER)")
+    @PreAuthorize("@naverPermissionEvaluator.hasAlarmPermission(#serviceName.getName(), #applicationName, T(com.navercorp.pinpoint.web.security.PermissionChecker).PERMISSION_ALARM_EDIT_ALARM_ONLY_MANAGER)")
     public void updateEnabled(@PathVariable Long id,
-                              @RequestHeader(value = ServiceConstants.KEY, defaultValue = ServiceConstants.DEFAULT)
-                              @NotBlank
-                              @Size(max = AlarmValidationConstants.MAX_APPLICATION_IDENTIFIER_LENGTH, message = "serviceName is too long")
-                              String serviceName,
+                              @ServiceParam ServiceName serviceName,
                               @RequestParam("applicationName") @NotBlank String applicationName,
                               @RequestParam("applicationType") @NotBlank String applicationType,
                               @RequestBody Map<String, Boolean> body) {
@@ -148,7 +131,7 @@ public class AlarmRuleController {
         if (enabled == null) {
             throw new IllegalArgumentException("'enabled' field is required");
         }
-        alarmRuleService.updateEnabled(new AlarmApplication(serviceName, applicationName, applicationType), id, enabled);
+        alarmRuleService.updateEnabled(new AlarmApplication(serviceName.getName(), applicationName, applicationType), id, enabled);
     }
 
     @PreAuthorize("@naverPermissionEvaluator.hasAlarmReadPermission(#application.serviceName, #application.applicationName)")
