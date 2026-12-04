@@ -31,12 +31,12 @@ describe('useDeleteService', () => {
 
     const { result } = renderHook(() => useDeleteService(), { wrapper: createWrapper() });
 
-    const data = await result.current.mutateAsync({ serviceName: 'my-service' } as never);
+    const data = await result.current.mutateAsync({ targetServiceName: 'my-service' } as never);
 
     expect(data).toEqual({ result: 'SUCCESS' });
     const [calledUrl, init] = (global.fetch as Mock).mock.calls[0];
     expect(calledUrl).toContain(END_POINTS.SERVICE);
-    expect(calledUrl).toContain('serviceName=my-service');
+    expect(calledUrl).toContain('targetServiceName=my-service');
     expect(init).toEqual(expect.objectContaining({ method: 'DELETE' }));
   });
 
@@ -49,7 +49,7 @@ describe('useDeleteService', () => {
     const { result } = renderHook(() => useDeleteService(), { wrapper: createWrapper() });
 
     await expect(
-      result.current.mutateAsync({ serviceName: 'my-service' } as never),
+      result.current.mutateAsync({ targetServiceName: 'my-service' } as never),
     ).rejects.toMatchObject({ message: 'nope' });
     await waitFor(() => expect(result.current.isError).toBe(true));
   });
@@ -63,7 +63,7 @@ describe('useDeleteService', () => {
     const { result } = renderHook(() => useDeleteService(), { wrapper: createWrapper() });
 
     await expect(
-      result.current.mutateAsync({ serviceName: 'my-service' } as never),
+      result.current.mutateAsync({ targetServiceName: 'my-service' } as never),
     ).rejects.toMatchObject({ result: 'FAIL' });
   });
 
@@ -79,7 +79,7 @@ describe('useDeleteService', () => {
     const { result } = renderHook(() => useDeleteService(), { wrapper: createWrapper() });
 
     const error = await result.current
-      .mutateAsync({ serviceName: 'my-service' } as never)
+      .mutateAsync({ targetServiceName: 'my-service' } as never)
       .catch((e: unknown) => e);
     expect(error).toBeInstanceOf(Error);
     expect(error).toMatchObject({ status: 502 });
@@ -94,7 +94,7 @@ describe('useDeleteService', () => {
     const { result } = renderHook(() => useDeleteService(), { wrapper: createWrapper() });
 
     const error = await result.current
-      .mutateAsync({ serviceName: 'my-service' } as never)
+      .mutateAsync({ targetServiceName: 'my-service' } as never)
       .catch((e: unknown) => e);
     expect(error).toBeInstanceOf(Error);
     expect(error).toMatchObject({ result: 'FAIL', message: 'already exists' });

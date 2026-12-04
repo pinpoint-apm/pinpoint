@@ -89,7 +89,7 @@ class ServiceRegistryControllerMvcTest {
 
     @Test
     void deleteService_200() throws Exception {
-        MvcResult result = mockMvc.perform(delete("/api/v2/services/service").param("serviceName", "my-service"))
+        MvcResult result = mockMvc.perform(delete("/api/v2/services/service").param("targetServiceName", "my-service"))
                 .andExpect(status().isOk())
                 .andReturn();
 
@@ -98,10 +98,19 @@ class ServiceRegistryControllerMvcTest {
     }
 
     @Test
+    void deleteService_withoutTargetServiceName_400() throws Exception {
+        // serviceName names the selected service, never the one to delete.
+        mockMvc.perform(delete("/api/v2/services/service").param("serviceName", "my-service"))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(serviceRegistryService);
+    }
+
+    @Test
     void deleteService_reservedName_400() throws Exception {
         when(reservedServiceRegistry.contains("DEFAULT")).thenReturn(true);
 
-        mockMvc.perform(delete("/api/v2/services/service").param("serviceName", "DEFAULT"))
+        mockMvc.perform(delete("/api/v2/services/service").param("targetServiceName", "DEFAULT"))
                 .andExpect(status().isBadRequest());
     }
 
