@@ -26,6 +26,7 @@ import com.navercorp.pinpoint.alarm.vo.AlarmRuleChannel;
 import com.navercorp.pinpoint.alarm.vo.AlarmRuleV2;
 import com.navercorp.pinpoint.alarm.vo.AlarmTemplate;
 import com.navercorp.pinpoint.alarm.vo.AlarmTemplateItem;
+import com.navercorp.pinpoint.service.web.vo.ServiceName;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -66,59 +67,59 @@ class AlarmControllerSecurityTest {
 
     @Test
     void mutatingRuleEndpointsRequireAlarmEditPermission() throws Exception {
-        assertAlarmEditPermission(AlarmRuleController.class.getMethod("createRule", String.class, AlarmRuleV2.class));
-        assertAlarmEditPermission(AlarmRuleController.class.getMethod("updateRule", Long.class, String.class, AlarmRuleV2.class));
+        assertAlarmEditPermission(AlarmRuleController.class.getMethod("createRule", ServiceName.class, AlarmRuleV2.class));
+        assertAlarmEditPermission(AlarmRuleController.class.getMethod("updateRule", Long.class, ServiceName.class, AlarmRuleV2.class));
         assertAlarmEditPermission(AlarmRuleController.class.getMethod(
-                "deleteRule", Long.class, String.class, String.class, String.class));
+                "deleteRule", Long.class, ServiceName.class, String.class, String.class));
         assertAlarmEditPermission(AlarmRuleController.class.getMethod(
-                "updateEnabled", Long.class, String.class, String.class, String.class, java.util.Map.class));
+                "updateEnabled", Long.class, ServiceName.class, String.class, String.class, java.util.Map.class));
     }
 
     @Test
     void mutatingTemplateEndpointsRequireAlarmEditPermission() throws Exception {
         assertAlarmEditPermission(AlarmTemplateController.class.getMethod(
-                "createTemplate", String.class, String.class, AlarmTemplate.class));
+                "createTemplate", ServiceName.class, String.class, AlarmTemplate.class));
         assertAlarmEditPermission(AlarmTemplateController.class.getMethod(
-                "updateTemplate", Long.class, String.class, String.class, AlarmTemplate.class));
+                "updateTemplate", Long.class, ServiceName.class, String.class, AlarmTemplate.class));
         assertAlarmEditPermission(AlarmTemplateController.class.getMethod(
-                "deleteTemplate", Long.class, String.class, String.class));
+                "deleteTemplate", Long.class, ServiceName.class, String.class));
         assertAlarmEditPermission(AlarmTemplateController.class.getMethod(
-                "applyTemplate", Long.class, String.class, String.class, String.class));
+                "applyTemplate", Long.class, ServiceName.class, String.class, String.class));
         assertAlarmEditPermission(AlarmTemplateController.class.getMethod(
-                "unapplyTemplate", Long.class, String.class, String.class, String.class));
+                "unapplyTemplate", Long.class, ServiceName.class, String.class, String.class));
     }
 
     @Test
     void mutatingChannelEndpointsRequireAlarmEditPermission() throws Exception {
         assertAlarmEditPermission(AlarmChannelController.class.getMethod(
-                "createChannel", String.class, String.class, AlarmNotificationChannelRequest.class));
+                "createChannel", ServiceName.class, String.class, AlarmNotificationChannelRequest.class));
         assertAlarmEditPermission(AlarmChannelController.class.getMethod(
-                "updateChannel", Long.class, String.class, String.class, AlarmNotificationChannelRequest.class));
+                "updateChannel", Long.class, ServiceName.class, String.class, AlarmNotificationChannelRequest.class));
         assertAlarmEditPermission(AlarmChannelController.class.getMethod(
-                "deleteChannel", Long.class, String.class, String.class));
+                "deleteChannel", Long.class, ServiceName.class, String.class));
         assertAlarmEditPermission(AlarmChannelController.class.getMethod(
-                "linkRuleChannel", Long.class, Long.class, String.class, String.class, String.class,
+                "linkRuleChannel", Long.class, Long.class, ServiceName.class, String.class, String.class,
                 com.navercorp.pinpoint.alarm.vo.AlarmRuleChannel.class));
         assertAlarmEditPermission(AlarmChannelController.class.getMethod(
-                "unlinkRuleChannel", Long.class, Long.class, String.class, String.class, String.class));
+                "unlinkRuleChannel", Long.class, Long.class, ServiceName.class, String.class, String.class));
         assertAlarmEditPermission(AlarmChannelController.class.getMethod(
-                "linkTemplateChannel", Long.class, Long.class, String.class, String.class));
+                "linkTemplateChannel", Long.class, Long.class, ServiceName.class, String.class));
         assertAlarmEditPermission(AlarmChannelController.class.getMethod(
-                "unlinkTemplateChannel", Long.class, Long.class, String.class, String.class));
+                "unlinkTemplateChannel", Long.class, Long.class, ServiceName.class, String.class));
     }
 
     @Test
     void updateRuleDelegatesOwnershipCheckToService() {
         AlarmRuleV2 rule = rule("service", "app-b");
 
-        ruleController.updateRule(1L, "service", rule);
+        ruleController.updateRule(1L, new ServiceName("service"), rule);
 
         verify(alarmRuleService).updateRule(1L, rule);
     }
 
     @Test
     void deleteRuleDelegatesOwnershipCheckToService() {
-        ruleController.deleteRule(1L, "service", "app", "javascript");
+        ruleController.deleteRule(1L, new ServiceName("service"), "app", "javascript");
 
         verify(alarmRuleService).deleteRule(application("service", "app", "javascript"), org.mockito.ArgumentMatchers.eq(1L));
     }
@@ -128,7 +129,7 @@ class AlarmControllerSecurityTest {
         AlarmTemplate request = new AlarmTemplate();
         request.setItems(java.util.List.of(new AlarmTemplateItem()));
 
-        templateController.updateTemplate(10L, "service", "", request);
+        templateController.updateTemplate(10L, new ServiceName("service"), "", request);
 
         verify(templateService).updateTemplate(argThat(template ->
                 Long.valueOf(10L).equals(template.getId())
@@ -137,7 +138,7 @@ class AlarmControllerSecurityTest {
 
     @Test
     void deleteTemplateDelegatesOwnershipCheckToService() {
-        templateController.deleteTemplate(10L, "default", "");
+        templateController.deleteTemplate(10L, new ServiceName("default"), "");
 
         verify(templateService).deleteTemplate("default", 10L);
     }
@@ -146,7 +147,7 @@ class AlarmControllerSecurityTest {
     void updateChannelDelegatesOwnershipCheckToService() {
         AlarmNotificationChannelRequest request = new AlarmNotificationChannelRequest();
 
-        channelController.updateChannel(4L, "service", "app", request);
+        channelController.updateChannel(4L, new ServiceName("service"), "app", request);
 
         verify(channelService).updateChannel(
                 org.mockito.ArgumentMatchers.eq("service"),
@@ -158,21 +159,21 @@ class AlarmControllerSecurityTest {
     void linkRuleChannelDelegatesOwnershipCheckToService() {
         AlarmRuleChannel ruleChannel = new AlarmRuleChannel();
 
-        channelController.linkRuleChannel(1L, 4L, "service", "app", "javascript", ruleChannel);
+        channelController.linkRuleChannel(1L, 4L, new ServiceName("service"), "app", "javascript", ruleChannel);
 
         verify(channelService).linkRuleChannel(application("service", "app", "javascript"), org.mockito.ArgumentMatchers.eq(ruleChannel));
     }
 
     @Test
     void linkTemplateChannelDelegatesOwnershipCheckToService() {
-        channelController.linkTemplateChannel(10L, 4L, "service", "");
+        channelController.linkTemplateChannel(10L, 4L, new ServiceName("service"), "");
 
         verify(channelService).linkTemplateChannel("service", 10L, 4L);
     }
 
     @Test
     void getChannelsByTemplateDelegatesOwnershipCheckToService() {
-        channelController.getChannelsByTemplate(10L, "default");
+        channelController.getChannelsByTemplate(10L, new ServiceName("default"));
 
         verify(channelService).getChannelsByTemplateId("default", 10L);
     }

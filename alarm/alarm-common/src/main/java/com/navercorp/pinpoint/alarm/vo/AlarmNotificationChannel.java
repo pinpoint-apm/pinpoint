@@ -26,7 +26,7 @@ public class AlarmNotificationChannel {
 
     private Long id;
 
-    // Request bodies omit this value; controllers set it from the pServiceName header.
+    // Request bodies omit this value; controllers set it from the resolved serviceName (@ServiceParam).
     @Size(max = AlarmValidationConstants.MAX_APPLICATION_IDENTIFIER_LENGTH, message = "serviceName is too long")
     private String serviceName;
 

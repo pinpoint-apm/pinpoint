@@ -27,6 +27,8 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -41,6 +43,7 @@ class AlarmTemplateControllerTest {
                 .when(service)
                 .updateTemplate(any(AlarmTemplate.class));
         MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new AlarmTemplateController(service))
+                .setCustomArgumentResolvers(ServiceParamResolvers.serviceParamResolver())
                 .setControllerAdvice(new AlarmExceptionHandler())
                 .build();
 
@@ -52,6 +55,33 @@ class AlarmTemplateControllerTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.title").value("Alarm resource conflict"))
                 .andExpect(jsonPath("$.detail").value(message));
+    }
+
+    @Test
+    void getTemplatesUsesServiceNameQueryParam() throws Exception {
+        AlarmTemplateService service = mock(AlarmTemplateService.class);
+        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new AlarmTemplateController(service))
+                .setCustomArgumentResolvers(ServiceParamResolvers.serviceParamResolver())
+                .build();
+
+        mockMvc.perform(get("/api/alarm/template")
+                        .param(ServiceConstants.QUERY_PARAM_KEY, "service-a"))
+                .andExpect(status().isOk());
+
+        verify(service).getTemplates("service-a", null);
+    }
+
+    @Test
+    void getTemplatesUsesDefaultServiceNameWhenNoneIsGiven() throws Exception {
+        AlarmTemplateService service = mock(AlarmTemplateService.class);
+        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new AlarmTemplateController(service))
+                .setCustomArgumentResolvers(ServiceParamResolvers.serviceParamResolver())
+                .build();
+
+        mockMvc.perform(get("/api/alarm/template"))
+                .andExpect(status().isOk());
+
+        verify(service).getTemplates(ServiceConstants.DEFAULT, null);
     }
 
     private static String templateBody() {
