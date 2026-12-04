@@ -49,13 +49,15 @@ export const ServiceSettingTable = () => {
   const { mutate: deleteService } = useDeleteService({
     onSuccess: (_res, params) => {
       toast.success(
-        t('CONFIGURATION.SERVICE_SETTING.DELETE_SUCCESS', { name: params.serviceName }),
+        t('CONFIGURATION.SERVICE_SETTING.DELETE_SUCCESS', { name: params.targetServiceName }),
       );
       queryClient.setQueryData<GetServices.Response>([END_POINTS.SERVICES], (prev) =>
-        prev ? prev.filter((name) => name !== params.serviceName) : prev,
+        prev ? prev.filter((name) => name !== params.targetServiceName) : prev,
       );
-      setServices((prev) => (prev ? prev.filter((name) => name !== params.serviceName) : prev));
-      if (params.serviceName === selectedService) {
+      setServices((prev) =>
+        prev ? prev.filter((name) => name !== params.targetServiceName) : prev,
+      );
+      if (params.targetServiceName === selectedService) {
         setSelectedService(DEFAULT_SERVICE);
       }
       queryClient.invalidateQueries({ queryKey: [END_POINTS.SERVICES] });
@@ -153,7 +155,7 @@ export const ServiceSettingTable = () => {
               />
             }
             removeButtonLabel={t('CONFIGURATION.SERVICE_SETTING.DELETE_CONFIRM_BUTTON')}
-            onClickRemove={() => deleteService({ serviceName: service.name })}
+            onClickRemove={() => deleteService({ targetServiceName: service.name })}
           />
         );
       },

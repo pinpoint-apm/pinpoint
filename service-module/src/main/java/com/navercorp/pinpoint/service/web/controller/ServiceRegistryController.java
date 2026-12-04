@@ -54,14 +54,22 @@ public class ServiceRegistryController {
         return serviceRegistryService.getServiceNames();
     }
 
-    @PreAuthorize("hasPermission(#serviceName, null, T(com.navercorp.pinpoint.web.security.PermissionChecker).PERMISSION_SERVICEAUTHORIZATION_EDIT_AUTHOR_ONLY_MANAGER)")
+    /**
+     * Deletes the service the caller picked, which need not be the selected one.
+     * <p>
+     * The parameter is not {@code serviceName}: that key names the selected service,
+     * which {@code @ServiceParam} resolves and the frontend attaches to every request.
+     * Do not turn this into {@code @ServiceParam}: a missing parameter would fall back
+     * to the selected service and delete it.
+     */
+    @PreAuthorize("hasPermission(#targetServiceName, null, T(com.navercorp.pinpoint.web.security.PermissionChecker).PERMISSION_SERVICEAUTHORIZATION_EDIT_AUTHOR_ONLY_MANAGER)")
     @DeleteMapping("/service")
-    public Response deleteService(@RequestParam("serviceName") @NotBlank String serviceName) {
-        if (reservedServiceRegistry.contains(serviceName)) {
+    public Response deleteService(@RequestParam("targetServiceName") @NotBlank String targetServiceName) {
+        if (reservedServiceRegistry.contains(targetServiceName)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Cannot delete reserved service: " + serviceName);
+                    "Cannot delete reserved service: " + targetServiceName);
         }
-        serviceRegistryService.deleteService(serviceName);
+        serviceRegistryService.deleteService(targetServiceName);
         return SimpleResponse.ok();
     }
 }
