@@ -176,7 +176,7 @@ public class PluginClassInjectorTest {
     private static void assertHandler(ClassLoader loader, boolean usePlainHandler) {
         ClassInjector url = mock(ClassInjector.class);
         ClassInjector plain = mock(ClassInjector.class);
-        ClassInjector injector = new PluginClassInjector(new BootstrapCore(Collections.emptyList()), mock(ClassInjector.class), url, plain);
+        ClassInjector injector = new PluginClassInjector(new BootstrapCore(Collections.emptyList()), mock(ClassInjector.class), url, plain, new BootNestedLoaderUrlInjectionPolicy());
         injector.injectClass(loader, "example.Plugin");
         injector.getResourceAsStream(loader, "example/Plugin.class");
 
@@ -193,7 +193,7 @@ public class PluginClassInjectorTest {
         ClassInjector url = mock(ClassInjector.class);
         ClassInjector plain = mock(ClassInjector.class);
 
-        ClassInjector injector = new PluginClassInjector(bootstrapCore, boot, url, plain);
+        ClassInjector injector = new PluginClassInjector(bootstrapCore, boot, url, plain, new BootNestedLoaderUrlInjectionPolicy());
         ClassLoader booptstrapCl = Object.class.getClassLoader();
         injector.injectClass(booptstrapCl, "java.lang.String");
         injector.injectClass(this.getClass().getClassLoader(), "Test");
