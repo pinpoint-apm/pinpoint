@@ -202,6 +202,7 @@ export const AlarmV2RuleFullPage = ({
           data={formData}
           {...channelProps}
           mode="rule"
+          applicationName={currentTargetRule.applicationName || applicationName}
           applicationType={currentTargetRule.applicationType ?? selectedApplication?.serviceType}
           pending={isSavePending}
           onCancel={onClose}
