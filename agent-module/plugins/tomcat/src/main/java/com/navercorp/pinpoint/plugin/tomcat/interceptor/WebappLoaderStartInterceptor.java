@@ -22,13 +22,11 @@ import com.navercorp.pinpoint.bootstrap.interceptor.AroundInterceptor;
 import com.navercorp.pinpoint.bootstrap.logging.PluginLogManager;
 import com.navercorp.pinpoint.bootstrap.logging.PluginLogger;
 import com.navercorp.pinpoint.common.util.StringUtils;
-import org.apache.catalina.Container;
 import org.apache.catalina.Context;
 import org.apache.catalina.Engine;
 import org.apache.catalina.Host;
 import org.apache.catalina.loader.WebappLoader;
 
-import java.lang.reflect.Method;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.URL;
@@ -75,53 +73,22 @@ public class WebappLoaderStartInterceptor implements AroundInterceptor {
     }
     
     private String extractContextKey(WebappLoader webappLoader) {
-        try {
-            Container container = extractContext(webappLoader);
-            // WebappLoader's associated Container should be a Context.
-            if (container instanceof Context) {
-                Context context = (Context)container;
-                String contextName = context.getName();
-                Host host = (Host)container.getParent();
-                Engine engine = (Engine)host.getParent();
-                StringBuilder sb = new StringBuilder();
-                sb.append(engine.getName()).append("/").append(host.getName());
-                if (!contextName.startsWith("/")) {
-                    sb.append('/');
-                }
-                sb.append(contextName);
-                return sb.toString();
-            }
-        } catch (ReflectiveOperationException e) {
-            // Same action for any and all exceptions.
-            logger.warn("Error extracting context name.", e);
+        final Context context = webappLoader.getContext();
+        if (context == null) {
+            return "";
         }
-        return "";
+        String contextName = context.getName();
+        Host host = (Host) context.getParent();
+        Engine engine = (Engine) host.getParent();
+        StringBuilder sb = new StringBuilder();
+        sb.append(engine.getName()).append("/").append(host.getName());
+        if (!contextName.startsWith("/")) {
+            sb.append('/');
+        }
+        sb.append(contextName);
+        return sb.toString();
     }
 
-    // FIXME Use reflection until we provide separate packages for instrumented libraries.
-    // Tomcat 8's WebappLoader does not have getContainer() method.
-    // Providing an optional package that calls WebappLoader.getContext() method could be an option.
-    private Container extractContext(WebappLoader webappLoader) throws ReflectiveOperationException {
-        Method m;
-        try {
-            // Tomcat 6, 7 - org.apache.catalina.loader.getContainer() 
-            m = webappLoader.getClass().getDeclaredMethod("getContainer");
-        } catch (NoSuchMethodException e1) {
-            try {
-                // Tomcat 8 - org.apache.catalina.loader.getContainer()
-                m = webappLoader.getClass().getDeclaredMethod("getContext");
-            } catch (NoSuchMethodException e2) {
-                logger.warn("Webapp loader does not have access to its container.");
-                return null;
-            }
-        }
-        Object container = m.invoke(webappLoader);
-        if (container instanceof Container) {
-            return (Container)container;
-        }
-        return null;
-    }
-    
     private List<String> extractLibJars(WebappLoader webappLoader) {
         ClassLoader classLoader = webappLoader.getClassLoader();
         if (classLoader instanceof URLClassLoader) {
@@ -143,7 +110,7 @@ public class WebappLoaderStartInterceptor implements AroundInterceptor {
             try {
                 URI uri =  url.toURI();
                 String libJarName = extractLibJarName(uri);
-                if (libJarName.length() > 0) {
+                if (!libJarName.isEmpty()) {
                     libJarNames.add(libJarName);
                 }
             } catch (URISyntaxException e) {
