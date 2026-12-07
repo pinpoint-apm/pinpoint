@@ -44,7 +44,6 @@ import com.navercorp.pinpoint.plugin.common.servlet.util.HttpServletResponseAdap
 import com.navercorp.pinpoint.plugin.common.servlet.util.ParameterRecorderFactory;
 import com.navercorp.pinpoint.plugin.tomcat.TomcatConfig;
 import com.navercorp.pinpoint.plugin.tomcat.TomcatConstants;
-import org.apache.catalina.connector.Response;
 
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
@@ -209,13 +208,7 @@ public class StandardHostValveInvokeInterceptor implements ApiIdAwareAroundInter
 
     private int getStatusCode(final HttpServletResponse response) {
         try {
-            // Tomcat 6
-            if (response instanceof Response) {
-                final Response r = (Response) response;
-                return r.getStatus();
-            } else {
-                response.getStatus();
-            }
+            return response.getStatus();
         } catch (Exception ignored) {
         }
         return 0;
