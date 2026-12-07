@@ -26,7 +26,7 @@ import com.navercorp.pinpoint.bootstrap.logging.PluginLogger;
 import com.navercorp.pinpoint.common.util.ArrayUtils;
 import com.navercorp.pinpoint.common.util.MapUtils;
 import com.navercorp.pinpoint.plugin.rabbitmq.client.RabbitMQClientConstants;
-import com.navercorp.pinpoint.plugin.rabbitmq.client.field.setter.HeadersFieldSetter;
+import com.navercorp.pinpoint.plugin.rabbitmq.client.field.setter.ContentHeaderSetter;
 import com.rabbitmq.client.AMQP;
 import com.rabbitmq.client.Method;
 
@@ -38,13 +38,12 @@ import java.util.Map;
  * {@code MessageProperties.MINIMAL_BASIC}. Any changes made to it (ie injecting pinpoint headers) may have undesirable
  * consequences.
  *
- * <p>Hence, we make a copy via {@code ChannelAspect} and add pinpoint headers to it when propagating trace, and have
- * {@code AMQCommand} use this.
+ * <p>Hence, we make a copy with pinpoint headers when propagating trace, and have {@code CommandAssembler} use this.
+ * The {@code AMQContentHeader} of the caller is not changed.
  *
  * @author HyunGil Jeong
- * @see com.navercorp.pinpoint.plugin.rabbitmq.client.aspect.ChannelAspect
  */
-public class AMQCommandConstructInterceptor implements AroundInterceptor {
+public class CommandAssemblerConstructInterceptor implements AroundInterceptor {
 
     // AMQP spec
     private static final String AMQP_METHOD_TO_INTERCEPT = "basic.publish";
@@ -55,7 +54,7 @@ public class AMQCommandConstructInterceptor implements AroundInterceptor {
     private final TraceContext traceContext;
     private final InterceptorScope scope;
 
-    public AMQCommandConstructInterceptor(TraceContext traceContext, InterceptorScope scope) {
+    public CommandAssemblerConstructInterceptor(TraceContext traceContext, InterceptorScope scope) {
         this.traceContext = traceContext;
         this.scope = scope;
     }
@@ -68,17 +67,6 @@ public class AMQCommandConstructInterceptor implements AroundInterceptor {
 
         if (isDebug) {
             logger.beforeInterceptor(target, args);
-        }
-
-        Trace trace = traceContext.currentRawTraceObject();
-        if (trace == null) {
-            return;
-        }
-
-        final AMQP.BasicProperties properties = (AMQP.BasicProperties) args[1];
-        final Map<String, Object> headers = createHeader(properties, trace);
-        if (headers != null) {
-            ((HeadersFieldSetter) properties)._$PINPOINT$_setHeaders(headers);
         }
     }
 
@@ -139,6 +127,22 @@ public class AMQCommandConstructInterceptor implements AroundInterceptor {
         if (isDebug) {
             logger.afterInterceptor(target, args);
         }
+
+        if (throwable != null) {
+            return;
+        }
+
+        Trace trace = traceContext.currentRawTraceObject();
+        if (trace == null) {
+            return;
+        }
+
+        final AMQP.BasicProperties properties = (AMQP.BasicProperties) args[1];
+        final Map<String, Object> headers = createHeader(properties, trace);
+        if (headers != null) {
+            final AMQP.BasicProperties copy = properties.builder().headers(headers).build();
+            ((ContentHeaderSetter) target)._$PINPOINT$_setContentHeader(copy);
+        }
     }
 
     private boolean validate(Object target, Object[] args) {
@@ -149,7 +153,7 @@ public class AMQCommandConstructInterceptor implements AroundInterceptor {
             }
             return false;
         }
-        // (Method, AMQContentHeader, body), followed by WriteListener in 5.31.0+ and Runnable in 5.38.0+
+        // (Method, AMQContentHeader, body)
         if (argsLength < 3) {
             if (isDebug) {
                 logger.debug("Expected at least 3 arguments, but found {}", args.length);
@@ -175,9 +179,9 @@ public class AMQCommandConstructInterceptor implements AroundInterceptor {
             // skip header injection for null, or non AMQP.BasicProperties header
             return false;
         }
-        if (!(contentHeader instanceof HeadersFieldSetter)) {
+        if (!(target instanceof ContentHeaderSetter)) {
             if (isDebug) {
-                logger.debug("Invalid args[1]({}) object. Need field setter({})", contentHeader, HeadersFieldSetter.class.getName());
+                logger.debug("Invalid target({}) object. Need field setter({})", target, ContentHeaderSetter.class.getName());
             }
             return false;
         }

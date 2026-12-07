@@ -36,6 +36,8 @@ public class RabbitMQTestConstants {
     public static final String ROUTING_KEY_PUSH = "push";
     public static final String ROUTING_KEY_PULL = "pull";
 
+    public static final String META_TRACE_ID = "Pinpoint-TraceID";
+
     public static final SaslConfig SASL_CONFIG = new SaslConfig() {
         public SaslMechanism getSaslMechanism(String[] mechanisms) {
             return new SaslMechanism() {
