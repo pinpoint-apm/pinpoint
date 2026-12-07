@@ -16,7 +16,6 @@
 
 package com.navercorp.pinpoint.alarm.web.controller;
 
-import com.navercorp.pinpoint.service.web.resolver.CookieServiceNameExtractor;
 import com.navercorp.pinpoint.service.web.resolver.DefaultServiceNameExtractor;
 import com.navercorp.pinpoint.service.web.resolver.HeaderServiceNameExtractor;
 import com.navercorp.pinpoint.service.web.resolver.QueryParamServiceNameExtractor;
@@ -37,7 +36,6 @@ final class ServiceParamResolvers {
         return new ServiceParamArgumentResolver(List.of(
                 new QueryParamServiceNameExtractor(),
                 new HeaderServiceNameExtractor(),
-                new CookieServiceNameExtractor(),
                 new DefaultServiceNameExtractor()));
     }
 }
