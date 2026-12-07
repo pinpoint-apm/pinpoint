@@ -410,6 +410,7 @@ const baseApplication = isCrossServiceTarget
 | 노드 | 기준 application | 왜 |
 |---|---|---|
 | USER | **나가는 링크의 `targetInfo`** → `findCalleeApplication` | 이 USER가 호출하는 WAS. USER 노드 자신은 기준이 될 수 없다(아래) |
+| UNKNOWN | **호출 수(`totalCount`)가 가장 많은 WAS** → `findTopCallerWasApplication` | UNKNOWN은 web이 붙인 이름표라 노드 자신은 기준이 될 수 없다(아래) |
 | 그 외 | **`nodeKey`를 쪼갠 값** → `parseNodeKeyApplication` | 그 application을 직접 열어 본 것과 같은 결과 |
 
 `nodeKey`로 뽑으면 `applicationName == nodeKey`가 되어 백엔드는 "같다" 분기를 탄다. 즉 그 노드를
@@ -431,6 +432,19 @@ const baseApplication = isCrossServiceTarget
 
 servermap은 경로에 항상 application이 있어 이 두 경로를 타지 않으므로 영향이 없다 — 그래서 이
 버그는 servicemap에서만 드러난다.
+
+**UNKNOWN 노드도 자기 자신이 기준이 될 수 없다 — 그리고 이것만은 DEFAULT에도 적용한다.**
+UNKNOWN은 저장된 이름이 아니다. collector는 에이전트 없는 호출 대상을 RPC 타입 이름
+(`host^HTTP_CLIENT_4` 등)으로 저장하고, web이 map을 그릴 때 받는 쪽 에이전트를 못 찾으면 타입만
+UNKNOWN으로 바꾼다(`RpcCallProcessor`). 그래서 `host^UNKNOWN`을 루트로 보내면 백엔드가 그 이름으로
+InLink를 찾지 못해 `fromApplications`가 비고 빈 히스토그램이 온다.
+
+- 기준은 **호출 수가 가장 많은 WAS 하나**다(`sourceInfo.nodeCategory === SERVER`, 같으면 먼저 나온 것).
+  호출자가 여럿이어도 고른다 — `findCallerApplication`(merged 묶음용, 여럿이면 포기)과 다른 점이다.
+- DEFAULT에서도 경로의 application 대신 이 WAS를 쓴다(`ServerMapChartBoard`의 `unknownNodeBaseApplication`).
+  경로의 application은 그 UNKNOWN을 직접 부르는 쪽이 아닐 수 있다.
+- 호출하는 WAS를 못 찾으면 원래 규칙(DEFAULT는 경로의 application, 그 외는 `nodeKey`)으로 돌아간다.
+- 판별은 `getUnknownNodeBaseApplication` 하나로 한다. `UNKNOWN_DB`는 다른 타입이라 해당하지 않는다.
 - **어느 application을 기준으로 삼을지는 훅이 아니라 호출부가 정한다.** `useGetHistogramStatistics`는
   `applicationName`/`serviceType`을 받기만 한다 — 그 판단은 화면의 사정이라 훅이 알 수 없다.
   → `ServerMapChartBoard`의 `baseApplication`

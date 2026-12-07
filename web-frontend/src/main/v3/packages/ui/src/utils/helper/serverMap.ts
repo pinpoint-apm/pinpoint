@@ -364,6 +364,92 @@ export const findCalleeApplication = (
 };
 
 /**
+ * 이 노드를 호출하는 WAS 중 **호출 수(`totalCount`)가 가장 많은 것.** 호출하는 WAS가 없으면 undefined다.
+ * 호출 수가 같으면 링크 목록에서 먼저 나온 것을 고른다.
+ *
+ * **UNKNOWN 노드의 기준 application을 찾는 데 쓴다** (→ `getUnknownNodeBaseApplication`).
+ * `findCallerApplication`과 달리 호출자가 여럿이어도 하나를 고른다.
+ *
+ * 펼친 service group 안의 링크는 응답에서 group의 `subLinks`에만 있으므로 그것까지 본다
+ * (`withServiceGroupChildren`과 같은 규칙이다. 그 함수는 이 파일을 import하는 `serviceMap.ts`에 있어
+ * 여기서 가져오지 않는다).
+ *
+ * @param nodeKey 노드의 `key` 필드(링크의 `from`/`to`와 같은 형식). `nodeKey` 필드가 아니다.
+ */
+export const findTopCallerWasApplication = (
+  links: (GetServerMap.LinkData | FilteredMap.LinkData)[] | undefined,
+  nodeKey: string | undefined,
+): ApplicationType | undefined => {
+  if (!nodeKey) {
+    return undefined;
+  }
+
+  const allLinks = (links ?? []).flatMap((link) => [
+    link,
+    ...((link as { subLinks?: (GetServerMap.LinkData | FilteredMap.LinkData)[] }).subLinks ?? []),
+  ]);
+
+  let topLink: GetServerMap.LinkData | FilteredMap.LinkData | undefined;
+  for (const link of allLinks) {
+    if (link.to !== nodeKey) {
+      continue;
+    }
+    const { applicationName, serviceType, nodeCategory } = link.sourceInfo ?? {};
+    if (!applicationName || !serviceType || nodeCategory !== GetServerMap.NodeCategory.SERVER) {
+      continue;
+    }
+    if (!topLink || (link.totalCount ?? 0) > (topLink.totalCount ?? 0)) {
+      topLink = link;
+    }
+  }
+
+  if (!topLink) {
+    return undefined;
+  }
+  const { applicationName, serviceType } = topLink.sourceInfo;
+  return { applicationName, serviceType };
+};
+
+/**
+ * UNKNOWN 노드를 골랐을 때 통계 조회의 기준 application. UNKNOWN 노드가 아니거나 기준을 정할 수
+ * 없으면 undefined다 — 호출부는 원래 기준을 그대로 쓴다.
+ *
+ * **UNKNOWN 노드는 자기 자신이 기준이 될 수 없다.** UNKNOWN은 저장된 이름이 아니라 web이 붙인
+ * 이름표다. collector는 에이전트 없는 호출 대상을 RPC 타입 이름(`host^HTTP_CLIENT_4` 등)으로
+ * 저장하고, web이 map을 그릴 때 받는 쪽 에이전트를 못 찾으면 타입만 UNKNOWN으로 바꾼다
+ * (`RpcCallProcessor`). 그래서 `host^UNKNOWN`을 루트로 보내면 백엔드가 그 이름으로 호출자를 찾지
+ * 못해(InLink가 없다) 빈 히스토그램을 돌려준다.
+ *
+ * 그래서 **호출 수가 가장 많은 WAS**를 기준으로 삼는다(→ `findTopCallerWasApplication`). 그러면
+ * 백엔드는 "그 WAS에서 본 UNKNOWN 노드"의 수치를 만든다. DEFAULT·비DEFAULT service 모두 같은 규칙이다.
+ */
+export const getUnknownNodeBaseApplication = (
+  currentTarget:
+    | {
+        type?: 'node' | 'edge';
+        applicationName?: string;
+        serviceType?: string;
+        nodes?: unknown[];
+        edges?: unknown[];
+      }
+    | undefined,
+  currentTargetData: unknown,
+  links?: (GetServerMap.LinkData | FilteredMap.LinkData)[],
+): ApplicationType | undefined => {
+  if (currentTarget?.type !== 'node' || isMergedMapTarget(currentTarget, currentTargetData)) {
+    return undefined;
+  }
+
+  const nodeData = currentTargetData as GetServerMap.NodeData | undefined;
+  // UNKNOWN 타입은 name==desc=='UNKNOWN'이라 표시용 필드로도 안전하게 판별된다.
+  if ((currentTarget.serviceType ?? nodeData?.serviceType) !== 'UNKNOWN') {
+    return undefined;
+  }
+
+  return findTopCallerWasApplication(links, nodeData?.key);
+};
+
+/**
  * `nodeKey`(`applicationName^serviceTypeName`)에서 **조회용** application을 만든다.
  *
  * 노드의 `applicationName`·`serviceType` 필드는 화면 표시용이라 조회 기준으로 쓸 수 없다.
@@ -458,6 +544,13 @@ export const getSelectedTargetApplication = (
       if (callee) {
         return callee;
       }
+    }
+
+    // UNKNOWN 노드는 web이 붙인 이름표라 자기 자신이 기준이 될 수 없다. 호출 수가 가장 많은
+    // WAS가 기준이다 → `getUnknownNodeBaseApplication`.
+    const unknownNodeBase = getUnknownNodeBaseApplication(currentTarget, currentTargetData, links);
+    if (unknownNodeBase) {
+      return unknownNodeBase;
     }
 
     // 노드 자신이 기준일 때도 **표시용 필드가 아니라 `nodeKey`에서** 뽑는다
