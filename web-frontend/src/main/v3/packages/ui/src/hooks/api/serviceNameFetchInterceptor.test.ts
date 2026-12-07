@@ -155,6 +155,47 @@ describe('serviceNameFetchInterceptor', () => {
     expect(input.headers.get('X-Test')).toBe('yes');
   });
 
+  // body를 스트림 그대로 옮기면 keepalive 요청은 TypeError로 serviceName 없이 폴백하고,
+  // 환경에 따라서는 body가 빈 채로 나간다. 둘 다 쓰기 요청이 엉뚱하게 처리된다.
+  test.each([false, true])(
+    'keeps the body of a POST Request while adding serviceName (keepalive: %s)',
+    async (keepalive) => {
+      store.set(configurationAtom, configWithServiceMap(true));
+      store.set(selectedServiceAtom, 'my-service');
+
+      await window.fetch(
+        new Request(`${window.location.origin}/api/alarm/rule`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ruleId: 1 }),
+          keepalive,
+        }),
+      );
+
+      const [input] = lastCall() as unknown as [Request];
+      expect(input.url).toBe(`${window.location.origin}/api/alarm/rule?serviceName=my-service`);
+      expect(input.method).toBe('POST');
+      expect(input.headers.get('Content-Type')).toBe('application/json');
+      expect(input.keepalive).toBe(keepalive);
+      expect(await input.text()).toBe(JSON.stringify({ ruleId: 1 }));
+    },
+  );
+
+  test('passes init through when rebuilding a Request', async () => {
+    store.set(configurationAtom, configWithServiceMap(true));
+    store.set(selectedServiceAtom, 'my-service');
+
+    const init = { headers: { 'X-Override': 'yes' } };
+    await window.fetch(
+      new Request(`${window.location.origin}/api/alarm/rule`, { method: 'POST', body: 'a' }),
+      init,
+    );
+
+    const [, sentInit] = lastCall() as unknown as [Request, RequestInit];
+    expect(sentInit).toBe(init);
+    expect(serviceOfLastCall()).toBe('my-service');
+  });
+
   test('accepts a URL object', async () => {
     store.set(configurationAtom, configWithServiceMap(true));
     store.set(selectedServiceAtom, 'my-service');

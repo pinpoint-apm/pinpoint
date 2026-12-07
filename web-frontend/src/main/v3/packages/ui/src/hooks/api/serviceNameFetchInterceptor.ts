@@ -99,6 +99,34 @@ export const appendServiceNameQuery = (url: string, serviceName: string): string
   return `${withoutHash}${separator}${SERVICE_NAME_QUERY_KEY}=${encodeURIComponent(serviceName)}${hash}`;
 };
 
+/**
+ * Request 객체를 URL만 바꿔 다시 만든다. 메서드·헤더·body와 나머지 옵션은 그대로 옮긴다.
+ *
+ * `new Request(url, request)`로 옮기면 body가 `ReadableStream`으로 넘어간다. 브라우저는
+ * `keepalive: true`와 스트림 body를 함께 받지 않아 TypeError를 던지고, 그러면 serviceName 없이
+ * 원래 요청으로 폴백해 쓰기 요청이 다른 service로 해석된다. 환경에 따라서는 body가 조용히
+ * 비어 버리기도 한다. 그래서 body가 있으면 복제본을 버퍼로 읽어 옮긴다 — 원본 Request는 읽지
+ * 않으므로 폴백할 때도 그대로 쓸 수 있다.
+ */
+const rebuildRequestWithUrl = async (request: Request, url: string): Promise<Request> => {
+  const body = request.body === null ? null : await request.clone().arrayBuffer();
+
+  return new Request(url, {
+    method: request.method,
+    headers: request.headers,
+    body,
+    mode: request.mode,
+    credentials: request.credentials,
+    cache: request.cache,
+    redirect: request.redirect,
+    referrer: request.referrer,
+    referrerPolicy: request.referrerPolicy,
+    integrity: request.integrity,
+    keepalive: request.keepalive,
+    signal: request.signal,
+  });
+};
+
 let installed = false;
 
 /**
@@ -154,8 +182,13 @@ export const installServiceNameFetchInterceptor = () => {
       const nextUrl = appendServiceNameQuery(url, requestService);
 
       // Request 객체는 URL만 바꿀 수 없으므로 메서드·헤더·body를 그대로 옮겨 새로 만든다.
+      // `init`은 그대로 넘긴다 — fetch가 다시 만든 Request 위에 `init`을 덮어쓴다.
       if (isRequestObject(input)) {
-        return originalFetch(new Request(nextUrl, input), init);
+        return rebuildRequestWithUrl(input, nextUrl).then(
+          (request) => originalFetch(request, init),
+          // 다시 만들지 못하면 원본 fetch로 폴백한다(아래 catch와 같은 이유).
+          () => originalFetch(input, init),
+        );
       }
       return originalFetch(nextUrl, init);
     } catch {
