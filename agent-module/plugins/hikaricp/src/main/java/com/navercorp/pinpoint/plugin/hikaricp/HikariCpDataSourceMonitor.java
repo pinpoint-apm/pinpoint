@@ -21,7 +21,9 @@ import com.navercorp.pinpoint.bootstrap.logging.PluginLogger;
 import com.navercorp.pinpoint.bootstrap.plugin.monitor.DataSourceMonitor;
 import com.navercorp.pinpoint.common.trace.ServiceType;
 
-import java.lang.reflect.Method;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 
 /**
  * @author Taejin Koo
@@ -31,46 +33,28 @@ public class HikariCpDataSourceMonitor implements DataSourceMonitor {
     private final PluginLogger logger = PluginLogManager.getLogger(getClass());
 
     private final String jdbcUrl;
-    private final Object object;
 
-    private final Method getActiveConnectionsMethod;
-    private final Method getTotalConnectionsMethod;
+    private final MethodHandle getActiveConnections;
+    private final MethodHandle getTotalConnections;
 
+    private volatile boolean closed = false;
 
     public HikariCpDataSourceMonitor(Object object, String jdbcUrl) {
-        this.object = object;
         this.jdbcUrl = jdbcUrl;
 
         try {
-            this.getActiveConnectionsMethod = getActiveConnectionsMethod(object);
-            this.getTotalConnectionsMethod = getTotalConnectionsMethod(object);
-        } catch (Exception e) {
+            this.getActiveConnections = getIntMethod(object, "getActiveConnections");
+            this.getTotalConnections = getIntMethod(object, "getTotalConnections");
+        } catch (ReflectiveOperationException e) {
             throw new IllegalArgumentException(e.getMessage(), e);
         }
     }
 
-    private volatile boolean closed = false;
-
-    private Method getActiveConnectionsMethod(Object object) throws NoSuchMethodException {
-        Method getActiveConnectionsMethod = object.getClass().getMethod("getActiveConnections");
-
-        Class<?> returnType = getActiveConnectionsMethod.getReturnType();
-        if (int.class != returnType) {
-            throw new IllegalArgumentException("invalid return type. expected:int, actual:" + returnType);
-        }
-
-        return getActiveConnectionsMethod;
-    }
-
-    private Method getTotalConnectionsMethod(Object object) throws NoSuchMethodException {
-        Method getTotalConnections = object.getClass().getMethod("getTotalConnections");
-
-        Class<?> returnType = getTotalConnections.getReturnType();
-        if (int.class != returnType) {
-            throw new IllegalArgumentException("invalid return type. expected:int, actual:" + returnType);
-        }
-
-        return getTotalConnections;
+    private static MethodHandle getIntMethod(Object object, String methodName) throws ReflectiveOperationException {
+        // The lookup fails unless the method returns int. The receiver is bound, so the handle takes no argument.
+        MethodType intGetter = MethodType.methodType(int.class);
+        MethodHandle virtual = MethodHandles.lookup().findVirtual(object.getClass(), methodName, intGetter);
+        return virtual.bindTo(object);
     }
 
     @Override
@@ -86,9 +70,8 @@ public class HikariCpDataSourceMonitor implements DataSourceMonitor {
     @Override
     public int getActiveConnectionSize() {
         try {
-            Object result = getActiveConnectionsMethod.invoke(object);
-            return (Integer) result;
-        } catch (Exception e) {
+            return (int) getActiveConnections.invokeExact();
+        } catch (Throwable e) {
             logger.info("failed while executing getActiveConnectionSize()");
         }
         return -1;
@@ -97,9 +80,8 @@ public class HikariCpDataSourceMonitor implements DataSourceMonitor {
     @Override
     public int getMaxConnectionSize() {
         try {
-            Object result = getTotalConnectionsMethod.invoke(object);
-            return (Integer) result;
-        } catch (Exception e) {
+            return (int) getTotalConnections.invokeExact();
+        } catch (Throwable e) {
             logger.info("failed while executing getMaxConnectionSize()");
         }
         return -1;
