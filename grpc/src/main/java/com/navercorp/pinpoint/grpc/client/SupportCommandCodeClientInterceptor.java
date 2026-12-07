@@ -32,10 +32,11 @@ import java.util.StringJoiner;
 
 public class SupportCommandCodeClientInterceptor implements ClientInterceptor {
 
-    private final Set<Short> supportCommandCodes;
+    private final String supportCommandCode;
 
     public SupportCommandCodeClientInterceptor(Set<Short> supportCommandCodes) {
-        this.supportCommandCodes = Objects.requireNonNull(supportCommandCodes, "supportCommandCodes");
+        Objects.requireNonNull(supportCommandCodes, "supportCommandCodes");
+        this.supportCommandCode = joinCommandCode(supportCommandCodes, Header.SUPPORT_COMMAND_CODE_DELIMITER);
     }
 
     @Override
@@ -44,9 +45,6 @@ public class SupportCommandCodeClientInterceptor implements ClientInterceptor {
         final ClientCall<ReqT, RespT> forwardClientCall = new SimpleForwardingClientCall<ReqT, RespT>(clientCall) {
             @Override
             public void start(Listener<RespT> responseListener, Metadata headers) {
-
-                String supportCommandCode = joinCommandCode(supportCommandCodes, Header.SUPPORT_COMMAND_CODE_DELIMITER);
-
                 headers.put(Header.SUPPORT_COMMAND_CODE, supportCommandCode);
                 super.start(responseListener, headers);
             }
@@ -55,7 +53,7 @@ public class SupportCommandCodeClientInterceptor implements ClientInterceptor {
         return forwardClientCall;
     }
 
-    private String joinCommandCode(Collection<Short> supportCommandCodes, String separator) {
+    private static String joinCommandCode(Collection<Short> supportCommandCodes, String separator) {
         StringJoiner joiner = new StringJoiner(separator);
         for (Short supportCommandCode : supportCommandCodes) {
             joiner.add(supportCommandCode.toString());
