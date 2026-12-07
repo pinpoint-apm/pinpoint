@@ -39,6 +39,7 @@ import {
   getApplicationKey,
   getSelectedTargetApplication,
   getServerImagePath,
+  getUnknownNodeBaseApplication,
 } from '@pinpoint-fe/ui/src/utils';
 import { cn } from '@pinpoint-fe/ui/src/lib';
 import { RxChevronRight } from 'react-icons/rx';
@@ -136,9 +137,22 @@ export const ServerMapChartsBoardFetcher = ({
   // 예외는 다른 service의 노드를 고른 경우다. 이 요청은 그 노드의 service로 나가는데(`serviceName`)
   // 경로의 application은 화면 service 소속이라 그 service에 존재하지 않아 루트가 성립하지 않는다.
   // 그때만 노드 자신을 기준으로 삼는다 — 그 application을 직접 열어 본 것과 같은 결과가 된다. (이슈 #10497)
-  const baseApplication = isCrossServiceTarget
-    ? selectedTargetApplication
-    : (application ?? selectedTargetApplication);
+  //
+  // UNKNOWN 노드는 경로의 application이 있어도(DEFAULT) 그것을 쓰지 않고 **호출 수가 가장 많은 WAS**를
+  // 기준으로 삼는다 → `getUnknownNodeBaseApplication`. UNKNOWN은 web이 붙인 이름표라 노드 자신은
+  // 기준이 될 수 없고, 경로의 application은 그 노드를 직접 부르는 쪽이 아닐 수 있다.
+  const unknownNodeBaseApplication = React.useMemo(
+    () =>
+      getUnknownNodeBaseApplication(
+        serverMapCurrentTarget,
+        currentTargetData,
+        serverMapData?.applicationMapData?.linkDataArray as GetServerMap.LinkData[] | undefined,
+      ),
+    [serverMapCurrentTarget, currentTargetData, serverMapData],
+  );
+  const baseApplication =
+    unknownNodeBaseApplication ??
+    (isCrossServiceTarget ? selectedTargetApplication : (application ?? selectedTargetApplication));
 
   const { data, isLoading } = useGetHistogramStatistics({
     useStatisticsAgentState,

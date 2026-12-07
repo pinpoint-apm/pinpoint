@@ -5,9 +5,11 @@ import {
   findLinkOfApplications,
   findNodeOfApplication,
   findNodeOrSubNodeOfApplication,
+  findTopCallerWasApplication,
   getBaseNodeId,
   getSelectedTargetApplication,
   getTimeSeriesApdexInfo,
+  getUnknownNodeBaseApplication,
   isMergedMapTarget,
   parseNodeApplication,
   parseNodeKeyApplication,
@@ -749,6 +751,167 @@ describe('Test serverMap helper utils', () => {
         expect(
           findCallerApplication([inboundToWas], 'ApiGateway_SPRING_BOOT^USER'),
         ).toBeUndefined();
+      });
+    });
+  });
+});
+
+// UNKNOWN은 저장된 이름이 아니라 web이 붙인 이름표라(`RpcCallProcessor`) 노드 자신을 루트로 보내면
+// 백엔드가 호출자를 찾지 못해 빈 히스토그램이 온다. 호출 수가 가장 많은 WAS를 기준으로 삼는다.
+describe('UNKNOWN node base application', () => {
+  const UNKNOWN_KEY = 'A^api.example.com^UNKNOWN';
+  const unknownTarget = {
+    type: 'node' as const,
+    applicationName: 'api.example.com',
+    serviceType: 'UNKNOWN',
+  };
+  const unknownNodeData = {
+    key: UNKNOWN_KEY,
+    nodeKey: 'api.example.com^UNKNOWN',
+    serviceType: 'UNKNOWN',
+  } as GetServerMap.NodeData;
+  const callerLink = (
+    applicationName: string,
+    totalCount: number,
+    nodeCategory = GetServerMap.NodeCategory.SERVER,
+    serviceType = 'TOMCAT',
+  ) =>
+    ({
+      from: `A^${applicationName}^${serviceType}`,
+      to: UNKNOWN_KEY,
+      totalCount,
+      sourceInfo: { applicationName, serviceType, nodeCategory },
+    }) as GetServerMap.LinkData;
+
+  describe('findTopCallerWasApplication', () => {
+    test('should pick the WAS caller with the highest call count', () => {
+      expect(
+        findTopCallerWasApplication(
+          [callerLink('a-1', 10), callerLink('a-2', 30), callerLink('a-3', 20)],
+          UNKNOWN_KEY,
+        ),
+      ).toEqual({ applicationName: 'a-2', serviceType: 'TOMCAT' });
+    });
+
+    test('should pick the first one when call counts are equal', () => {
+      expect(
+        findTopCallerWasApplication([callerLink('a-1', 10), callerLink('a-2', 10)], UNKNOWN_KEY),
+      ).toEqual({ applicationName: 'a-1', serviceType: 'TOMCAT' });
+    });
+
+    test('should ignore callers that are not WAS', () => {
+      expect(
+        findTopCallerWasApplication(
+          [callerLink('USER', 100, GetServerMap.NodeCategory.USER, 'USER'), callerLink('a-1', 10)],
+          UNKNOWN_KEY,
+        ),
+      ).toEqual({ applicationName: 'a-1', serviceType: 'TOMCAT' });
+    });
+
+    test('should ignore links that do not point to the node', () => {
+      const outbound = {
+        ...callerLink('a-9', 100),
+        to: 'A^other^UNKNOWN',
+      } as GetServerMap.LinkData;
+      expect(findTopCallerWasApplication([outbound, callerLink('a-1', 1)], UNKNOWN_KEY)).toEqual({
+        applicationName: 'a-1',
+        serviceType: 'TOMCAT',
+      });
+    });
+
+    test('should find callers inside the subLinks of a service group link', () => {
+      const groupLink = {
+        from: 'B',
+        to: 'A',
+        totalCount: 500,
+        sourceInfo: { applicationName: 'B', serviceType: 'SERVICE' },
+        subLinks: [callerLink('b-1', 50)],
+      } as unknown as GetServerMap.LinkData;
+      expect(findTopCallerWasApplication([groupLink, callerLink('a-1', 10)], UNKNOWN_KEY)).toEqual({
+        applicationName: 'b-1',
+        serviceType: 'TOMCAT',
+      });
+    });
+
+    test('should return undefined when there is no node key, no links or no WAS caller', () => {
+      expect(findTopCallerWasApplication([callerLink('a-1', 1)], undefined)).toBeUndefined();
+      expect(findTopCallerWasApplication(undefined, UNKNOWN_KEY)).toBeUndefined();
+      expect(findTopCallerWasApplication([], UNKNOWN_KEY)).toBeUndefined();
+      expect(
+        findTopCallerWasApplication(
+          [callerLink('USER', 1, GetServerMap.NodeCategory.USER, 'USER')],
+          UNKNOWN_KEY,
+        ),
+      ).toBeUndefined();
+    });
+  });
+
+  describe('getUnknownNodeBaseApplication', () => {
+    const links = [callerLink('a-1', 10), callerLink('a-2', 30)];
+
+    test('should use the top WAS caller for an UNKNOWN node', () => {
+      expect(getUnknownNodeBaseApplication(unknownTarget, unknownNodeData, links)).toEqual({
+        applicationName: 'a-2',
+        serviceType: 'TOMCAT',
+      });
+    });
+
+    test('should use the top WAS caller for an UNKNOWN node picked from a merged group', () => {
+      expect(
+        getUnknownNodeBaseApplication(
+          { ...unknownTarget, nodes: [{ id: UNKNOWN_KEY }, { id: 'A^other^UNKNOWN' }] },
+          unknownNodeData,
+          links,
+        ),
+      ).toEqual({ applicationName: 'a-2', serviceType: 'TOMCAT' });
+    });
+
+    test('should return undefined for the merged group itself', () => {
+      expect(
+        getUnknownNodeBaseApplication(
+          { type: 'node', serviceType: 'UNKNOWN', nodes: [{ id: UNKNOWN_KEY }] },
+          undefined,
+          links,
+        ),
+      ).toBeUndefined();
+    });
+
+    test('should return undefined for nodes that are not UNKNOWN', () => {
+      expect(
+        getUnknownNodeBaseApplication(
+          { type: 'node', applicationName: 'db', serviceType: 'UNKNOWN_DB' },
+          { ...unknownNodeData, serviceType: 'UNKNOWN_DB' } as GetServerMap.NodeData,
+          links,
+        ),
+      ).toBeUndefined();
+      expect(
+        getUnknownNodeBaseApplication(
+          { type: 'node', applicationName: 'a-1', serviceType: 'TOMCAT' },
+          { key: 'A^a-1^TOMCAT', serviceType: 'TOMCAT' } as GetServerMap.NodeData,
+          links,
+        ),
+      ).toBeUndefined();
+    });
+
+    test('should return undefined for an edge', () => {
+      expect(getUnknownNodeBaseApplication({ type: 'edge' }, links[0], links)).toBeUndefined();
+    });
+  });
+
+  describe('getSelectedTargetApplication', () => {
+    test('should use the top WAS caller for an UNKNOWN node', () => {
+      expect(
+        getSelectedTargetApplication(unknownTarget, unknownNodeData, [
+          callerLink('a-1', 10),
+          callerLink('a-2', 30),
+        ]),
+      ).toEqual({ applicationName: 'a-2', serviceType: 'TOMCAT' });
+    });
+
+    test('should fall back to the node key when the UNKNOWN node has no WAS caller', () => {
+      expect(getSelectedTargetApplication(unknownTarget, unknownNodeData, [])).toEqual({
+        applicationName: 'api.example.com',
+        serviceType: 'UNKNOWN',
       });
     });
   });
