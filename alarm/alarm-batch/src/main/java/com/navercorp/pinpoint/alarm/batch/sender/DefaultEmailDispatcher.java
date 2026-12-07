@@ -36,7 +36,8 @@ import java.util.Objects;
  *
  * <p>An address the mail library cannot parse is dropped with a warning rather than failing
  * the send: the recipients come from a user group, and one member with a bad address would
- * otherwise silence the alarm for everyone else in it. If that leaves nobody at all, the send
+ * otherwise silence the alarm for everyone else in it. A member without an address at all,
+ * which the user form allows, is dropped the same way. If that leaves nobody at all, the send
  * fails instead -- a delivery recorded as sent to an empty list reads as a working alarm.
  */
 public class DefaultEmailDispatcher implements EmailDispatcher {
@@ -82,6 +83,13 @@ public class DefaultEmailDispatcher implements EmailDispatcher {
     private InternetAddress[] toInternetAddresses(List<String> emails) {
         List<InternetAddress> addresses = new ArrayList<>(emails.size());
         for (String email : emails) {
+            // The user form treats an email as optional, so a group can hold a member without
+            // one. Constructing an address from null throws a NullPointerException, which the
+            // catch below does not cover, and that would cost the rest of the group its mail.
+            if (email == null || email.isBlank()) {
+                logger.warn("A member of the group has no email address, skipped");
+                continue;
+            }
             try {
                 InternetAddress address = new InternetAddress(email);
                 // The constructor parses without checking the result is a whole mailbox, so
