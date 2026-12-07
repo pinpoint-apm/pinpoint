@@ -21,8 +21,7 @@ import com.navercorp.pinpoint.bootstrap.instrument.transformer.TransformCallback
 import com.navercorp.pinpoint.bootstrap.interceptor.AroundInterceptor1;
 import com.navercorp.pinpoint.bootstrap.logging.PluginLogManager;
 import com.navercorp.pinpoint.bootstrap.logging.PluginLogger;
-
-import java.lang.reflect.Method;
+import org.springframework.beans.BeanWrapper;
 
 /**
  * @author Jongho Moon <jongho.moon@navercorp.com>
@@ -30,8 +29,6 @@ import java.lang.reflect.Method;
  */
 public class CreateBeanInstanceInterceptor extends AbstractSpringBeanCreationInterceptor implements AroundInterceptor1 {
     private final PluginLogger logger = PluginLogManager.getLogger(getClass());
-
-    private volatile Method getWrappedInstanceMethod;
 
     public CreateBeanInstanceInterceptor(Instrumentor instrumentor, TransformCallback transformer, TargetBeanFilter filter) {
         super(instrumentor, transformer, filter);
@@ -60,47 +57,18 @@ public class CreateBeanInstanceInterceptor extends AbstractSpringBeanCreationInt
             final String beanName = (String) beanNameObject;
 
 
-            final Method getWrappedInstanceMethod = getGetWrappedInstanceMethod(result);
-            if (getWrappedInstanceMethod != null) {
-                final Object bean = getWrappedInstanceMethod.invoke(result);
+            if (result instanceof BeanWrapper) {
+                final Object bean = ((BeanWrapper) result).getWrappedInstance();
                 processBean(beanName, bean);
             } else {
                 if (logger.isWarnEnabled()) {
-                    logger.warn("Fail to find getWrappedInstance method. beanName:{}", beanName);
+                    logger.warn("Unexpected result type. beanName:{} result:{}", beanName, result.getClass().getName());
                 }
             }
         } catch (Throwable t) {
             if (logger.isWarnEnabled()) {
                 logger.warn("Unexpected exception", t);
             }
-        }
-    }
-
-    private Method getGetWrappedInstanceMethod(Object object) {
-        if (getWrappedInstanceMethod != null) {
-            return getWrappedInstanceMethod;
-        }
-
-        synchronized (this) {
-            if (getWrappedInstanceMethod != null) {
-                return getWrappedInstanceMethod;
-            }
-
-            final Class<?> aClass = object.getClass();
-            final Method findedMethod = getMethod(aClass, "getWrappedInstance");
-            if (findedMethod != null) {
-                getWrappedInstanceMethod = findedMethod;
-                return getWrappedInstanceMethod;
-            }
-        }
-        return null;
-    }
-
-    private Method getMethod(Class<?> aClass, String methodName) {
-        try {
-            return aClass.getMethod(methodName);
-        } catch (NoSuchMethodException e) {
-            return null;
         }
     }
 }
