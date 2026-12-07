@@ -94,14 +94,11 @@ public class DataSourceConstructorInterceptor extends SpanEventSimpleAroundInter
 
         try {
             Method getJdbcUrl = object.getClass().getMethod("getJdbcUrl");
-            if (getJdbcUrl != null) {
-                Object result = getJdbcUrl.invoke(object);
-                if (result instanceof String) {
-                    return (String) result;
-                }
-                return null;
+            Object result = getJdbcUrl.invoke(object);
+            if (result instanceof String) {
+                return (String) result;
             }
-        } catch (Exception e) {
+        } catch (ReflectiveOperationException e) {
             logger.info("failed while executing getJdbcUrl(). message:{}", e.getMessage(), e);
         }
         return null;
@@ -115,15 +112,12 @@ public class DataSourceConstructorInterceptor extends SpanEventSimpleAroundInter
 
         try {
             Method getDataSourceProperties = object.getClass().getMethod("getDataSourceProperties");
-            if (getDataSourceProperties != null) {
-                Object result = getDataSourceProperties.invoke(object);
-                if (result instanceof Properties) {
-                    return ((Properties) result).getProperty("url");
-                }
-                return null;
+            Object result = getDataSourceProperties.invoke(object);
+            if (result instanceof Properties) {
+                return ((Properties) result).getProperty("url");
             }
-        } catch (Exception e) {
-            logger.info("failed while executing getJdbcUrl(). message:{}", e.getMessage(), e);
+        } catch (ReflectiveOperationException e) {
+            logger.info("failed while executing getDataSourceProperties(). message:{}", e.getMessage(), e);
         }
         return null;
     }

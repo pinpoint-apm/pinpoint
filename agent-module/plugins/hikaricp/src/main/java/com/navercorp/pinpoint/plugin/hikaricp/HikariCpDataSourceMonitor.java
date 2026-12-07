@@ -53,10 +53,6 @@ public class HikariCpDataSourceMonitor implements DataSourceMonitor {
 
     private Method getActiveConnectionsMethod(Object object) throws NoSuchMethodException {
         Method getActiveConnectionsMethod = object.getClass().getMethod("getActiveConnections");
-        if (getActiveConnectionsMethod == null) {
-            throw new IllegalArgumentException("object must has getActiveConnections method");
-        }
-
 
         Class<?> returnType = getActiveConnectionsMethod.getReturnType();
         if (int.class != returnType) {
@@ -68,9 +64,6 @@ public class HikariCpDataSourceMonitor implements DataSourceMonitor {
 
     private Method getTotalConnectionsMethod(Object object) throws NoSuchMethodException {
         Method getTotalConnections = object.getClass().getMethod("getTotalConnections");
-        if (getTotalConnections == null) {
-            throw new IllegalArgumentException("object must has getTotalConnections method");
-        }
 
         Class<?> returnType = getTotalConnections.getReturnType();
         if (int.class != returnType) {
@@ -107,7 +100,7 @@ public class HikariCpDataSourceMonitor implements DataSourceMonitor {
             Object result = getTotalConnectionsMethod.invoke(object);
             return (Integer) result;
         } catch (Exception e) {
-            logger.info("failed while executing getActiveConnectionSize()");
+            logger.info("failed while executing getMaxConnectionSize()");
         }
         return -1;
     }
