@@ -26,7 +26,7 @@ const okResponse = (body: unknown) => ({
   json: async () => body,
 });
 
-// service 개념은 enableServiceMap이 켜져 있을 때만 존재한다. 꺼져 있으면 요청에 헤더가
+// service 개념은 enableServiceMap이 켜져 있을 때만 존재한다. 꺼져 있으면 요청에 serviceName이
 // 실리지 않아 백엔드가 언제나 같은 목록을 주므로, 목록도 service로 갈리지 않는다.
 const configWithServiceMap = (enable: boolean) =>
   ({ 'experimental.enableServiceMap.value': enable }) as unknown as Configuration;

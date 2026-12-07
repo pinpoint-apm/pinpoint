@@ -12,8 +12,8 @@ import { useRequestService } from './useRequestService';
  *
  * 라우트 로더(`resolveHiddenPageRedirect`)는 화면에 **들어올 때** 한 번만 판단한다. 그래서
  * 다른 탭에서 Experimental 설정을 바꾸면 이미 열려 있던 탭은 그대로 남았다 — 그런데 메뉴와
- * 요청 헤더는 매 렌더/매 요청마다 값을 다시 읽으므로 **그 둘만 갈아타** 어긋난 화면이 된다.
- * (servicemap 화면인데 `pServiceName` 헤더가 빠져 나가면 백엔드가 기본 service로 해석하므로,
+ * 요청의 serviceName은 매 렌더/매 요청마다 값을 다시 읽으므로 **그 둘만 갈아타** 어긋난 화면이 된다.
+ * (servicemap 화면인데 `serviceName`이 빠져 나가면 백엔드가 기본 service로 해석하므로,
  * 화면은 멀쩡히 그려지고 숫자만 엉뚱하게 온다.) 그 탭도 같이 옮기기 위한 훅이다.
  *
  * 설정은 화면용 갈래(`useEnableServiceMap`)로 읽고, 어디로 옮기는지는 로더와 같은 함수

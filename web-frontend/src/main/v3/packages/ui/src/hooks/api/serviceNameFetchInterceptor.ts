@@ -7,10 +7,11 @@ import {
 } from '@pinpoint-fe/ui/src/utils';
 
 /**
- * 백엔드(service-module)의 `ServiceConstants.KEY`와 동일한 헤더 이름.
- * `HeaderServiceNameExtractor`가 이 헤더로 현재 선택된 service를 읽는다.
+ * 백엔드(service-module)의 `ServiceConstants.QUERY_PARAM_KEY`와 동일한 쿼리 파라미터 이름.
+ * `@ServiceParam`이 이 파라미터(`QueryParamServiceNameExtractor`)를 가장 먼저 읽어 현재 선택된
+ * service로 해석한다.
  */
-export const SERVICE_NAME_HEADER = 'pServiceName';
+export const SERVICE_NAME_QUERY_KEY = 'serviceName';
 
 const API_PATH_PREFIX = '/api';
 
@@ -18,9 +19,9 @@ const API_PATH_PREFIX = '/api';
  * 렌더 밖에서 읽는 "이 요청이 나갈 service". 규칙은 `pickServiceName` 하나뿐이다
  * (enableServiceMap → 경로의 serviceName → 전역 선택값 → DEFAULT).
  *
- * 아래 fetch 인터셉터의 요청 헤더, 캐시 키(`serviceScopedQueryKeyHashFn`), 라우트 로더가 모두
- * 이 함수를 쓴다. 서로 다른 규칙을 쓰면 헤더는 A service로 나가는데 캐시는 B service 키에 쌓여
- * 다른 service의 데이터가 섞인다.
+ * 아래 fetch 인터셉터의 쿼리 파라미터, 캐시 키(`serviceScopedQueryKeyHashFn`), 라우트 로더가
+ * 모두 이 함수를 쓴다. 서로 다른 규칙을 쓰면 요청은 A service로 나가는데 캐시는 B service 키에
+ * 쌓여 다른 service의 데이터가 섞인다.
  *
  * 경로는 주소창(`window.location`)이 아니라 **라우터가 렌더한 경로**(`getCurrentRouterPath`)에서
  * 읽는다. 뒤로/앞으로 가기에서 주소창이 라우터보다 앞서가면 조회 파라미터는 이전 경로의 것인데
@@ -63,21 +64,58 @@ const isApiRequest = (input: RequestInfo | URL): boolean => {
   }
 };
 
+const splitHash = (url: string): [string, string] => {
+  const hashIndex = url.indexOf('#');
+  return hashIndex < 0 ? [url, ''] : [url.slice(0, hashIndex), url.slice(hashIndex)];
+};
+
+/** URL의 쿼리에 `serviceName`이 이미 실려 있는가. 값이 비어 있어도 실린 것으로 본다. */
+export const hasServiceNameQuery = (url: string): boolean => {
+  const [withoutHash] = splitHash(url);
+  const queryIndex = withoutHash.indexOf('?');
+  if (queryIndex < 0) return false;
+  return new URLSearchParams(withoutHash.slice(queryIndex + 1)).has(SERVICE_NAME_QUERY_KEY);
+};
+
+/**
+ * URL에 `?serviceName=`을 붙인다. **이미 실려 있으면 그대로 돌려준다.**
+ *
+ * 같은 이름이 두 번 붙으면(`?serviceName=A&serviceName=A`) Spring이 `String` 파라미터에
+ * `"A,A"`로 합쳐 받기 때문이다. 호출자가 직접 실은 값이 항상 이긴다.
+ *
+ * 기존 쿼리 문자열은 다시 직렬화하지 않고 뒤에 이어 붙인다 — `URLSearchParams`로 다시 만들면
+ * 다른 파라미터의 인코딩(`%20` → `+` 등)이 바뀐다.
+ */
+export const appendServiceNameQuery = (url: string, serviceName: string): string => {
+  if (hasServiceNameQuery(url)) return url;
+
+  const [withoutHash, hash] = splitHash(url);
+  const separator = !withoutHash.includes('?')
+    ? '?'
+    : withoutHash.endsWith('?') || withoutHash.endsWith('&')
+      ? ''
+      : '&';
+
+  return `${withoutHash}${separator}${SERVICE_NAME_QUERY_KEY}=${encodeURIComponent(serviceName)}${hash}`;
+};
+
 let installed = false;
 
 /**
- * 전역 `fetch`를 한 번 래핑하여, 백엔드로 가는 `/api` 요청에 `pServiceName` 헤더를 싣는다.
+ * 전역 `fetch`를 한 번 래핑하여, 백엔드로 가는 `/api` 요청에 `?serviceName=`을 붙인다.
+ * 메서드와 상관없이 붙인다 — 쓰기 요청(POST/PUT/PATCH/DELETE)도 백엔드가 `@ServiceParam`으로
+ * 같은 파라미터를 읽는다.
  *
  * **어느 service로 나갈지는 이 순서로 정한다.**
  *
- * 1. 요청에 `pServiceName`이 이미 실려 있으면 → **건드리지 않고 그대로 보낸다.**
+ * 1. URL에 `serviceName`이 이미 실려 있으면 → **건드리지 않고 그대로 보낸다.**
  *    호출자가 직접 실은 값이 항상 이긴다. 인터셉터는 경로와 전역 선택값만 보므로 "고른 노드가
  *    화면과 다른 service 소속"이라는 사실(`useServerMapTargetServiceName`)을 알 수 없다.
- *    이 규칙은 `enableServiceMap`이 꺼져 있어도 그대로다 — 호출자가 실은 헤더를 지우지는 않는다.
+ *    이 규칙은 `enableServiceMap`이 꺼져 있어도 그대로다 — 호출자가 실은 값을 지우지는 않는다.
  * 2. 그 외에는 `getRequestService()`가 정한다(enableServiceMap → 경로 → 전역 선택값 → DEFAULT).
- *    설정이 꺼져 있으면 undefined이므로 헤더를 싣지 않고, 백엔드가 기본 service로 해석한다.
+ *    설정이 꺼져 있으면 undefined이므로 붙이지 않고, 백엔드가 기본 service로 해석한다.
  *
- * 캐시 키(`serviceScopedQueryKeyHashFn`)도 같은 함수를 지난다 — 다르면 헤더는 A service로
+ * 캐시 키(`serviceScopedQueryKeyHashFn`)도 같은 함수를 지난다 — 다르면 요청은 A service로
  * 나가는데 캐시는 B service 키에 쌓인다.
  *
  * configuration과 localStorage는 모두 부트스트랩 이후 바뀔 수 있으므로, 값을 캡처하지 않고
@@ -98,25 +136,28 @@ export const installServiceNameFetchInterceptor = () => {
         return originalFetch(input, init);
       }
 
-      const headers = new Headers(
-        init?.headers ?? (isRequestObject(input) ? input.headers : undefined),
-      );
+      const url = getRequestUrl(input);
 
-      // 1) 이미 실려 있으면 그대로 보낸다. 헤더를 다시 만들지도 않는다.
-      if (headers.has(SERVICE_NAME_HEADER)) {
+      // 1) 이미 실려 있으면 그대로 보낸다. 요청을 다시 만들지도 않는다.
+      if (hasServiceNameQuery(url)) {
         return originalFetch(input, init);
       }
 
       // 2) 경로의 serviceName → 3) 전역 선택값 → 4) DEFAULT.
-      //    설정이 꺼져 있으면 undefined다 — 그때는 헤더를 싣지 않는다.
+      //    설정이 꺼져 있으면 undefined다 — 그때는 붙이지 않는다.
       const requestService = getRequestService();
 
       if (!requestService) {
         return originalFetch(input, init);
       }
 
-      headers.set(SERVICE_NAME_HEADER, requestService);
-      return originalFetch(input, { ...init, headers });
+      const nextUrl = appendServiceNameQuery(url, requestService);
+
+      // Request 객체는 URL만 바꿀 수 없으므로 메서드·헤더·body를 그대로 옮겨 새로 만든다.
+      if (isRequestObject(input)) {
+        return originalFetch(new Request(nextUrl, input), init);
+      }
+      return originalFetch(nextUrl, init);
     } catch {
       // 인터셉터 내부 오류가 요청 자체를 막지 않도록 원본 fetch로 폴백한다.
       return originalFetch(input, init);

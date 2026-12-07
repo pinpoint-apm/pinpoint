@@ -73,7 +73,7 @@ describe('useSyncSelectedServiceWithPath', () => {
       expect(result.current.isUnknownServiceInPath).toBe(true);
     });
 
-    // 없는 이름을 반영하면 그 값이 요청 헤더와 캐시 키로까지 퍼진다.
+    // 없는 이름을 반영하면 그 값이 요청의 serviceName과 캐시 키로까지 퍼진다.
     test('never becomes the selected service', () => {
       renderMissing();
 

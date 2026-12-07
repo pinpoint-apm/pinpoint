@@ -37,7 +37,7 @@ export const getPagePath = (pathname: string) =>
  * 그대로 반환한다.
  *
  * 렌더 밖에서 지금 경로를 알아야 하는 곳들이 같은 규칙을 써야 한다
- * (`serviceNameFetchInterceptor`의 요청 헤더, `serverMapCurrentTargetAtom`의 선택 경로 도장).
+ * (`serviceNameFetchInterceptor`의 serviceName, `serverMapCurrentTargetAtom`의 선택 경로 도장).
  */
 export const toRouterPath = (pathname: string) =>
   BASE_PATH && pathname.startsWith(BASE_PATH) ? pathname.slice(BASE_PATH.length) : pathname;
@@ -138,7 +138,7 @@ export const getServerMapPath = getApplicationPath(APP_PATH.SERVER_MAP);
  *
  * serviceName이 없으면(`enableServiceMap`이 꺼진 상태에서 만들어진 경로 — 설정을 읽지 못한
  * 라우트 로더가 그렇다) DEFAULT를 싣는다. 세그먼트를 비우면 application 세그먼트가 serviceName
- * 자리로 밀려 라우트 매칭이 깨지고, 백엔드도 헤더 없는 요청을 DEFAULT로 해석하므로 조회 결과가
+ * 자리로 밀려 라우트 매칭이 깨지고, 백엔드도 serviceName 없는 요청을 DEFAULT로 해석하므로 조회 결과가
  * 같다. 호출부마다 `?? DEFAULT_SERVICE`를 붙이지 않도록 이 한 곳에서 정한다.
  */
 const getServiceScopedMapPath =
@@ -239,7 +239,7 @@ export const getFilterTargetApplication = (
  * 대상에서 뽑는다(노드는 그 노드, 링크는 sourceIsWas에 따라 출발지/도착지).
  *
  * serviceName은 servicemap에서 왔을 때만 주어진다. 그래야 새 탭에서 열려도 어떤 service를 보던
- * 중이었는지 URL에 남아 모든 조회에 pServiceName 헤더가 실린다(전역 선택값은 탭 간 공유
+ * 중이었는지 URL에 남아 모든 조회에 serviceName이 실린다(전역 선택값은 탭 간 공유
  * 저장소라 믿을 수 없다). servermap에서 왔을 때는 주어지지 않아 경로 형태가 예전과 같다.
  *
  * serviceName은 백엔드에서 형식이 검증되지 않으므로 인코딩한다. 이유는 `getServiceScopedMapPath`와
@@ -247,7 +247,7 @@ export const getFilterTargetApplication = (
  *
  * **service 세그먼트는 기준 application이 속한 service다.** 보고 있던 service가 아니다.
  * 다른 service의 WAS에서 들어오는 링크(`other^A^SPRING_BOOT~mine^B^SPRING_BOOT`)는 출발지 A가
- * 기준이 되어 정방향으로 탐색하므로, 헤더(pServiceName)도 A의 service여야 조회가 성립한다.
+ * 기준이 되어 정방향으로 탐색하므로, 요청의 serviceName도 A의 service여야 조회가 성립한다.
  * 필터에 serviceName이 없으면(2단 id) 주어진 serviceName을 그대로 쓴다.
  *
  * service 단위 링크(Service→Application 등)는 기준 application이 없어 여기까지 오지 않는다.
@@ -313,7 +313,7 @@ export const getFilteredMapPathOfApplication = (
  * transactionDetail, 스캐터/히트맵의 확대 버튼 → fullScreenMode, 서버 목록 → inspector,
  * 액티브 스레드 → threadDump)도, 사이드 메뉴로 옮겨 다니는 화면(inspector, urlStatistic,
  * errorAnalysis, openTelemetryMetric)도 같은 표기를 쓴다. 어떤 service를 보던 중이었는지 URL에
- * 남겨야 그 화면의 모든 API에 pServiceName 헤더를 실을 수 있다. 전역 선택값은 탭 간 공유
+ * 남겨야 그 화면의 모든 API에 serviceName을 실을 수 있다. 전역 선택값은 탭 간 공유
  * 저장소라 믿을 수 없다.
  *
  * application이 없어도 serviceName은 싣는다(`/{page}/{serviceName}`, servicemap과 같다). DEFAULT가

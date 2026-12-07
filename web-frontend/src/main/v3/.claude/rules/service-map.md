@@ -18,12 +18,12 @@ configuration API의 `experimental.enableServiceMap.value`가 **기본값**이�
 
 - **`configuration?.['experimental.enableServiceMap.value']`를 직접 읽지 않는다.** 직접 읽으면
   localStorage로 끈 사용자에게도 그 화면만 켜진 것처럼 동작하거나(반대로) 화면에는 service 개념이
-  없는데 헤더는 실려 나간다. 타입 검사로 잡히지 않는 어긋남이다.
+  없는데 serviceName은 실려 나간다. 타입 검사로 잡히지 않는 어긋남이다.
 - **저장된 값이 없는 상태(`null`)를 boolean으로 눌러 담지 않는다.** 다른 experimental처럼
   `useLocalStorage(key, !!config값)`으로 두면 configuration이 도착하기 전에 마운트되는 순간
   `false`가 localStorage에 박혀, 사용자가 고른 적 없는 값이 서버 기본값을 영구히 덮어쓴다.
   그래서 `useExperimentals`도 이 키만 초기값을 `null`로 두고 seed 하지 않는다.
-- 체크박스에 보이는 값도 같은 함수를 지난다(`useExperimentals`). 화면·헤더·체크박스가 갈리면
+- 체크박스에 보이는 값도 같은 함수를 지난다(`useExperimentals`). 화면·요청·체크박스가 갈리면
   사용자는 켜 놓은 줄 알고 꺼진 화면을 본다.
 - 설정을 바꾸면 새로고침 없이 반영된다. `useLocalStorage`가 `local-storage` 이벤트로 같은 key를
   읽는 인스턴스들을 깨우고, 인터셉터는 매 요청마다 localStorage를 다시 읽는다.
@@ -48,8 +48,8 @@ configuration API의 `experimental.enableServiceMap.value`가 **기본값**이�
   다시 붙이지 않는다. 붙이던 곳들은 그것이 곧 규칙의 4단계였고, 네 군데에 흩어져 있었다.
 - **undefined는 "설정이 꺼져 있다"와 같은 뜻이다.** 그래서 설정 플래그를 따로 읽을 필요가 없는
   곳들은 이 값이 비었는지만 본다(`useServerMapTargetServiceName`).
-- 요청 헤더와 캐시 키(`serviceScopedQueryKeyHashFn`)가 같은 함수를 지나야 한다. 다르면 헤더는
-  A service로 나가는데 캐시는 B service 키에 쌓인다. 설정이 꺼져 있으면 헤더도, 캐시 키의
+- 요청의 serviceName과 캐시 키(`serviceScopedQueryKeyHashFn`)가 같은 함수를 지나야 한다. 다르면
+  요청은 A service로 나가는데 캐시는 B service 키에 쌓인다. 설정이 꺼져 있으면 serviceName도, 캐시 키의
   service 차원도 없다.
 - 경로 빌더(`getServiceMapPath`·`getServiceMapRealtimePath`)는 serviceName이 비면 `DEFAULT`를
   싣는다. 세그먼트를 비우면 application 세그먼트가 serviceName 자리로 밀려 라우트 매칭이 깨진다.
@@ -108,7 +108,7 @@ servermap이 사라진 뒤에도 **DEFAULT service 사용자는 여전히 applic
 ## servicemap의 두 모드
 
 map이 어떤 application을 모으는가만 다르다. **DEFAULT도 다른 service와 똑같이 선택된
-service다** — 모든 조회에 `pServiceName` 헤더가 실리고 캐시도 service 단위로 갈린다.
+service다** — 모든 조회에 `?serviceName=`이 실리고 캐시도 service 단위로 갈린다.
 
 | service | map | application 선택 박스 |
 |---|---|---|
@@ -156,7 +156,7 @@ servicemap에서 필터를 걸면 `/filteredMap/{serviceName}/{application}@{ser
   계열에서만 주어진다). filteredMap 안에서 필터를 더 걸 때는 지금 경로의 serviceName이 그 역할이다.
 - **실리는 값은 기준 application이 속한 service다**(보고 있던 service가 아니다 →
   `getFilterTargetServiceName`). 다른 service의 WAS → 보고 있는 service의 application 링크는
-  출발지가 기준이 되어 정방향으로 탐색하므로 헤더(pServiceName)도 출발지 service여야 한다.
+  출발지가 기준이 되어 정방향으로 탐색하므로 요청의 serviceName도 출발지 service여야 한다.
   필터에 service가 없으면(2단 id) 주어진 serviceName을 그대로 쓴다.
 - **필터에도 service를 싣는다.** 링크는 `fs`/`ts`, 노드는 `s`(백엔드 `FilterDescriptor`).
   값은 클릭한 id에서 `parseNodeServiceName`으로 읽는다. 2단 id에는 없으므로 키가 빠지고
@@ -183,13 +183,17 @@ service 전체를 대상으로 필터를 걸 수 있게 할지 정해지면 경�
 
 - 진실의 원천은 URL이다. 전역 선택값(`selectedServiceAtom`)은 탭 간 공유 저장소라, 링크를 새 탭에
   열어 둔 뒤 원래 탭에서 service를 바꾸면 화면과 어긋난다.
-- **`pServiceName`을 정하는 순서는 하나다** (`serviceNameFetchInterceptor`):
+- **요청의 `?serviceName=`을 정하는 순서는 하나다** (`serviceNameFetchInterceptor`).
+  모든 `/api` 요청(메서드 무관)의 URL에 붙인다. 예전에는 `pServiceName` 헤더로 보냈다 — 백엔드
+  `@ServiceParam`은 쿼리 → 헤더 → 쿠키 → DEFAULT 순으로 읽으므로 둘 다 받는다.
+  헤더는 더 이상 보내지 않는다.
   1. 요청에 이미 실려 있으면 → 건드리지 않고 그대로 보낸다(호출자가 직접 실은 값이 항상 이긴다).
-     설정이 꺼져 있어도 이 규칙은 그대로다 — 실린 헤더를 지우지는 않는다.
+     설정이 꺼져 있어도 이 규칙은 그대로다 — 실린 값을 지우지는 않는다.
+     같은 이름을 두 번 붙이지 않는다 — Spring이 `"A,A"`로 합쳐 받는다.
   2. 그 외에는 `getRequestService()`가 정한다 (위 "어느 service로 조회하는지를 정하는 규칙은
-     하나다"). 설정이 꺼져 있으면 undefined이므로 헤더를 싣지 않는다.
-- 요청 헤더와 캐시 키(`serviceScopedQueryKeyHashFn`)가 **같은 함수**에서 파생돼야 한다.
-  다르면 헤더는 A service로 나가는데 캐시는 B service 키에 쌓인다.
+     하나다"). 설정이 꺼져 있으면 undefined이므로 붙이지 않는다.
+- 요청의 serviceName과 캐시 키(`serviceScopedQueryKeyHashFn`)가 **같은 함수**에서 파생돼야 한다.
+  다르면 요청은 A service로 나가는데 캐시는 B service 키에 쌓인다.
 - **렌더 밖에서 경로를 읽을 때 `window.location`을 보지 않는다** — `getCurrentRouterPath()`를 쓴다.
   뒤로/앞으로 가기(popstate)에서는 브라우저가 주소를 먼저 바꾸고 react-router의 location 상태는
   그 다음 렌더에 반영된다. 그 사이 한 렌더 동안 조회 파라미터는 이전 경로의 것인데 service만
@@ -207,7 +211,7 @@ service 전체를 대상으로 필터를 걸 수 있게 할지 정해지면 경�
   라우트 경로에 `:serviceName`이 있으면 그 자리를 serviceName으로 읽는다. 앱이 라우터를 만들기 전에
   같은 배열을 `registerAppRoutes`로 넘긴다(`utils/helper/application.ts`). 화면 목록을 따로 두지
   않는다 — 경로의 첫 세그먼트는 화면마다 뜻이 달라(`/config/alarm`, `/serviceMap/realtime/...`)
-  모양으로 가릴 수 없고, 목록이 라우트와 갈리면 경로에는 A service가 적혀 있는데 헤더·캐시 키는
+  모양으로 가릴 수 없고, 목록이 라우트와 갈리면 경로에는 A service가 적혀 있는데 serviceName·캐시 키는
   전역 선택값인 B service로 나간다. **화면에 serviceName 세그먼트를 추가할 때 고칠 곳은 라우트
   하나다** — 이 패키지 밖(앱)의 화면도 같다(경로 빌더는 `getServiceScopedApplicationPath`).
   **앞으로는 serviceName을 싣는 것이 기본**이고, 아직 안 옮긴 화면은 줄어드는 예외다.
@@ -249,7 +253,7 @@ service 전체를 대상으로 필터를 걸 수 있게 할지 정해지면 경�
   이때 붙일 service를 **지금 경로로 판정하지 않는다**(`getRequestService(APP_PATH.SYSTEM_METRIC)`).
   첫 로드에서는 렌더한 경로가 없어 `getRequestService`가 주소창, 즉 그 옛 경로 자체를 읽으므로
   hostGroup을 service로 읽어 `/systemMetric/{hostGroup}/{hostGroup}`으로 옮기게 된다.
-  (백엔드의 systemMetric API는 service를 읽지 않는다 — 헤더는 실리지만 조회 결과는 같다.
+  (백엔드의 systemMetric API는 service를 읽지 않는다 — serviceName은 실리지만 조회 결과는 같다.
   URL 형태를 다른 메뉴와 맞추려고 싣는다.)
 - 이 화면들로 가는 링크도 조회 대상의 service를 싣는다. map 우측 패널의 서버 목록 → inspector
   (`ServerListFetcher`), 실시간 액티브 스레드 → threadDump(`AgentActiveTable`)는 **고른 노드의
@@ -277,7 +281,7 @@ service 전체를 대상으로 필터를 걸 수 있게 할지 정해지면 경�
 ```
 (A service) -> (B service)
 ```
-A의 servicemap에서 B의 `b-1`을 고르면 chartBoard 조회는 `pServiceName: B`로 나간다.
+A의 servicemap에서 B의 `b-1`을 고르면 chartBoard 조회는 `serviceName=B`로 나간다.
 A로 나가면 백엔드가 A service에서 `b-1`을 찾으므로 데이터가 비어서 온다. (이슈 #10497)
 
 ### 전달은 prop으로 한다
@@ -290,7 +294,7 @@ A로 나가면 백엔드가 A service에서 `b-1`을 찾으므로 데이터가 �
 - **기본값은 언제나 화면의 service(`useRequestService`)다.** 노드를 골랐다고 바뀌지 않는다.
   요구사항이 그렇다 — "pServiceName 헤더는 global로 설정한 serviceName"(이슈 #10587).
   아직 고른 대상이 없을 때도 undefined가 아니라 이 값을 준다. map이 도착해 기준 노드가
-  잡히기까지 한 박자가 걸리는데, 그동안 undefined를 주면 헤더는 인터셉터가 어차피 같은 값으로
+  잡히기까지 한 박자가 걸리는데, 그동안 undefined를 주면 serviceName은 인터셉터가 어차피 같은 값으로
   채우는데 **queryKey만 갈려** 같은 요청이 두 번 나간다.
 - **노드의 `serviceName`으로 갈아타는 판단은 `enableServiceMap` 하나로 한다.** 그 설정이 곧
   "어느 map이 보이는가"이므로(꺼짐 → servermap만, 켜짐 → servicemap만) 경로를 따로 보지 않는다.
@@ -304,7 +308,7 @@ A로 나가면 백엔드가 A service에서 `b-1`을 찾으므로 데이터가 �
   > `/getApdexScore`, `/heatmap/applicationData`, `/histogram/statistics`가 두 번씩 호출되던 원인)
   > 이제 그 상태 자체가 만들어지지 않는다.
 - `enableServiceMap`이 꺼져 있으면 `useServerMapTargetServiceName`이 undefined를 반환한다.
-  설정이 꺼진 저장소로 헤더가 새어 나가지 않도록 **그 한 곳에서** 막는다. 판단은 화면의
+  설정이 꺼진 저장소로 serviceName이 새어 나가지 않도록 **그 한 곳에서** 막는다. 판단은 화면의
   service가 비었는지로 한다 — `useRequestService`는 설정이 꺼져 있을 때만 undefined이므로
   (켜져 있으면 마지막 폴백이 `DEFAULT`) 설정 플래그를 여기서 또 읽지 않는다.
 - **prop을 내려주는 곳을 빠뜨리면 그 차트만 조용히 화면의 service로 조회한다.** 화면은 멀쩡히
@@ -312,11 +316,11 @@ A로 나가면 백엔드가 A service에서 `b-1`을 찾으므로 데이터가 �
   추가하면 `serviceName`도 함께 내려야 한다.
   → 지금 내려주는 곳: `ServerMapChartsBoardFetcher`, `Realtime`
 
-### 헤더와 캐시 키는 같은 값에서 나온다
+### 요청의 serviceName과 캐시 키는 같은 값에서 나온다
 
-- 조회 훅은 `queryFn(url, { serviceName })`으로 헤더를 직접 싣고, **queryKey에도 같은 값을 넣는다.**
-  헤더만 갈리고 캐시 키가 같으면 이름이 같은 다른 service의 application끼리 캐시가 섞인다.
-- fetch 인터셉터는 **이미 실린 헤더를 덮어쓰지 않는다.** 인터셉터는 경로/전역 선택값만 보므로
+- 조회 훅은 `queryFn(url, { serviceName })`으로 `?serviceName=`을 직접 싣고, **queryKey에도 같은 값을 넣는다.**
+  요청만 갈리고 캐시 키가 같으면 이름이 같은 다른 service의 application끼리 캐시가 섞인다.
+- fetch 인터셉터는 **이미 실린 serviceName을 덮어쓰지 않는다.** 인터셉터는 경로/전역 선택값만 보므로
   "고른 노드가 다른 service 소속"이라는 사실을 알 수 없다.
 
 ### serviceName은 기준 application과 같은 commit에 바뀌어야 한다
@@ -327,7 +331,7 @@ A로 나가면 백엔드가 A service에서 `b-1`을 찾으므로 데이터가 �
 React Query가 곧바로 요청을 날린다 — 그 service에 없는 application을 묻는 요청이라 400이 온다.
 
 그래서 serviceName도 **파라미터를 갱신하는 그 effect 안에서** 함께 state로 옮긴다(두 setState가
-같은 commit에 배치되므로 짝이 어긋나지 않는다). queryKey와 헤더에는 prop이 아니라 그 state
+같은 commit에 배치되므로 짝이 어긋나지 않는다). queryKey와 serviceName에는 prop이 아니라 그 state
 (`requestServiceName`)를 쓴다. deferred를 쓰는 스캐터는 serviceName도 같이 deferred로 넘긴다.
 
 → `useGetScatterData`, `useGetScatterRealtimeData`, `HeatmapRealtimeFetcher`
@@ -459,7 +463,7 @@ servermap은 경로에 항상 application이 있어 이 두 경로를 타지 않
   `useServerMapLinkedData`도 남아 있다(`ServerListFetcher`가 쓴다). "노드 자신의 전체 수치"가
   필요해지면 라벨을 루트 자리에 밀어넣는 것보다 이 변형으로 가는 편이 정합적이다.
 
-액티브 스레드(실시간)는 WebSocket이라 헤더가 없다. 지금도 service를 싣지 않는다.
+액티브 스레드(실시간)는 WebSocket이라 fetch 인터셉터를 지나지 않는다. 지금도 service를 싣지 않는다.
 
 ## map 노드/링크 id 형식이 API마다 다르다
 
@@ -646,7 +650,7 @@ servermap/filteredMap 응답에는 이 필드가 없어 그 화면들의 동작�
 | 지금 경로에서 고른 선택 | `hooks/serverMap/useServerMapCurrentTarget.ts` |
 | 선택에 경로 도장 찍기 | `atoms/serverMap.ts` (`serverMapCurrentTargetAtom`) |
 | 렌더 밖에서 읽는 지금 경로 | `utils/helper/route.ts` (`getCurrentRouterPath`), `hooks/utility/useSyncRenderedRouterPath.ts` |
-| 요청 헤더 주입 | `hooks/api/serviceNameFetchInterceptor.ts` |
+| 요청 serviceName 주입 | `hooks/api/serviceNameFetchInterceptor.ts` |
 | service 단위 캐시 키 | `hooks/api/reactQueryHelper.tsx` (`serviceScopedQueryKeyHashFn`) |
 | service 변경 시 초기화 | `hooks/utility/useClearApplicationOnServiceChange.ts` |
 | 라우트 로더 | `loader/serviceMap.ts`, `loader/serviceMapRealtime.ts`, `loader/filteredMap.ts` |

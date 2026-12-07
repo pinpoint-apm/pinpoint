@@ -169,7 +169,7 @@ yarn dev:forbidden     # = MOCK_FORBIDDEN=1 yarn dev
 ```
 
 A service의 servicemap에는 B service가 group 노드로 함께 그려지고, 그 group을 펼쳐 `b-1`을 고르면
-우측 ChartsBoard 조회가 `pServiceName: B`로 나가야 합니다(고치기 전에는 화면의 service인 `A`로 나감).
+우측 ChartsBoard 조회가 `serviceName=B`로 나가야 합니다(고치기 전에는 화면의 service인 `A`로 나감).
 로컬 저장소에는 보통 service가 하나뿐이라 이 상황 자체를 만들 수 없어, dev 서버가 map 응답을
 대신 내려줍니다.
 
@@ -188,16 +188,16 @@ http://localhost:3000/serviceMap/A
 1. map에 `a-1`, `a-2` (service **A**) 와 `B` group 노드가 그려집니다.
 2. `B` group 노드를 클릭하면 팝업에 `b-1`, `b-2`가 나옵니다. `b-1`을 고릅니다.
 3. 우측 ChartsBoard에서 **VIEW SERVERS**를 눌러 서버 목록의 agent 이름을 봅니다.
-   - `b-1-agent / pServiceName=B` → 정상 (고쳐진 동작)
-   - `b-1-agent / pServiceName=A` → 이슈 재현 (화면의 service로 나감)
-4. 터미널에도 `/api` 요청마다 실려 나간 헤더가 찍힙니다.
+   - `b-1-agent / serviceName=B` → 정상 (고쳐진 동작)
+   - `b-1-agent / serviceName=A` → 이슈 재현 (화면의 service로 나감)
+4. 터미널에도 `/api` 요청마다 실려 나간 serviceName이 찍힙니다.
    ```
-   [mock #10497] MOCK  /api/histogram/statistics pServiceName=B
-   [mock #10497] pass  /api/applications pServiceName=A
+   [mock #10497] MOCK  /api/histogram/statistics serviceName=B
+   [mock #10497] pass  /api/applications serviceName=A
    ```
    `MOCK`은 mock이 대신 응답한 것, `pass`는 실제 백엔드로 넘긴 것입니다.
 
-`a-1`을 골랐을 때는 `pServiceName=A`로 나가야 합니다. 같이 확인하세요.
+`a-1`을 골랐을 때는 `serviceName=A`로 나가야 합니다. 같이 확인하세요.
 
 ### 하위 노드가 많은 group
 

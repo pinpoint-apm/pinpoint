@@ -9,9 +9,9 @@ import { getLocalStorageValue } from './localStorage';
  * 눌러 담지 않는다** — 아직 고르지 않은 값을 configuration으로 seed 해 두면 서버 설정이
  * 바뀌어도 먼저 접속했던 브라우저는 옛 기본값에 고정된다. 그래서 판단은 읽는 시점에 한다.
  *
- * 요청 헤더(`serviceNameFetchInterceptor`)와 화면(`useEnableServiceMap`)이 같은 값을 봐야
- * 하므로 두 경로 모두 이 함수를 지난다. 한쪽만 localStorage를 보면 화면에는 service 개념이
- * 없는데 헤더는 실려 나가는(또는 그 반대의) 어긋남이 생긴다.
+ * 요청의 serviceName(`serviceNameFetchInterceptor`)과 화면(`useEnableServiceMap`)이 같은 값을
+ * 봐야 하므로 두 경로 모두 이 함수를 지난다. 한쪽만 localStorage를 보면 화면에는 service 개념이
+ * 없는데 serviceName은 실려 나가는(또는 그 반대의) 어긋남이 생긴다.
  */
 export const pickEnableServiceMap = (stored: unknown, configuration?: Configuration) =>
   typeof stored === 'boolean' ? stored : !!configuration?.['experimental.enableServiceMap.value'];

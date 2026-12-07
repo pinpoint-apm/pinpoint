@@ -16,9 +16,9 @@ describe('pickEnableServiceMap', () => {
     expect(pickEnableServiceMap(null, undefined)).toBe(false);
   });
 
-  // 이 화면(useServicesFetch)과 요청 헤더(인터셉터)가 같은 규칙을 지나야 하는 이유.
+  // 이 화면(useServicesFetch)과 요청의 serviceName(인터셉터)이 같은 규칙을 지나야 하는 이유.
   // 저장된 값이 있으면 configuration이 도착하기 전부터 켜진 것으로 보이는데, 그때 인터셉터가
-  // configuration만 봤다면 /api/v2/services가 pServiceName 없이 나간다.
+  // configuration만 봤다면 /api/v2/services가 serviceName 없이 나간다.
   test('a stored value applies before configuration has loaded', () => {
     expect(pickEnableServiceMap(true, undefined)).toBe(true);
     expect(pickEnableServiceMap(false, undefined)).toBe(false);

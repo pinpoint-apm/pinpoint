@@ -83,7 +83,7 @@ describe('useRequestService', () => {
     ).toBe('my-service');
   });
 
-  // 규칙의 마지막 단계. 경로에도 전역에도 service가 없으면 DEFAULT다 — 백엔드가 헤더 없는
+  // 규칙의 마지막 단계. 경로에도 전역에도 service가 없으면 DEFAULT다 — 백엔드가 serviceName 없는
   // 요청을 해석하는 값과 같아서, 호출부가 `?? DEFAULT_SERVICE`를 다시 붙일 필요가 없다.
   test('falls back to DEFAULT when neither the path nor the global selection has a service', () => {
     act(() => {

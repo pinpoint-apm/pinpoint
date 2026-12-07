@@ -6,12 +6,12 @@
  *   (A service) -> (B service)
  *
  * A service의 servicemap에 B service가 group 노드로 함께 그려지고, group을 펼쳐 `b-1`을 고르면
- * 우측 ChartsBoard의 조회가 `pServiceName: B`로 나가야 한다. 로컬 저장소에는 보통 service가
+ * 우측 ChartsBoard의 조회가 `serviceName=B`로 나가야 한다. 로컬 저장소에는 보통 service가
  * 하나뿐이라 이 상황 자체를 만들 수 없어서 map 응답을 통째로 mock한다.
  *
- * 조회 응답에는 **요청에 실려 온 pServiceName을 그대로 박아서** 내려준다(서버 목록의 agent 이름).
+ * 조회 응답에는 **요청에 실려 온 serviceName을 그대로 박아서** 내려준다(서버 목록의 agent 이름).
  * 화면만 보고도 어떤 service로 요청이 나갔는지 알 수 있게 하기 위한 것이다.
- * 고친 뒤: `b-1`을 고르면 `pServiceName=B`. 고치기 전: 화면의 service인 `pServiceName=A`.
+ * 고친 뒤: `b-1`을 고르면 `serviceName=B`. 고치기 전: 화면의 service인 `serviceName=A`.
  *
  * 이 파일이 있는 `dev-mock/` 디렉터리는 통째로 지울 수 있다. 지우는 방법은 README.md 참고.
  */
@@ -252,9 +252,9 @@ export const makeServiceMapResponse = (from: number, to: number) => {
   };
 };
 
-/** 요청에 실려 온 pServiceName을 화면에서 바로 읽을 수 있도록 만드는 표식. */
+/** 요청에 실려 온 serviceName을 화면에서 바로 읽을 수 있도록 만드는 표식. */
 const receivedServiceLabel = (requestedServiceName: string) =>
-  `pServiceName=${requestedServiceName || '(none)'}`;
+  `serviceName=${requestedServiceName || '(none)'}`;
 
 /** `/api/histogram/statistics`, `/api/servermap/linkHistogram` 응답. */
 export const makeHistogramStatisticsResponse = (

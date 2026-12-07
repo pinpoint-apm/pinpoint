@@ -21,7 +21,7 @@ const getQueryString = (queryParams: Partial<GetHistogramStatistics.Parameters>)
 // 링크는 `/servermap/linkHistogram`으로 조회한다. 양 끝 application을 map 응답의
 // sourceInfo/targetInfo에서 그대로 가져온다(service까지 각각 실린다). serviceType은 desc와
 // name이 어긋날 수 있어 쓰지 않고 serviceTypeCode를 쓴다. service는 파라미터로 실리므로
-// service 헤더는 보내지 않는다.
+// serviceName을 따로 싣지 않는다.
 const getLinkQueryString = (
   link: GetServerMap.LinkData | undefined,
   dateRange: { from: Date; to: Date },

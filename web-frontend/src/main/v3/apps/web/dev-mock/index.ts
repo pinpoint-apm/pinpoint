@@ -38,11 +38,12 @@ const UPSTREAM = process.env.MOCK_UPSTREAM || 'http://localhost:8080';
 const UPSTREAM_TIMEOUT = 2000;
 
 const LOG_PREFIX = '[mock #10497]';
-const SERVICE_NAME_HEADER = 'pservicename';
+/** 프론트의 fetch 인터셉터가 `/api` 요청마다 붙이는 쿼리 파라미터(`SERVICE_NAME_QUERY_KEY`). */
+const SERVICE_NAME_QUERY_KEY = 'serviceName';
 
 interface MockContext {
   url: URL;
-  /** 이 요청에 실려 온 pServiceName. 비어 있으면 헤더가 붙지 않은 것이다. */
+  /** 이 요청에 실려 온 serviceName. 비어 있으면 쿼리 파라미터가 붙지 않은 것이다. */
   requestedServiceName: string;
 }
 
@@ -198,8 +199,8 @@ const handlers: Record<string, MockHandler> = {
     },
   ),
 
-  // 링크 조회는 service를 헤더가 아니라 파라미터(from/to 각각)로 싣는다. 출발지가 mock 대상이면
-  // 출발지를, 아니면(USER 등) 도착지를 기준으로 응답한다.
+  // 링크 조회는 service를 serviceName이 아니라 fromServiceName/toServiceName으로 각각 싣는다.
+  // 출발지가 mock 대상이면 출발지를, 아니면(USER 등) 도착지를 기준으로 응답한다.
   '/api/servermap/linkHistogram': ({ url }) => {
     const side = MOCK_TARGET_NAMES.includes(url.searchParams.get('fromApplicationName') || '')
       ? 'from'
@@ -259,11 +260,11 @@ export const serviceMapMockPlugin = (): Plugin => ({
       }
 
       const url = new URL(path, 'http://localhost');
-      const requestedServiceName = String(req.headers[SERVICE_NAME_HEADER] ?? '');
+      const requestedServiceName = url.searchParams.get(SERVICE_NAME_QUERY_KEY) ?? '';
       const handler = handlers[url.pathname];
 
-      // 가로채지 않는 요청도 어떤 service로 나갔는지는 남긴다. 헤더 확인이 이 이슈의 핵심이다.
-      const logSuffix = `pServiceName=${requestedServiceName || '(none)'}`;
+      // 가로채지 않는 요청도 어떤 service로 나갔는지는 남긴다. 이것을 확인하는 것이 이 이슈의 핵심이다.
+      const logSuffix = `serviceName=${requestedServiceName || '(none)'}`;
 
       if (!handler) {
         console.log(`${LOG_PREFIX} pass  ${url.pathname} ${logSuffix}`);

@@ -28,7 +28,6 @@ import {
   selectedServiceAtom,
 } from '@pinpoint-fe/ui/src/atoms';
 import { Configuration, END_POINTS } from '@pinpoint-fe/ui/src/constants';
-import { SERVICE_NAME_HEADER } from './serviceNameFetchInterceptor';
 import {
   enterForbiddenNotice,
   handleGlobalQueryError,
@@ -362,19 +361,27 @@ describe('queryFn', () => {
     global.fetch = fetchMock as unknown as typeof fetch;
   });
 
-  // 헤더를 붙이는 것은 fetch 인터셉터의 몫이다. 여기서 빈 init을 넘기면 그 판단을 흐린다.
-  test('requests without an init when no service is given', async () => {
-    await queryFn('/api/getApdexScore')();
+  // serviceName을 붙이는 것은 fetch 인터셉터의 몫이다. 여기서 URL을 건드리면 그 판단을 흐린다.
+  test('requests the URL as is when no service is given', async () => {
+    await queryFn('/api/getApdexScore?applicationName=app')();
 
-    expect(fetchMock).toHaveBeenCalledWith('/api/getApdexScore');
+    expect(fetchMock).toHaveBeenCalledWith('/api/getApdexScore?applicationName=app');
   });
 
   // 조회 대상이 화면과 다른 service에 속할 때 그 service로 나가야 한다.
-  test('carries the given service in the request header', async () => {
+  test('carries the given service in the serviceName query parameter', async () => {
+    await queryFn('/api/getApdexScore?applicationName=app', { serviceName: 'other-service' })();
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/getApdexScore?applicationName=app&serviceName=other-service',
+    );
+  });
+
+  // 헤더로 싣던 때의 흔적이 남지 않아야 한다 — init 없이 URL 하나만 넘긴다.
+  test('does not send the legacy service header', async () => {
     await queryFn('/api/getApdexScore', { serviceName: 'other-service' })();
 
-    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
-    expect(new Headers(init.headers).get(SERVICE_NAME_HEADER)).toBe('other-service');
+    expect(fetchMock).toHaveBeenCalledWith('/api/getApdexScore?serviceName=other-service');
   });
 });
 
@@ -474,7 +481,7 @@ describe('serviceScopedQueryKeyHashFn', () => {
     },
   );
 
-  // 설정이 꺼져 있으면 헤더도 실리지 않아 모든 요청이 기본 service의 조회다. 나눌 기준이
+  // 설정이 꺼져 있으면 serviceName도 실리지 않아 모든 요청이 기본 service의 조회다. 나눌 기준이
   // 없으므로 해시에 덧붙이지 않는다 — 덧붙이면 같은 데이터를 전역 선택값마다 다시 받는다.
   test('does not scope by service when enableServiceMap is off', () => {
     store.set(configurationAtom, configWithServiceMap(false));

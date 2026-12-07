@@ -25,7 +25,7 @@ describe('pickServiceName', () => {
     expect(pick(true, '/transactionList/app@TOMCAT')).toBe('my-service');
   });
 
-  // 4) 둘 다 없으면 DEFAULT. 백엔드가 헤더 없는 요청을 해석하는 값과 같다.
+  // 4) 둘 다 없으면 DEFAULT. 백엔드가 serviceName 없는 요청을 해석하는 값과 같다.
   test('falls back to DEFAULT when nothing carries a service', () => {
     expect(pick(true, '/serverMap/app@TOMCAT', '')).toBe('DEFAULT');
     expect(pickServiceName({ enableServiceMap: true, pathname: '/serverMap/app@TOMCAT' })).toBe(
