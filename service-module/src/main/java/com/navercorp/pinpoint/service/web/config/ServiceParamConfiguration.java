@@ -16,7 +16,6 @@
 
 package com.navercorp.pinpoint.service.web.config;
 
-import com.navercorp.pinpoint.service.web.resolver.CookieServiceNameExtractor;
 import com.navercorp.pinpoint.service.web.resolver.DefaultServiceNameExtractor;
 import com.navercorp.pinpoint.service.web.resolver.HeaderServiceNameExtractor;
 import com.navercorp.pinpoint.service.web.resolver.QueryParamServiceNameExtractor;
@@ -55,12 +54,6 @@ public class ServiceParamConfiguration implements WebMvcConfigurer {
     @Order(2)
     public ServiceNameExtractor headerServiceNameExtractor() {
         return new HeaderServiceNameExtractor();
-    }
-
-    @Bean
-    @Order(3)
-    public ServiceNameExtractor cookieServiceNameExtractor() {
-        return new CookieServiceNameExtractor();
     }
 
     @Bean
