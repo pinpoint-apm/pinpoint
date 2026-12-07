@@ -22,44 +22,14 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 import java.io.InputStream;
-import java.lang.reflect.Field;
 import java.net.URLClassLoader;
 import java.util.Objects;
-import java.util.Optional;
 
 /**
  * @author Jongho Moon
  * @author jaehong.kim
  */
 public class PluginClassInjector implements ClassInjector {
-    private static final String BOOT_JAR_URL_CLASS_LOADER = "org.springframework.boot.loader.net.protocol.jar.JarUrlClassLoader";
-    private static final ClassValue<Optional<Field>> BOOT_NESTED_LOADER_FIELD = new ClassValue<Optional<Field>>() {
-        @Override
-        protected Optional<Field> computeValue(Class<?> type) {
-            for (Class<?> current = type; current != null; current = current.getSuperclass()) {
-                if (BOOT_JAR_URL_CLASS_LOADER.equals(current.getName())) {
-                    try {
-                        // Spring Boot 4.2 introduced this lookup path in spring-projects/spring-boot#52246.
-                        Field field = current.getDeclaredField("nestedOnlyOptimizedLoader");
-                        field.setAccessible(true);
-                        return Optional.of(field);
-                    } catch (NoSuchFieldException ignored) {
-                        // Older Boot loaders do not have the optimization.
-                        return Optional.empty();
-                    } catch (RuntimeException e) {
-                        // InaccessibleObjectException is only available on Java 9+; remove the name check when Java 8 support ends.
-                        if (!(e instanceof SecurityException) && !"java.lang.reflect.InaccessibleObjectException".equals(e.getClass().getName())) {
-                            throw e;
-                        }
-                        LogManager.getLogger(PluginClassInjector.class).warn("Cannot inspect Spring Boot loader {}; keeping URL injection", type.getName(), e);
-                        return Optional.empty();
-                    }
-                }
-            }
-            return Optional.empty();
-        }
-    };
-
     private final Logger logger = LogManager.getLogger(PluginClassInjector.class);
 
     private final ClassLoader bootstrapClassLoader = Object.class.getClassLoader();
@@ -68,6 +38,7 @@ public class PluginClassInjector implements ClassInjector {
     private final ClassInjector bootstrapClassLoaderHandler;
     private final ClassInjector urlClassLoaderHandler;
     private final ClassInjector plainClassLoaderHandler;
+    private final UrlInjectionPolicy urlInjectionPolicy;
 
     public static PluginClassInjector from(PluginConfig pluginConfig, InstrumentEngine instrumentEngine, BootstrapCore bootstrapCore) {
         Objects.requireNonNull(pluginConfig, "pluginConfig");
@@ -77,17 +48,20 @@ public class PluginClassInjector implements ClassInjector {
 
         final DefineClass defineClass = instrumentEngine.getDefineClass();
         ClassInjector plainClassLoaderHandler = new PlainClassLoaderHandler(defineClass, pluginConfig);
-        return new PluginClassInjector(bootstrapCore, bootstrapClassLoaderHandler, urlClassLoaderHandler, plainClassLoaderHandler);
+        UrlInjectionPolicy urlInjectionPolicy = new BootNestedLoaderUrlInjectionPolicy();
+        return new PluginClassInjector(bootstrapCore, bootstrapClassLoaderHandler, urlClassLoaderHandler, plainClassLoaderHandler, urlInjectionPolicy);
     }
 
     public PluginClassInjector(BootstrapCore bootstrapCore,
                                ClassInjector bootstrapClassInjector,
                                ClassInjector urlClassLoaderInjector,
-                               ClassInjector plainClassLoaderInjector) {
+                               ClassInjector plainClassLoaderInjector,
+                               UrlInjectionPolicy urlInjectionPolicy) {
         this.bootstrapCore = Objects.requireNonNull(bootstrapCore, "bootstrapCore");
         this.bootstrapClassLoaderHandler = Objects.requireNonNull(bootstrapClassInjector, "bootstrapClassInjector");
         this.urlClassLoaderHandler = Objects.requireNonNull(urlClassLoaderInjector, "urlClassLoaderInjector");
         this.plainClassLoaderHandler = Objects.requireNonNull(plainClassLoaderInjector, "plainClassLoaderInjector");
+        this.urlInjectionPolicy = Objects.requireNonNull(urlInjectionPolicy, "urlInjectionPolicy");
     }
 
     @Override
@@ -99,7 +73,7 @@ public class PluginClassInjector implements ClassInjector {
 
             if (bootstrapClassLoader == classLoader) {
                 return bootstrapClassLoaderHandler.injectClass(null, className);
-            } else if (canAddPluginUrl(classLoader)) {
+            } else if (supportsUrlInjection(classLoader)) {
                 return urlClassLoaderHandler.injectClass(classLoader, className);
             } else {
                 return plainClassLoaderHandler.injectClass(classLoader, className);
@@ -119,7 +93,7 @@ public class PluginClassInjector implements ClassInjector {
             }
             if (targetClassLoader == null) {
                 return bootstrapClassLoaderHandler.getResourceAsStream(null, internalName);
-            } else if (canAddPluginUrl(targetClassLoader)) {
+            } else if (supportsUrlInjection(targetClassLoader)) {
                 return urlClassLoaderHandler.getResourceAsStream(targetClassLoader, internalName);
             } else {
                 return plainClassLoaderHandler.getResourceAsStream(targetClassLoader, internalName);
@@ -130,19 +104,9 @@ public class PluginClassInjector implements ClassInjector {
         }
     }
 
-    private static boolean canAddPluginUrl(ClassLoader classLoader) {
-        return classLoader instanceof URLClassLoader && !usesBootNestedLoader(classLoader);
-    }
-
-    private static boolean usesBootNestedLoader(ClassLoader classLoader) {
-        Optional<Field> field = BOOT_NESTED_LOADER_FIELD.get(classLoader.getClass());
-        if (field.isPresent()) {
-            try {
-                // The optimized loader searches only constructor URLs. The field is null in other Boot launch modes.
-                return field.get().get(classLoader) != null;
-            } catch (IllegalAccessException ignored) {
-                return false;
-            }
+    private boolean supportsUrlInjection(ClassLoader classLoader) {
+        if (classLoader instanceof URLClassLoader) {
+            return urlInjectionPolicy.supportsUrlInjection((URLClassLoader) classLoader);
         }
         return false;
     }
