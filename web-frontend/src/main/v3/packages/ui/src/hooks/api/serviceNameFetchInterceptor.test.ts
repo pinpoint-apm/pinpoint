@@ -3,9 +3,11 @@ import { getDefaultStore } from 'jotai';
 import { configurationAtom, selectedServiceAtom } from '@pinpoint-fe/ui/src/atoms';
 import { Configuration } from '@pinpoint-fe/ui/src/constants';
 import {
+  appendServiceNameQuery,
   getRequestService,
+  hasServiceNameQuery,
   installServiceNameFetchInterceptor,
-  SERVICE_NAME_HEADER,
+  SERVICE_NAME_QUERY_KEY,
 } from './serviceNameFetchInterceptor';
 
 const store = getDefaultStore();
@@ -16,9 +18,21 @@ const configWithServiceMap = (enable: boolean) =>
 
 const lastCall = () => originalFetch.mock.calls[originalFetch.mock.calls.length - 1];
 
-const headerOfLastCall = (): string | null => {
-  const [, init] = lastCall() as unknown as [RequestInfo | URL, RequestInit | undefined];
-  return new Headers(init?.headers).get(SERVICE_NAME_HEADER);
+const urlOfLastCall = (): string => {
+  const [input] = lastCall() as unknown as [RequestInfo | URL, RequestInit | undefined];
+  if (typeof input === 'string') return input;
+  if (input instanceof URL) return input.href;
+  return input.url;
+};
+
+/** 마지막 요청 URL에 실린 serviceName. 없으면 null. */
+const serviceOfLastCall = (): string | null =>
+  new URL(urlOfLastCall(), window.location.origin).searchParams.get(SERVICE_NAME_QUERY_KEY);
+
+const legacyHeaderOfLastCall = (): string | null => {
+  const [input, init] = lastCall() as unknown as [RequestInfo | URL, RequestInit | undefined];
+  const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : {}));
+  return headers.get('pServiceName');
 };
 
 describe('serviceNameFetchInterceptor', () => {
@@ -36,23 +50,23 @@ describe('serviceNameFetchInterceptor', () => {
     window.history.replaceState({}, '', '/serviceMap');
   });
 
-  test('does not add the service header when enableServiceMap is off', async () => {
+  test('does not add serviceName when enableServiceMap is off', async () => {
     store.set(configurationAtom, configWithServiceMap(false));
     store.set(selectedServiceAtom, 'my-service');
 
     await window.fetch('/api/serverMap');
 
     expect(originalFetch).toHaveBeenCalledTimes(1);
-    expect(headerOfLastCall()).toBeNull();
+    expect(serviceOfLastCall()).toBeNull();
   });
 
-  test('adds the selected service header on /api requests when enableServiceMap is on', async () => {
+  test('adds the selected service as serviceName on /api requests when enableServiceMap is on', async () => {
     store.set(configurationAtom, configWithServiceMap(true));
     store.set(selectedServiceAtom, 'my-service');
 
     await window.fetch('/api/serverMap');
 
-    expect(headerOfLastCall()).toBe('my-service');
+    expect(serviceOfLastCall()).toBe('my-service');
   });
 
   test('sends DEFAULT when the selected service is the default value', async () => {
@@ -60,50 +74,110 @@ describe('serviceNameFetchInterceptor', () => {
 
     await window.fetch('/api/configuration');
 
-    expect(headerOfLastCall()).toBe('DEFAULT');
+    expect(serviceOfLastCall()).toBe('DEFAULT');
   });
 
-  test('does not add the header to non-/api requests', async () => {
+  test('does not add serviceName to non-/api requests', async () => {
     store.set(configurationAtom, configWithServiceMap(true));
     store.set(selectedServiceAtom, 'my-service');
 
     await window.fetch('/static/logo.png');
 
-    expect(headerOfLastCall()).toBeNull();
+    expect(serviceOfLastCall()).toBeNull();
   });
 
-  test('preserves existing request headers while adding the service header', async () => {
+  test('keeps the existing query, method, headers and body while adding serviceName', async () => {
     store.set(configurationAtom, configWithServiceMap(true));
     store.set(selectedServiceAtom, 'my-service');
 
-    await window.fetch('/api/userGroup', {
+    const init = {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({}),
-    });
+    };
+    await window.fetch('/api/alarm/rule?applicationName=app&applicationType=TOMCAT', init);
 
-    const [, init] = lastCall() as unknown as [RequestInfo | URL, RequestInit | undefined];
-    const headers = new Headers(init?.headers);
-    expect(headers.get('Content-Type')).toBe('application/json');
-    expect(headers.get(SERVICE_NAME_HEADER)).toBe('my-service');
-    expect(init?.method).toBe('POST');
+    const [, sentInit] = lastCall() as unknown as [RequestInfo | URL, RequestInit | undefined];
+    expect(urlOfLastCall()).toBe(
+      '/api/alarm/rule?applicationName=app&applicationType=TOMCAT&serviceName=my-service',
+    );
+    expect(sentInit).toBe(init);
   });
 
-  // 조회 대상이 화면과 다른 service에 속할 때 호출자가 직접 헤더를 싣는다.
-  // 인터셉터는 경로/전역 선택값만 보므로 그 사실을 알 수 없어, 실린 값을 덮어쓰면 안 된다.
-  test('keeps the service header the caller already set', async () => {
+  // 쓰기 요청도 백엔드가 @ServiceParam으로 같은 파라미터를 읽는다.
+  test.each(['POST', 'PUT', 'PATCH', 'DELETE'])(
+    'adds serviceName to %s requests',
+    async (method) => {
+      store.set(configurationAtom, configWithServiceMap(true));
+      store.set(selectedServiceAtom, 'my-service');
+
+      await window.fetch('/api/alarm/rule/1', { method });
+
+      expect(serviceOfLastCall()).toBe('my-service');
+    },
+  );
+
+  test('no longer sends the pServiceName header', async () => {
     store.set(configurationAtom, configWithServiceMap(true));
     store.set(selectedServiceAtom, 'my-service');
 
-    await window.fetch('/api/getApdexScore', {
-      headers: { [SERVICE_NAME_HEADER]: 'other-service' },
-    });
+    await window.fetch('/api/serverMap');
 
-    expect(headerOfLastCall()).toBe('other-service');
+    expect(legacyHeaderOfLastCall()).toBeNull();
   });
 
-  // pServiceName을 정하는 순서: 1) 이미 실린 값 → 2) 경로의 serviceName → 3) 전역 선택값
-  describe('pServiceName 우선순위', () => {
+  // 서비스 이름은 백엔드가 형식을 검증하지 않아 `/`·`@`·공백이 들어올 수 있다.
+  test('encodes the service name', async () => {
+    store.set(configurationAtom, configWithServiceMap(true));
+    store.set(selectedServiceAtom, 'a/b @c&d');
+
+    await window.fetch('/api/serverMap');
+
+    expect(urlOfLastCall()).toBe('/api/serverMap?serviceName=a%2Fb%20%40c%26d');
+    expect(serviceOfLastCall()).toBe('a/b @c&d');
+  });
+
+  test('rebuilds a Request object with the new URL and keeps its method and headers', async () => {
+    store.set(configurationAtom, configWithServiceMap(true));
+    store.set(selectedServiceAtom, 'my-service');
+
+    await window.fetch(
+      new Request(`${window.location.origin}/api/userGroup?x=1`, {
+        method: 'DELETE',
+        headers: { 'X-Test': 'yes' },
+      }),
+    );
+
+    const [input] = lastCall() as unknown as [Request];
+    expect(input).toBeInstanceOf(Request);
+    expect(input.url).toBe(`${window.location.origin}/api/userGroup?x=1&serviceName=my-service`);
+    expect(input.method).toBe('DELETE');
+    expect(input.headers.get('X-Test')).toBe('yes');
+  });
+
+  test('accepts a URL object', async () => {
+    store.set(configurationAtom, configWithServiceMap(true));
+    store.set(selectedServiceAtom, 'my-service');
+
+    await window.fetch(new URL('/api/serverMap', window.location.origin));
+
+    expect(urlOfLastCall()).toBe(`${window.location.origin}/api/serverMap?serviceName=my-service`);
+  });
+
+  // 조회 대상이 화면과 다른 service에 속할 때 호출자가 직접 싣는다.
+  // 인터셉터는 경로/전역 선택값만 보므로 그 사실을 알 수 없어, 실린 값을 덮어쓰면 안 된다.
+  // 같은 이름을 한 번 더 붙여도 안 된다 — Spring이 `"A,B"`로 합쳐 받는다.
+  test('keeps the serviceName the caller already set and does not add another', async () => {
+    store.set(configurationAtom, configWithServiceMap(true));
+    store.set(selectedServiceAtom, 'my-service');
+
+    await window.fetch('/api/getApdexScore?serviceName=other-service');
+
+    expect(urlOfLastCall()).toBe('/api/getApdexScore?serviceName=other-service');
+  });
+
+  // serviceName을 정하는 순서: 1) 이미 실린 값 → 2) 경로의 serviceName → 3) 전역 선택값
+  describe('serviceName 우선순위', () => {
     beforeEach(() => {
       store.set(configurationAtom, configWithServiceMap(true));
       store.set(selectedServiceAtom, 'global-service');
@@ -111,27 +185,29 @@ describe('serviceNameFetchInterceptor', () => {
     });
 
     test('1) 이미 실린 값이 경로·전역 선택값을 모두 이긴다', async () => {
-      await window.fetch('/api/transactionmetadata', {
-        headers: { [SERVICE_NAME_HEADER]: 'caller-service' },
-      });
+      await window.fetch('/api/transactionmetadata?serviceName=caller-service');
 
-      expect(headerOfLastCall()).toBe('caller-service');
+      expect(serviceOfLastCall()).toBe('caller-service');
     });
 
-    // "건드리지 않고 그대로 보낸다" — 헤더를 다시 만들어 넘기지도 않는다.
+    // "건드리지 않고 그대로 보낸다" — 요청을 다시 만들어 넘기지도 않는다.
     test('1) 이미 실려 있으면 요청을 그대로 넘긴다', async () => {
-      const init = { headers: { [SERVICE_NAME_HEADER]: 'caller-service' } };
+      const request = new Request(
+        `${window.location.origin}/api/transactionmetadata?serviceName=caller-service`,
+      );
+      const init = { method: 'GET' };
 
-      await window.fetch('/api/transactionmetadata', init);
+      await window.fetch(request, init);
 
-      const [, sentInit] = lastCall() as unknown as [RequestInfo | URL, RequestInit | undefined];
+      const [sentInput, sentInit] = lastCall() as unknown as [RequestInfo | URL, RequestInit];
+      expect(sentInput).toBe(request);
       expect(sentInit).toBe(init);
     });
 
     test('2) 실린 값이 없으면 경로의 serviceName이 전역 선택값을 이긴다', async () => {
       await window.fetch('/api/transactionmetadata');
 
-      expect(headerOfLastCall()).toBe('path-service');
+      expect(serviceOfLastCall()).toBe('path-service');
     });
 
     test('3) 경로에도 없으면 전역 선택값으로 나간다', async () => {
@@ -139,18 +215,16 @@ describe('serviceNameFetchInterceptor', () => {
 
       await window.fetch('/api/transactionmetadata');
 
-      expect(headerOfLastCall()).toBe('global-service');
+      expect(serviceOfLastCall()).toBe('global-service');
     });
 
-    // 설정이 꺼져 있으면 인터셉터는 아무 것도 하지 않는다. 실린 헤더를 지우지도 않는다.
+    // 설정이 꺼져 있으면 인터셉터는 아무 것도 하지 않는다. 실린 값을 지우지도 않는다.
     test('설정이 꺼져 있어도 이미 실린 값은 그대로 나간다', async () => {
       store.set(configurationAtom, configWithServiceMap(false));
 
-      await window.fetch('/api/transactionmetadata', {
-        headers: { [SERVICE_NAME_HEADER]: 'caller-service' },
-      });
+      await window.fetch('/api/transactionmetadata?serviceName=caller-service');
 
-      expect(headerOfLastCall()).toBe('caller-service');
+      expect(serviceOfLastCall()).toBe('caller-service');
     });
   });
 
@@ -160,14 +234,14 @@ describe('serviceNameFetchInterceptor', () => {
     ['/serviceMap/app-name@TOMCAT?from=1&to=2'],
     ['/inspector/app-name@TOMCAT'],
     ['/config/general'],
-  ])('adds the header on every page when enableServiceMap is on: %s', async (pathname) => {
+  ])('adds serviceName on every page when enableServiceMap is on: %s', async (pathname) => {
     store.set(configurationAtom, configWithServiceMap(true));
     store.set(selectedServiceAtom, 'my-service');
     window.history.replaceState({}, '', pathname);
 
     await window.fetch('/api/agents/search-application');
 
-    expect(headerOfLastCall()).toBe('my-service');
+    expect(serviceOfLastCall()).toBe('my-service');
   });
 
   test('sends the service name carried by the transactionList path, not the selected one', async () => {
@@ -177,7 +251,7 @@ describe('serviceNameFetchInterceptor', () => {
 
     await window.fetch('/api/transactionmetadata');
 
-    expect(headerOfLastCall()).toBe('url-service');
+    expect(serviceOfLastCall()).toBe('url-service');
   });
 
   test('falls back to the selected service on a legacy transactionList path', async () => {
@@ -187,7 +261,7 @@ describe('serviceNameFetchInterceptor', () => {
 
     await window.fetch('/api/transactionmetadata');
 
-    expect(headerOfLastCall()).toBe('my-service');
+    expect(serviceOfLastCall()).toBe('my-service');
   });
 
   describe('getRequestService', () => {
@@ -198,7 +272,7 @@ describe('serviceNameFetchInterceptor', () => {
 
     // 규칙의 2·3단계. 경로에 serviceName이 실려 있으면 그것이 전역 선택값을 이기고(URL이 진실의
     // 원천이다), 아직 싣지 않는 화면에서는 전역 선택값으로 폴백한다. ServerMap도 예외가 아니다 —
-    // 헤더가 전역 선택값으로 나가므로 캐시 키도 같은 값에서 파생돼야 한다.
+    // 요청이 전역 선택값으로 나가므로 캐시 키도 같은 값에서 파생돼야 한다.
     test.each([
       ['/serviceMap/app-name@TOMCAT', 'my-service'],
       ['/transactionList/url-service/app-name@TOMCAT', 'url-service'],
@@ -218,12 +292,38 @@ describe('serviceNameFetchInterceptor', () => {
       expect(getRequestService()).toBe('DEFAULT');
     });
 
-    // 설정이 꺼져 있으면 service 개념 자체가 없다. 헤더도, 캐시 키의 service 차원도 없어야 한다.
+    // 설정이 꺼져 있으면 service 개념 자체가 없다. serviceName도, 캐시 키의 service 차원도 없어야 한다.
     test('is undefined when enableServiceMap is off', () => {
       store.set(configurationAtom, configWithServiceMap(false));
       window.history.replaceState({}, '', '/serviceMap/blogService/app-name@TOMCAT');
 
       expect(getRequestService()).toBeUndefined();
+    });
+  });
+
+  describe('appendServiceNameQuery', () => {
+    test.each([
+      ['/api/a', '/api/a?serviceName=svc'],
+      ['/api/a?x=1', '/api/a?x=1&serviceName=svc'],
+      ['/api/a?', '/api/a?serviceName=svc'],
+      ['/api/a?x=1&', '/api/a?x=1&serviceName=svc'],
+      ['/api/a?x=1#frag', '/api/a?x=1&serviceName=svc#frag'],
+      // 다른 파라미터의 인코딩은 그대로 둔다.
+      ['/api/a?q=a%20b&r=%40', '/api/a?q=a%20b&r=%40&serviceName=svc'],
+      // 이미 실려 있으면 그대로 돌려준다. 값이 비어 있어도 실린 것으로 본다.
+      ['/api/a?serviceName=other', '/api/a?serviceName=other'],
+      ['/api/a?serviceName=', '/api/a?serviceName='],
+    ])('%s -> %s', (url, expected) => {
+      expect(appendServiceNameQuery(url, 'svc')).toBe(expected);
+    });
+
+    // 이름이 비슷한 다른 파라미터는 serviceName이 아니다.
+    test.each([
+      ['/api/a?targetServiceName=x'],
+      ['/api/a?fromServiceName=x'],
+      ['/api/a#serviceName=x'],
+    ])('does not treat %s as carrying serviceName', (url) => {
+      expect(hasServiceNameQuery(url)).toBe(false);
     });
   });
 });

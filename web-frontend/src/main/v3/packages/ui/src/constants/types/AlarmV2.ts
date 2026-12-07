@@ -79,7 +79,7 @@ export namespace AlarmV2Rule {
     templateItemId?: number | null;
   }
 
-  /** Read-endpoint query string. serviceName is not here: it rides the pServiceName header. */
+  /** Read-endpoint query string. serviceName is not here: the fetch interceptor appends it. */
   export interface Parameters {
     applicationName?: string;
     applicationType?: string;

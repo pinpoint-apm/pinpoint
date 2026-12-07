@@ -24,7 +24,7 @@ import { useServerMapCurrentTargetData } from './useServerMapCurrentTarget';
  * > (이슈 #10587) 이제 그 상태 자체가 만들어지지 않으므로 경로를 따로 보지 않는다.
  *
  * 설정이 꺼져 있으면 undefined다. service 개념 자체가 없고(백엔드가 모든 요청을 기본 service로
- * 해석한다) 이 값이 그대로 요청 헤더가 되므로, 설정이 꺼진 저장소에 헤더가 새어 나가지 않도록
+ * 해석한다) 이 값이 그대로 요청의 serviceName이 되므로, 설정이 꺼진 저장소에 새어 나가지 않도록
  * 여기 한 곳에서 막는다. 판단은 화면의 service를 다시 본다 — `useRequestService`는 설정이
  * 꺼져 있을 때만 undefined이고 켜져 있으면 언제나 문자열이므로(마지막 폴백이 DEFAULT),
  * 설정 플래그를 여기서 또 읽지 않는다.

@@ -55,7 +55,7 @@ export const TransactionListTable = ({ data, ...props }: TransactionListTablePro
         setCallTreeFocusId('');
 
         const rowData = row.original;
-        // serviceName을 다시 실어야 화면 안에서 이동해도 pServiceName 헤더가 유지된다.
+        // serviceName을 다시 실어야 화면 안에서 이동해도 serviceName이 계속 실린다.
         const path = getTransactionListPath(application, undefined, serviceName);
         navigate(
           `${path}?${convertParamsToQueryString({

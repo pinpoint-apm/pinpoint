@@ -12,7 +12,7 @@ import {
 export const transactionListTableColumns = (
   application: ApplicationType | null,
   timezone: string,
-  /** URL에 실려 있던 service 이름. 새 탭으로 여는 transactionDetail에 다시 실어 헤더를 유지한다. */
+  /** URL에 실려 있던 service 이름. 새 탭으로 여는 transactionDetail에 다시 실어 같은 service로 조회한다. */
   serviceName?: string,
 ): ColumnDef<Transaction>[] => [
   {

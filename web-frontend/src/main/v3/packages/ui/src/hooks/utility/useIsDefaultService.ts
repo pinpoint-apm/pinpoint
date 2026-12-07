@@ -4,7 +4,7 @@ import { useRequestService } from './useRequestService';
 /**
  * 현재 화면이 조회하는 service가 DEFAULT인지 여부.
  *
- * DEFAULT도 다른 service와 똑같이 "선택된 service"다. 모든 조회에 pServiceName 헤더가 실리고,
+ * DEFAULT도 다른 service와 똑같이 "선택된 service"다. 모든 조회에 serviceName이 실리고,
  * 캐시도 service 단위로 갈린다. DEFAULT만 특별한 점은 **map이 어떤 application을 모으는가** 하나다.
  *
  * - DEFAULT: 고른 application 하나를 기준으로 map을 그린다. 그래서 먼저 골라야 한다.

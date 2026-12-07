@@ -38,7 +38,7 @@ export const useGetConfiguration = <T>() => {
  * (`meta`는 fetch 단위 옵션이라 훅의 재요청에는 이 설정이 묻지 않는다.)
  *
  * **읽어 온 값은 `configurationAtom`에도 넣는다.** 렌더 밖에서 설정을 읽는 곳들
- * (`getEnableServiceMap` → `getRequestService` → 요청 헤더·캐시 키·라우트 로더)은 그 아톰을
+ * (`getEnableServiceMap` → `getRequestService` → 요청의 serviceName·캐시 키·라우트 로더)은 그 아톰을
  * 보는데, 아톰을 채우는 것은 화면(`InitialFetchOutlet`)이고 **라우트 로더는 화면보다 먼저
  * 돈다.** 그래서 로더가 이 함수로 설정을 제대로 읽어 놓고도 아톰은 비어 있는 구간이 생기고,
  * 그 구간에서는 servicemap이 서버 설정으로 켜져 있어도 `getEnableServiceMap`이 "꺼짐"으로

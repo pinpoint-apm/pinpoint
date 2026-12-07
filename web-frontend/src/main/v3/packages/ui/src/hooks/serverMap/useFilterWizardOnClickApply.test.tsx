@@ -170,7 +170,7 @@ describe('useFilterWizardOnClickApply', () => {
    * 링크에 필터를 건 경우. 펼친 링크는 응답에서 group 링크의 `subLinks` 안에만 있다.
    *
    * 출발지가 기준이 되어 정방향으로 탐색해야 하므로 경로의 application도, service 세그먼트
-   * (pServiceName 헤더)도 출발지 쪽이어야 한다.
+   * (요청의 serviceName)도 출발지 쪽이어야 한다.
    */
   test('picks the source of an expanded service group link with its own service', () => {
     const subLinkKey =

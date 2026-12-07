@@ -85,7 +85,7 @@ describe('useGetScatterData', () => {
     expect(calledUrl).toContain('yGroupUnit=100');
   });
 
-  // 다른 service의 노드를 골랐을 때 그 service로 조회해야 한다. 헤더는 queryFn이 싣는다.
+  // 다른 service의 노드를 골랐을 때 그 service로 조회해야 한다. serviceName은 queryFn이 싣는다.
   test('passes the given service down to queryFn', async () => {
     (global.fetch as Mock).mockResolvedValue({
       ok: true,

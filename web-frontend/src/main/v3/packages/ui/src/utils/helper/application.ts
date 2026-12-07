@@ -30,7 +30,7 @@ const decodeServiceName = (serviceName: string) => {
  * ─── 경로에 실리는 serviceName ───────────────────────────────────────────────
  *
  * 경로는 serviceName을 싣는다. 어떤 service를 보던 중이었는지 URL에 남아 있어야 그 화면의
- * 모든 API에 pServiceName 헤더를 실을 수 있다. 링크를 새 탭으로 열면 전역 선택값
+ * 모든 API에 serviceName을 실을 수 있다. 링크를 새 탭으로 열면 전역 선택값
  * (`selectedServiceAtom`)은 탭 간 공유 저장소라 이미 다른 값일 수 있어 믿을 수 없다.
  *
  * 표기는 **세그먼트 표기** 하나다 — `/{page}/{serviceName}/{applicationName}@{serviceType}?`
@@ -41,7 +41,7 @@ const decodeServiceName = (serviceName: string) => {
  * `:serviceName` 파라미터가 있으면 그 자리가 serviceName이다. 경로의 첫 세그먼트는 화면마다 뜻이
  * 달라서(`/serverMap/{app}@{type}`, `/config/alarm`, `/serviceMap/realtime/...`) 모양으로는
  * 가릴 수 없다. 화면 목록을 따로 두면 라우트에 세그먼트를 추가할 때 목록도 함께 고쳐야 하고,
- * 빠뜨리면 경로에는 A service가 적혀 있는데 헤더와 캐시 키는 전역 선택값인 B service로 나간다.
+ * 빠뜨리면 경로에는 A service가 적혀 있는데 요청과 캐시 키는 전역 선택값인 B service로 나간다.
  *
  * 라우트에 `:serviceName`이 없는 화면(servermap 계열, config 화면들)에서는 serviceName을 읽을 수
  * 없어 전역 선택값으로 폴백한다(`getRequestService`).

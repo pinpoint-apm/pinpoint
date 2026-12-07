@@ -33,7 +33,7 @@ export const useTransactionSearchParameters = () => {
   return {
     ...props,
     application: parsedApplication,
-    /** URL에 실려 있는 service 이름. 이 화면의 모든 API가 pServiceName 헤더로 이 값을 보낸다. */
+    /** URL에 실려 있는 service 이름. 이 화면의 모든 API가 serviceName 파라미터로 이 값을 보낸다. */
     serviceName: getServiceNameFromPath(props.pathname),
     dateRange,
     withFilter,

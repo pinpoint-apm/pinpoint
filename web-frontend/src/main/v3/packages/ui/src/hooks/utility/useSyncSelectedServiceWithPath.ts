@@ -13,7 +13,7 @@ import { getServiceNameFromPath } from '@pinpoint-fe/ui/src/utils';
  * 이전 service를 가리켜 어긋난다. (조회 자체는 경로 기준이라 이미 새 service로 나간다.)
  *
  * 선택값은 **존재하는 service로 확인된 경로에서만** 반영한다. 없는 이름을 반영하면 그 값이
- * 요청 헤더와 캐시 키로까지 퍼진다.
+ * 요청의 serviceName과 캐시 키로까지 퍼진다.
  *
  * service 목록은 비동기로 오므로 도착 전에는 존재 여부를 판단하지 않는다. 목록이 채워지면 다시
  * 계산된다. (목록이 없을 때 없는 service로 단정하면 새로고침마다 정상적인 service가 404로 보인다.)

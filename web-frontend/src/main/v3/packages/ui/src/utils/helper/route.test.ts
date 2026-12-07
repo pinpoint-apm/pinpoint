@@ -252,7 +252,7 @@ describe('Test route helper utils', () => {
         );
       });
 
-      // 헤더(pServiceName)는 기준 application의 service여야 조회가 성립한다.
+      // 요청의 serviceName은 기준 application의 service여야 조회가 성립한다.
       test('Use the service of the picked node instead of the viewed service', () => {
         expect(
           getFilteredMapPath({ ...filterState, serviceName: 'otherService' }, false, 'myService'),

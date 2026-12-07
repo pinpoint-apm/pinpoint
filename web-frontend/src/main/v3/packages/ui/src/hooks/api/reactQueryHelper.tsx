@@ -13,7 +13,7 @@ import { getDefaultStore } from 'jotai';
 import { markCurrentPathForbiddenAtom, toastCountAtom } from '@pinpoint-fe/ui/src/atoms';
 import { getCurrentRouterPath } from '@pinpoint-fe/ui/src/utils';
 import { ErrorToast } from '../../components/Error/ErrorToast';
-import { getRequestService, SERVICE_NAME_HEADER } from './serviceNameFetchInterceptor';
+import { appendServiceNameQuery, getRequestService } from './serviceNameFetchInterceptor';
 
 declare module '@tanstack/react-query' {
   interface Register {
@@ -93,22 +93,22 @@ export async function parseResponseError(response: Response): Promise<never> {
 
 export interface QueryFnOptions {
   /**
-   * 이 요청이 조회할 service. 지정하면 `pServiceName` 헤더를 여기서 직접 싣고,
-   * fetch 인터셉터는 이미 실린 헤더를 덮어쓰지 않는다.
+   * 이 요청이 조회할 service. 지정하면 `?serviceName=`을 여기서 직접 싣고,
+   * fetch 인터셉터는 이미 실린 값을 덮어쓰지 않는다.
    *
    * 화면의 service와 조회 대상의 service가 다를 때 쓴다(`useServerMapTargetServiceName`).
    * 인터셉터는 경로/전역 선택값만 보므로 "고른 노드가 다른 service 소속"이라는 사실을 알 수 없다.
    *
-   * 이 값을 싣는 훅은 queryKey에도 같은 값을 넣어야 한다. 헤더만 갈리고 캐시 키가 같으면
+   * 이 값을 싣는 훅은 queryKey에도 같은 값을 넣어야 한다. 요청만 갈리고 캐시 키가 같으면
    * 이름이 같은 다른 service의 application끼리 캐시가 섞인다.
    */
   serviceName?: string;
 }
 
 export const queryFn = (url: string, options?: QueryFnOptions) => async () => {
-  const response = options?.serviceName
-    ? await fetch(url, { headers: { [SERVICE_NAME_HEADER]: options.serviceName } })
-    : await fetch(url);
+  const response = await fetch(
+    options?.serviceName ? appendServiceNameQuery(url, options.serviceName) : url,
+  );
 
   if (!response.ok) {
     await parseResponseError(response);
@@ -358,13 +358,13 @@ const SERVICE_AGNOSTIC_ENDPOINTS: string[] = [
 /**
  * 위 예외를 제외한 모든 쿼리 캐시를 "그 요청이 해석되는 service" 단위로 분리한다.
  *
- * pServiceName 헤더는 fetch 인터셉터가 붙이기 때문에 queryKey에 드러나지 않는다. 그래서
+ * serviceName은 fetch 인터셉터가 URL에 붙이기 때문에 queryKey에 드러나지 않는다. 그래서
  * service가 다른 두 요청이 같은 캐시 엔트리를 공유했고, staleTime(3초) 안에 service를 바꾸면
  * 재요청 없이 이전 service의 데이터가 그대로 표시됐다.
- * 헤더와 동일한 규칙(`getRequestService`)으로 파생한 service를 해시에만 덧붙여 이를 막는다.
+ * 인터셉터와 동일한 규칙(`getRequestService`)으로 파생한 service를 해시에만 덧붙여 이를 막는다.
  *
- * `enableServiceMap`이 꺼져 있으면 그 함수가 undefined를 주고, 헤더도 실리지 않아 모든 요청이
- * 기본 service의 조회다. 그때는 나눌 기준이 없으므로 덧붙이지 않는다 — 덧붙이면 헤더가 같은
+ * `enableServiceMap`이 꺼져 있으면 그 함수가 undefined를 주고, serviceName도 실리지 않아 모든 요청이
+ * 기본 service의 조회다. 그때는 나눌 기준이 없으므로 덧붙이지 않는다 — 덧붙이면 serviceName이 같은
  * 요청들이 전역 선택값에 따라 다른 키에 쌓여 같은 데이터를 다시 받는다.
  *
  * queryKey 배열 자체는 그대로 두므로 `invalidateQueries`/`removeQueries`의 부분 매칭
