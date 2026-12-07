@@ -22,6 +22,7 @@ import jakarta.mail.internet.MimeMessage;
 import org.junit.jupiter.api.Test;
 import org.springframework.mail.javamail.JavaMailSender;
 
+import java.util.Arrays;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -75,6 +76,21 @@ class DefaultEmailDispatcherTest {
                 () -> dispatcher.send(List.of("@@bad", "also@@bad"), "subject", "<b>body</b>"));
 
         verify(mailSender, never()).createMimeMessage();
+    }
+
+    // puser.email is nullable and the user form treats it as optional, so a group can hold a
+    // member without an address. Parsing null would throw a NullPointerException the catch
+    // below does not cover, and the rest of the group would get nothing either.
+    @Test
+    void aMemberWithoutAnAddressDoesNotStopTheRest() throws Exception {
+        MimeMessage message = mock(MimeMessage.class);
+        when(mailSender.createMimeMessage()).thenReturn(message);
+
+        dispatcher.send(Arrays.asList(null, "", "  ", "user@example.test"), "subject", "<b>body</b>");
+
+        verify(mailSender).send(message);
+        verify(message).setRecipients(eq(Message.RecipientType.TO),
+                aryEq(new InternetAddress[]{new InternetAddress("user@example.test")}));
     }
 
     // Subject and body both name their charset; the platform default would mangle non-ascii.
