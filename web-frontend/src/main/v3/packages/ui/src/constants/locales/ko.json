@@ -294,6 +294,8 @@
       "FILTER_KEY": "키",
       "FILTER_OP": "연산자",
       "FILTER_VALUE": "값",
+      "FILTER_VALUE_SEARCH": "검색하거나 값을 입력하세요",
+      "FILTER_VALUE_USE": "\"{{value}}\" 사용",
       "RULE_NAME_PLACEHOLDER": "알람 규칙 이름",
       "NEW_RULE_NAME": "새 규칙",
       "OPTIONAL": "(선택)",

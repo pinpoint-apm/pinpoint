@@ -296,6 +296,8 @@
       "FILTER_KEY": "Key",
       "FILTER_OP": "Op",
       "FILTER_VALUE": "Value",
+      "FILTER_VALUE_SEARCH": "Search or type a value",
+      "FILTER_VALUE_USE": "Use \"{{value}}\"",
       "RULE_NAME_PLACEHOLDER": "Alarm rule name",
       "NEW_RULE_NAME": "New rule",
       "OPTIONAL": "(optional)",

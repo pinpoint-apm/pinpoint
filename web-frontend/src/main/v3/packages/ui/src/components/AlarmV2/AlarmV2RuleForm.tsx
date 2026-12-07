@@ -18,6 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
   Input,
+  Label,
   Textarea,
   Button,
   Separator,
@@ -45,6 +46,7 @@ import {
 import { ChannelMethodIcon } from './ChannelMethodIcon';
 import { AlarmV2NoRecipientIcon } from './AlarmV2NoRecipientIcon';
 import { conditionMetrics } from './formatCondition';
+import { FilterValueInput } from './FilterValueInput';
 import { useReactToastifyToast } from '@pinpoint-fe/ui/src/components/Toast';
 import { useAlarmV2DataSourcesQuery, useAlarmV2MetricsQuery } from '@pinpoint-fe/ui/src/hooks/api';
 
@@ -275,6 +277,8 @@ export interface AlarmV2RuleFormProps {
    * a submit button.
    */
   mode?: 'rule' | 'templateItem';
+  /** The application a rule targets; filter values are suggested from its data. */
+  applicationName?: string;
   /** The type of the application a rule targets; only the data sources it may use are offered. */
   applicationType?: string;
   /** Limits the data sources offered to one category, for a bundle item next to others. */
@@ -425,6 +429,7 @@ export const AlarmV2RuleForm = ({
   isChannelsLoading,
   linkedChannelIds,
   mode = 'rule',
+  applicationName,
   applicationType,
   dataSourceCategory,
   onDataSourceChange,
@@ -447,6 +452,7 @@ export const AlarmV2RuleForm = ({
   });
 
   const watchDataSource = form.watch('dataSource');
+  const watchFilters = form.watch('filters');
   const watchConditions = form.watch('conditions');
   const watchTemplateItemId = form.watch('templateItemId');
   const watchOverrideKeys = form.watch('overrideKeys') ?? [];
@@ -936,7 +942,7 @@ export const AlarmV2RuleForm = ({
             </div>
 
             {filterFields.map((field, index) => (
-              <div key={field.id} className="flex items-end gap-2">
+              <div key={field.id} className="flex items-start gap-2">
                 <FormField
                   control={form.control}
                   name={`filters.${index}.key`}
@@ -1006,8 +1012,13 @@ export const AlarmV2RuleForm = ({
                         <FormLabel>{t('CONFIGURATION.ALARM_V2.FILTER_VALUE')}</FormLabel>
                       )}
                       <FormControl>
-                        <Input
+                        <FilterValueInput
                           {...f}
+                          dataSource={watchDataSource}
+                          filterKey={watchFilters?.[index]?.key ?? ''}
+                          op={watchFilters?.[index]?.op ?? ''}
+                          applicationName={applicationName}
+                          applicationType={applicationType}
                           className={cn({ 'border-destructive': fieldState.invalid })}
                           maxLength={MAX_FILTER_VALUE_LENGTH}
                           placeholder={t('CONFIGURATION.ALARM_V2.FILTER_VALUE')}
@@ -1018,16 +1029,24 @@ export const AlarmV2RuleForm = ({
                     </FormItem>
                   )}
                 />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="shrink-0"
-                  onClick={() => removeFilter(index)}
-                  disabled={isTemplateValueLocked('filters')}
-                >
-                  <MdOutlineRemove />
-                </Button>
+                <div className="shrink-0 space-y-2">
+                  {index === 0 && (
+                    <Label aria-hidden className="invisible">
+                      {t('CONFIGURATION.ALARM_V2.FILTER_VALUE')}
+                    </Label>
+                  )}
+                  <div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => removeFilter(index)}
+                      disabled={isTemplateValueLocked('filters')}
+                    >
+                      <MdOutlineRemove />
+                    </Button>
+                  </div>
+                </div>
               </div>
             ))}
             {form.formState.errors.filters?.message && (

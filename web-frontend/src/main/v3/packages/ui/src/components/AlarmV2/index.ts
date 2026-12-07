@@ -11,6 +11,7 @@ export * from './AlarmV2TemplateEditView';
 export * from './AlarmV2TemplateStartView';
 export * from './AlarmV2StateBadge';
 export * from './AlarmV2RuleForm';
+export * from './filterValueSources';
 export * from './AlarmV2ChannelForm';
 export * from './AlarmV2HistorySheet';
 export * from './AlarmV2Sheet';
