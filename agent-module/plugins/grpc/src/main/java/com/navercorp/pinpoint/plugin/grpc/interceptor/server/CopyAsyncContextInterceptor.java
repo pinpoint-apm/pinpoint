@@ -24,8 +24,11 @@ import com.navercorp.pinpoint.bootstrap.logging.PluginLogger;
 import com.navercorp.pinpoint.common.util.ArrayUtils;
 import com.navercorp.pinpoint.plugin.grpc.field.accessor.ServerStreamGetter;
 import io.grpc.ForwardingServerCall;
+import io.grpc.ServerCall;
 import io.grpc.internal.ServerStream;
 
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
 import java.lang.reflect.Method;
 
 /**
@@ -34,10 +37,25 @@ import java.lang.reflect.Method;
  */
 public class CopyAsyncContextInterceptor implements AroundInterceptor {
     private static final int MAX_DELEGATE_CALLS = 10;
+    // ForwardingServerCall.delegate() is protected. null if it cannot be made accessible.
+    private static final MethodHandle DELEGATE = findDelegate();
+
     private final PluginLogger logger = PluginLogManager.getLogger(CopyAsyncContextInterceptor.class);
     private final boolean isDebug = logger.isDebugEnabled();
 
     public CopyAsyncContextInterceptor() {
+    }
+
+    private static MethodHandle findDelegate() {
+        try {
+            Method delegate = ForwardingServerCall.class.getDeclaredMethod("delegate");
+            delegate.setAccessible(true);
+            return MethodHandles.lookup().unreflect(delegate);
+        } catch (Exception e) {
+            PluginLogger logger = PluginLogManager.getLogger(CopyAsyncContextInterceptor.class);
+            logger.warn("Cannot access ForwardingServerCall.delegate(); AsyncContext is not copied from a wrapped ServerCall", e);
+            return null;
+        }
     }
 
     @Override
@@ -57,28 +75,16 @@ public class CopyAsyncContextInterceptor implements AroundInterceptor {
             AsyncContext asyncContext = getAsyncContext(args[0]);
 
             if (result instanceof AsyncContextAccessor) {
-                logger.info("set AsyncContext:{}", asyncContext);
+                if (isDebug) {
+                    logger.debug("set AsyncContext:{}", asyncContext);
+                }
                 ((AsyncContextAccessor) result)._$PINPOINT$_setAsyncContext(asyncContext);
             }
         }
     }
 
     AsyncContext getAsyncContext(Object object) {
-        Object target = object;
-        try {
-            int count = 0;
-            while (!(target instanceof ServerStreamGetter) && (target instanceof ForwardingServerCall)) {
-                Method delegateMethod = ForwardingServerCall.class.getDeclaredMethod("delegate");
-                delegateMethod.setAccessible(true);
-                target = delegateMethod.invoke(target);
-                if (count++ >= MAX_DELEGATE_CALLS) {
-                    return null;
-                }
-            }
-        } catch (Exception ignored) {
-            return null;
-        }
-
+        final Object target = unwrap(object);
         if (target instanceof ServerStreamGetter) {
             ServerStream serverStream = ((ServerStreamGetter) target)._$PINPOINT$_getServerStream();
             if (serverStream instanceof AsyncContextAccessor) {
@@ -86,5 +92,25 @@ public class CopyAsyncContextInterceptor implements AroundInterceptor {
             }
         }
         return null;
+    }
+
+    // Follows ForwardingServerCall.delegate() down to the ServerCall that holds the ServerStream.
+    private Object unwrap(Object object) {
+        if (DELEGATE == null) {
+            return object;
+        }
+        Object target = object;
+        try {
+            int count = 0;
+            while (!(target instanceof ServerStreamGetter) && (target instanceof ForwardingServerCall)) {
+                target = (ServerCall<?, ?>) DELEGATE.invokeExact((ForwardingServerCall<?, ?>) target);
+                if (count++ >= MAX_DELEGATE_CALLS) {
+                    return null;
+                }
+            }
+            return target;
+        } catch (Throwable ignored) {
+            return null;
+        }
     }
 }
