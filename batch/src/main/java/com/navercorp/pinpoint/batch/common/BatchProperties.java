@@ -23,6 +23,9 @@ import org.apache.logging.log4j.Logger;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+import java.util.Arrays;
+import java.util.List;
+
 /**
  * @author minwoo.jung<minwoo.jung@navercorp.com>
  */
@@ -93,6 +96,9 @@ public class BatchProperties {
 
     @Value("${job.cleanup.alarm.history.chunk-size:5000}")
     private int alarmHistoryCleanupChunkSize;
+
+    @Value("${batch.execution-context.allowed-classes:}")
+    private String[] executionContextAllowedClasses = new String[0];
 
     private static final int MINIMUM_CLEANUP_INACTIVE_AGENTS_DURATION_DAYS = 7;
 
@@ -203,6 +209,10 @@ public class BatchProperties {
         return alarmHistoryCleanupChunkSize;
     }
 
+    public List<String> getExecutionContextAllowedClasses() {
+        return List.of(executionContextAllowedClasses);
+    }
+
     @Override
     public String toString() {
         return "BatchProperties{" +
@@ -217,6 +227,7 @@ public class BatchProperties {
                 ", agentCountAllServicesEnable=" + agentCountAllServicesEnable +
                 ", agentCountServiceListLimit=" + agentCountServiceListLimit +
                 ", cleanupInactiveAgentsDurationDays=" + cleanupInactiveAgentsDurationDays +
+                ", executionContextAllowedClasses=" + Arrays.toString(executionContextAllowedClasses) +
                 '}';
     }
 }

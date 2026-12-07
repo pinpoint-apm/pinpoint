@@ -16,27 +16,39 @@
 
 package com.navercorp.pinpoint.batch.config;
 
+import com.navercorp.pinpoint.batch.common.BatchProperties;
 import org.springframework.batch.core.configuration.JobRegistry;
 import org.springframework.batch.core.configuration.support.JdbcDefaultBatchConfiguration;
 import org.springframework.batch.core.configuration.support.MapJobRegistry;
+import org.springframework.batch.core.repository.ExecutionContextSerializer;
+import org.springframework.batch.core.repository.dao.DefaultExecutionContextSerializer;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.transaction.PlatformTransactionManager;
 
 import javax.sql.DataSource;
+import java.io.ObjectInputFilter;
+import java.util.List;
 import java.util.Objects;
+import java.util.StringJoiner;
+import java.util.regex.Pattern;
 
 @Configuration
 public class MetaDataBatchConfiguration extends JdbcDefaultBatchConfiguration {
 
+    private static final Pattern CLASS_NAME = Pattern.compile("[A-Za-z_$][\\w$]*(\\.[A-Za-z_$][\\w$]*)*");
+
     private final DataSource metaDataDataSource;
     private final PlatformTransactionManager metaDataTransactionManager;
+    private final BatchProperties batchProperties;
 
     public MetaDataBatchConfiguration(@Qualifier("metaDataDataSource") DataSource metaDataDataSource,
-                                      @Qualifier("metaDataTransactionManager") PlatformTransactionManager metaDataTransactionManager) {
+                                      @Qualifier("metaDataTransactionManager") PlatformTransactionManager metaDataTransactionManager,
+                                      BatchProperties batchProperties) {
         this.metaDataDataSource = Objects.requireNonNull(metaDataDataSource, "metaDataDataSource");
         this.metaDataTransactionManager = Objects.requireNonNull(metaDataTransactionManager, "metaDataTransactionManager");
+        this.batchProperties = Objects.requireNonNull(batchProperties, "batchProperties");
     }
 
     @Override
@@ -47,6 +59,33 @@ public class MetaDataBatchConfiguration extends JdbcDefaultBatchConfiguration {
     @Override
     protected PlatformTransactionManager getTransactionManager() {
         return metaDataTransactionManager;
+    }
+
+    @Override
+    protected ExecutionContextSerializer getExecutionContextSerializer() {
+        return executionContextSerializer(batchProperties.getExecutionContextAllowedClasses());
+    }
+
+    static ExecutionContextSerializer executionContextSerializer(List<String> allowedClasses) {
+        final DefaultExecutionContextSerializer serializer = new DefaultExecutionContextSerializer();
+        serializer.setObjectInputFilter(ObjectInputFilter.Config.createFilter(serialFilterPattern(allowedClasses)));
+        return serializer;
+    }
+
+    static String serialFilterPattern(List<String> allowedClasses) {
+        final StringJoiner pattern = new StringJoiner(";");
+        for (String allowedClass : allowedClasses) {
+            final String className = allowedClass.trim();
+            if (className.isEmpty()) {
+                continue;
+            }
+            if (!CLASS_NAME.matcher(className).matches()) {
+                throw new IllegalArgumentException("batch.execution-context.allowed-classes must be class names: " + className);
+            }
+            pattern.add(className);
+        }
+        pattern.add(DefaultExecutionContextSerializer.DEFAULT_FILTER_PATTERN);
+        return pattern.toString();
     }
 
     /**
