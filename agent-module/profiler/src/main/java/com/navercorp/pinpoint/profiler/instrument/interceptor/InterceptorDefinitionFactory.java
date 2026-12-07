@@ -53,7 +53,7 @@ import java.util.Objects;
 public class InterceptorDefinitionFactory {
 
     private final Logger logger = LogManager.getLogger(this.getClass());
-    private final List<TypeHandler> detectHandlers;
+    private final TypeHandler[] detectHandlers;
 
     public InterceptorDefinitionFactory() {
         this.detectHandlers = register();
@@ -72,8 +72,8 @@ public class InterceptorDefinitionFactory {
     }
 
 
-    private List<TypeHandler> register() {
-        final List<TypeHandler> typeHandlerList = new ArrayList<TypeHandler>();
+    private TypeHandler[] register() {
+        final List<TypeHandler> typeHandlerList = new ArrayList<>();
 
         addTypeHandler(typeHandlerList, AroundInterceptor.class, InterceptorType.ARRAY_ARGS);
         addTypeHandler(typeHandlerList, AroundInterceptor0.class, InterceptorType.BASIC);
@@ -97,7 +97,7 @@ public class InterceptorDefinitionFactory {
         addTypeHandler(typeHandlerList, BlockStaticAroundInterceptor.class, InterceptorType.STATIC);
         addTypeHandler(typeHandlerList, BlockApiIdAwareAroundInterceptor.class, InterceptorType.API_ID_AWARE);
 
-        return typeHandlerList;
+        return typeHandlerList.toArray(new TypeHandler[0]);
     }
 
     private void addTypeHandler(List<TypeHandler> typeHandlerList, Class<? extends Interceptor> interceptorClazz, InterceptorType arrayArgs) {
