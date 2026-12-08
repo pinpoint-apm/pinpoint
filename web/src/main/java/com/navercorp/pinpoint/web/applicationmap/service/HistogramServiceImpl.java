@@ -91,19 +91,17 @@ public class HistogramServiceImpl implements HistogramService {
         Objects.requireNonNull(toApplication, "toApplication");
         Objects.requireNonNull(timeWindow, "range");
 
-        LinkDataDuplexMap linkDataDuplexMap;
         LinkDirection linkDirection = LinkDirection.OUT_LINK;
 
         LinkDataMapProcessor sourceApplicationFilter = new SourceApplicationFilter(toApplication);
         LinkDataMapProcessor destinationApplicationFilter = new DestinationApplicationFilter(fromApplication);
         LinkSelector linkSelector = linkSelectorFactory.createLinkSelector(LinkSelectorType.BIDIRECTIONAL, destinationApplicationFilter, LinkDataMapProcessor.NO_OP);
-        LinkDataDuplexMap linkDataDuplexMap1 = linkSelector.select(Collections.singletonList(toApplication), timeWindow, 1, 1);
+        LinkDataDuplexMap toLinkDataDuplexMap = linkSelector.select(Collections.singletonList(toApplication), timeWindow, 1, 1);
 
         LinkSelector linkSelector2 = linkSelectorFactory.createLinkSelector(LinkSelectorType.BIDIRECTIONAL, LinkDataMapProcessor.NO_OP, sourceApplicationFilter);
-        LinkDataDuplexMap linkDataDuplexMap2 = linkSelector2.select(Collections.singletonList(fromApplication), timeWindow, 1, 1);
+        LinkDataDuplexMap fromLinkDataDuplexMap = linkSelector2.select(Collections.singletonList(fromApplication), timeWindow, 1, 1);
 
-        linkDataDuplexMap1.addLinkDataDuplexMap(linkDataDuplexMap2);
-        linkDataDuplexMap = linkDataDuplexMap1;
+        LinkDataDuplexMap linkDataDuplexMap = LinkDataDuplexMap.merge(toLinkDataDuplexMap, fromLinkDataDuplexMap);
 
         NodeList nodeList = NodeListFactory.createNodeList(linkDataDuplexMap);
         Range range = timeWindow.getWindowRange();
