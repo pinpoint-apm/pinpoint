@@ -40,8 +40,12 @@ public class LinkDataDuplexMap {
     private final LinkDataMap inLinkDataMap;
 
     public LinkDataDuplexMap() {
-        this.outLinkDataMap = new LinkDataMap();
-        this.inLinkDataMap = new LinkDataMap();
+        this(new LinkDataMap(), new LinkDataMap());
+    }
+
+    public LinkDataDuplexMap(LinkDataMap outLinkDataMap, LinkDataMap inLinkDataMap) {
+        this.outLinkDataMap = Objects.requireNonNull(outLinkDataMap, "outLinkDataMap");
+        this.inLinkDataMap = Objects.requireNonNull(inLinkDataMap, "inLinkDataMap");
     }
 
     /**
