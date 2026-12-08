@@ -80,7 +80,8 @@ public class BidirectionalLinkSelector implements LinkSelector {
             linkSelectContext = linkSelectContext.advance();
             applications = filterNextApplications(nextApplications, linkSelectContext);
         }
-        return virtualLinkHandler.processVirtualLinks(linkDataDuplexMap, linkVisitChecker, timeWindow);
+        virtualLinkHandler.processVirtualLinks(linkDataDuplexMap, linkVisitChecker, timeWindow);
+        return linkDataDuplexMap;
     }
 
     // nothing is searched from the applications found at the last depth
