@@ -147,11 +147,39 @@ class ServiceRegistryServiceImplTest {
     }
 
     @Test
+    void requireService_found() {
+        when(serviceRegistryDao.selectServiceByName("shared-svc")).thenReturn(new ServiceEntity());
+
+        serviceRegistryService.requireService("shared-svc");
+
+        verify(serviceRegistryDao).selectServiceByName("shared-svc");
+    }
+
+    @Test
+    void requireService_notFound() {
+        assertThatThrownBy(() -> serviceRegistryService.requireService("no-svc"))
+                .isInstanceOf(ServiceNotFoundException.class);
+    }
+
+    @Test
+    void requireService_skipsDefault() {
+        serviceRegistryService.requireService(Service.DEFAULT.getServiceName());
+
+        verify(serviceRegistryDao, never()).selectServiceByName(any());
+    }
+
+    @Test
+    void requireService_rejectsTheOtherWellKnownServices() {
+        assertThatThrownBy(() -> serviceRegistryService.requireService(Service.ERROR.getServiceName()))
+                .isInstanceOf(ServiceNotFoundException.class);
+    }
+
+    @Test
     void deleteService_success() {
         ServiceEntity existing = new ServiceEntity();
         existing.setUid(300);
         existing.setName("to-delete");
-        when(serviceRegistryDao.selectServiceByNameForUpdate("to-delete")).thenReturn(existing);
+        when(serviceRegistryDao.selectServiceByName("to-delete")).thenReturn(existing);
 
         serviceRegistryService.deleteService("to-delete");
 
@@ -166,7 +194,7 @@ class ServiceRegistryServiceImplTest {
         ServiceEntity existing = new ServiceEntity();
         existing.setUid(300);
         existing.setName("to-delete");
-        when(serviceRegistryDao.selectServiceByNameForUpdate("to-delete")).thenReturn(existing);
+        when(serviceRegistryDao.selectServiceByName("to-delete")).thenReturn(existing);
 
         service.deleteService("to-delete");
 
@@ -183,7 +211,7 @@ class ServiceRegistryServiceImplTest {
         ServiceEntity existing = new ServiceEntity();
         existing.setUid(300);
         existing.setName("to-delete");
-        when(serviceRegistryDao.selectServiceByNameForUpdate("to-delete")).thenReturn(existing);
+        when(serviceRegistryDao.selectServiceByName("to-delete")).thenReturn(existing);
         doThrow(new IllegalStateException("cleanup failed")).when(listener).onServiceDelete(any());
 
         assertThatThrownBy(() -> service.deleteService("to-delete"))
@@ -194,7 +222,7 @@ class ServiceRegistryServiceImplTest {
 
     @Test
     void deleteService_notFound_silent() {
-        when(serviceRegistryDao.selectServiceByNameForUpdate("missing")).thenReturn(null);
+        when(serviceRegistryDao.selectServiceByName("missing")).thenReturn(null);
 
         serviceRegistryService.deleteService("missing");
 

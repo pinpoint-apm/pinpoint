@@ -39,6 +39,8 @@ import com.navercorp.pinpoint.alarm.vo.AlarmTemplate;
 import com.navercorp.pinpoint.alarm.vo.AlarmTemplateItem;
 import com.navercorp.pinpoint.alarm.dao.AlarmNotificationOutboxDao;
 import com.navercorp.pinpoint.alarm.sender.AlarmNotificationChannelConfigParser;
+import com.navercorp.pinpoint.service.service.ServiceNotFoundException;
+import com.navercorp.pinpoint.service.service.ServiceRegistryService;
 import com.navercorp.pinpoint.user.service.UserService;
 import org.mockito.Mockito;
 import org.mockito.stubbing.Answer;
@@ -67,6 +69,17 @@ abstract class AlarmServiceTestSupport {
     /** What a deployable installs. Immutable, so the tests can share one. */
     static final AlarmDataSourceRegistry DATA_SOURCE_REGISTRY =
             new AlarmDataSourceRegistry(List.of(new TestAlarmDataSource.Provider()));
+
+    /** A service the registry no longer has, as after a concurrent delete. */
+    static final String DELETED_SERVICE_NAME = "deleted-service";
+
+    /** Knows every service but {@link #DELETED_SERVICE_NAME}. */
+    static ServiceRegistryService serviceRegistry() {
+        ServiceRegistryService registry = Mockito.mock(ServiceRegistryService.class);
+        Mockito.doThrow(new ServiceNotFoundException(DELETED_SERVICE_NAME))
+                .when(registry).requireService(DELETED_SERVICE_NAME);
+        return registry;
+    }
 
     static final String APPLICATION_NAME = "test-app";
     static final AlarmApplication APPLICATION = new AlarmApplication(

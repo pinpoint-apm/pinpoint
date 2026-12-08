@@ -38,6 +38,7 @@ import com.navercorp.pinpoint.alarm.vo.AlarmState;
 import com.navercorp.pinpoint.alarm.vo.AlarmTemplate;
 import com.navercorp.pinpoint.alarm.vo.AlarmTemplateItem;
 import com.navercorp.pinpoint.common.server.util.json.JsonRuntimeException;
+import com.navercorp.pinpoint.service.service.ServiceRegistryService;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.springframework.stereotype.Service;
@@ -80,6 +81,7 @@ public class AlarmRuleService {
     private final AlarmRuleStamper ruleStamper;
     private final AlarmRuleDeleter ruleDeleter;
     private final AlarmChangeNoticeService notices;
+    private final ServiceRegistryService serviceRegistryService;
 
     public AlarmRuleService(AlarmRuleV2Dao ruleDao,
                             AlarmRuleLocalConfigDao localConfigDao,
@@ -94,7 +96,8 @@ public class AlarmRuleService {
                             AlarmConfigValidator configValidator,
                             AlarmRuleStamper ruleStamper,
                             AlarmRuleDeleter ruleDeleter,
-                            AlarmChangeNoticeService notices) {
+                            AlarmChangeNoticeService notices,
+                            ServiceRegistryService serviceRegistryService) {
         this.ruleDao = Objects.requireNonNull(ruleDao, "ruleDao");
         this.applicationResolver = Objects.requireNonNull(applicationResolver, "applicationResolver");
         this.localConfigDao = Objects.requireNonNull(localConfigDao, "localConfigDao");
@@ -109,6 +112,7 @@ public class AlarmRuleService {
         this.ruleStamper = Objects.requireNonNull(ruleStamper, "ruleStamper");
         this.ruleDeleter = Objects.requireNonNull(ruleDeleter, "ruleDeleter");
         this.notices = Objects.requireNonNull(notices, "notices");
+        this.serviceRegistryService = Objects.requireNonNull(serviceRegistryService, "serviceRegistryService");
     }
 
     // ---- Rule CRUD ----
@@ -116,6 +120,7 @@ public class AlarmRuleService {
     @Transactional(transactionManager = "transactionManager", rollbackFor = Exception.class)
     public AlarmRuleV2 createRule(AlarmRuleV2 rule) {
         AlarmOwnerships.verifyServiceName(rule.getServiceName());
+        serviceRegistryService.requireService(rule.getServiceName());
         verifyApplication(rule);
         rule.setConditions(AlarmConfigValidator.normalizeConditions(rule.getConditions()));
         locks.lockBundleHeadersOfItems(rule.getServiceName(), rule.getTemplateItemId());

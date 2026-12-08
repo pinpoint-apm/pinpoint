@@ -40,6 +40,7 @@ import com.navercorp.pinpoint.alarm.vo.AlarmState;
 import com.navercorp.pinpoint.alarm.sender.AlarmDeliveryPayload;
 import com.navercorp.pinpoint.alarm.vo.AlarmNotificationOutbox;
 import com.navercorp.pinpoint.common.server.util.json.JsonRuntimeException;
+import com.navercorp.pinpoint.service.service.ServiceNotFoundException;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.http.HttpStatus;
@@ -80,6 +81,17 @@ class AlarmRuleServiceTest extends AlarmServiceTestSupport {
 
         assertThrows(IllegalArgumentException.class, () -> service.createRule(rule));
         assertTrue(ruleDao.insertedRules.isEmpty());
+    }
+
+    @Test
+    void createRuleFailsWhenTheServiceIsGone() {
+        RecordingRuleDao ruleDao = new RecordingRuleDao(true).withTargetApplicationServiceName(DELETED_SERVICE_NAME);
+        AlarmRuleService service = newService(ruleDao, new RecordingChannelBindingDao(), mock(AlarmStateDao.class));
+        AlarmRuleV2 rule = validRule(null);
+        rule.setServiceName(DELETED_SERVICE_NAME);
+
+        assertThrows(ServiceNotFoundException.class, () -> service.createRule(rule));
+        assertEquals(0, ruleDao.insertedRules.size());
     }
 
     @Test
@@ -1002,7 +1014,8 @@ class AlarmRuleServiceTest extends AlarmServiceTestSupport {
                 new AlarmRuleStamper(ruleDao, stateDao),
                 new AlarmRuleDeleter(ruleDao, localConfigDao, channelBindingDao, historyDao,
                         outboxDao, stateDao),
-                notices(channelDao, channelBindingDao, outboxDao)
+                notices(channelDao, channelBindingDao, outboxDao),
+                serviceRegistry()
         );
     }
 
@@ -1075,7 +1088,8 @@ class AlarmRuleServiceTest extends AlarmServiceTestSupport {
                 new AlarmRuleStamper(ruleDao, stateDao),
                 new AlarmRuleDeleter(ruleDao, localConfigDao, channelBindingDao, historyDao,
                         outboxDao, stateDao),
-                notices(channelDao, channelBindingDao, outboxDao)
+                notices(channelDao, channelBindingDao, outboxDao),
+                serviceRegistry()
         );
     }
 

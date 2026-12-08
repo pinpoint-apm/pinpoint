@@ -16,5 +16,12 @@ public interface ServiceRegistryService {
 
     Service getService(int uid);
 
+    /**
+     * Checks that a service row has the name. DEFAULT has no row and always passes.
+     *
+     * @throws ServiceNotFoundException if the name is not DEFAULT and no service row has it
+     */
+    void requireService(String name);
+
     void deleteService(String name);
 }

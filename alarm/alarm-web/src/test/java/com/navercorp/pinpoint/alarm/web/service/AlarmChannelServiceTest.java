@@ -39,6 +39,7 @@ import com.navercorp.pinpoint.user.service.UserService;
 import org.springframework.beans.factory.ObjectProvider;
 import com.navercorp.pinpoint.user.vo.UserGroup;
 import com.navercorp.pinpoint.common.server.util.json.JsonRuntimeException;
+import com.navercorp.pinpoint.service.service.ServiceNotFoundException;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.http.HttpStatus;
@@ -131,6 +132,17 @@ class AlarmChannelServiceTest extends AlarmServiceTestSupport {
         ArgumentCaptor<AlarmNotificationOutbox> captor = ArgumentCaptor.forClass(AlarmNotificationOutbox.class);
         verify(outboxDao).insert(captor.capture());
         return captor.getValue();
+    }
+
+    @Test
+    void createChannelFailsWhenTheServiceIsGone() {
+        RecordingChannelDao channelDao = new RecordingChannelDao(0, 0);
+        AlarmChannelService service = newChannelService(channelDao);
+        AlarmNotificationChannel channel = webhookChannel(null, "https://hooks.example.com/alarm");
+        channel.setServiceName(DELETED_SERVICE_NAME);
+
+        assertThrows(ServiceNotFoundException.class, () -> service.createChannel(channel));
+        assertEquals(0, channelDao.insertedCount);
     }
 
     @Test
@@ -979,7 +991,8 @@ class AlarmChannelServiceTest extends AlarmServiceTestSupport {
                 new AlarmNotificationChannelConfigParser(new JsonMapper()),
                 new AlarmBundleLocks(ruleDao, templateDao, templateItemDao),
                 members,
-                notices(channelDao, channelBindingDao, outboxDao, localConfigDao)
+                notices(channelDao, channelBindingDao, outboxDao, localConfigDao),
+                serviceRegistry()
         );
     }
 

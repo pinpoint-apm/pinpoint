@@ -102,10 +102,21 @@ public class ServiceRegistryServiceImpl implements ServiceRegistryService {
     }
 
     @Override
+    public void requireService(String name) {
+        Objects.requireNonNull(name, "name");
+        if (Service.DEFAULT.getServiceName().equals(name)) {
+            return;
+        }
+        if (serviceRegistryDao.selectServiceByName(name) == null) {
+            throw new ServiceNotFoundException(name);
+        }
+    }
+
+    @Override
     @Transactional(rollbackFor = {Exception.class})
     public void deleteService(String name) {
         Objects.requireNonNull(name, "name");
-        ServiceEntity service = serviceRegistryDao.selectServiceByNameForUpdate(name);
+        ServiceEntity service = serviceRegistryDao.selectServiceByName(name);
         if (service == null) {
             return;
         }

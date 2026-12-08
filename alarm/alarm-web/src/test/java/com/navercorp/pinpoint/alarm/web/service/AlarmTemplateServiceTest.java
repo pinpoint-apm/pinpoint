@@ -37,6 +37,7 @@ import com.navercorp.pinpoint.alarm.vo.AlarmRuleV2;
 import com.navercorp.pinpoint.alarm.vo.AlarmSeverity;
 import com.navercorp.pinpoint.alarm.vo.AlarmTemplate;
 import com.navercorp.pinpoint.alarm.vo.AlarmTemplateItem;
+import com.navercorp.pinpoint.service.service.ServiceNotFoundException;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.http.HttpStatus;
@@ -79,6 +80,20 @@ class AlarmTemplateServiceTest extends AlarmServiceTestSupport {
         assertEquals(2, templateItemDao.insertedItems.size());
         assertTrue(templateItemDao.insertedItems.stream()
                 .allMatch(item -> Objects.equals(created.getId(), item.getTemplateId())));
+    }
+
+    @Test
+    void createTemplateFailsWhenTheServiceIsGone() {
+        RecordingTemplateDao templateDao = new RecordingTemplateDao();
+        RecordingTemplateItemDao templateItemDao = new RecordingTemplateItemDao();
+        AlarmTemplateService service = newTemplateService(new RecordingRuleDao(true), templateDao, templateItemDao,
+                new RecordingChannelBindingDao(), mock(AlarmStateDao.class));
+        AlarmTemplate template = template(null, DELETED_SERVICE_NAME);
+        template.setItems(List.of(itemRequest()));
+
+        assertThrows(ServiceNotFoundException.class, () -> service.createTemplate(template));
+        assertEquals(0, templateDao.insertedCount);
+        assertEquals(0, templateItemDao.insertedItems.size());
     }
 
     @Test
@@ -733,7 +748,8 @@ class AlarmTemplateServiceTest extends AlarmServiceTestSupport {
                 new AlarmRuleDeleter(ruleDao, mock(AlarmRuleLocalConfigDao.class), channelBindingDao,
                         historyDao, outboxDao, stateDao),
                 DATA_SOURCE_REGISTRY,
-                notices(channelDao, channelBindingDao, outboxDao)
+                notices(channelDao, channelBindingDao, outboxDao),
+                serviceRegistry()
         );
     }
 
