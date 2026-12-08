@@ -142,8 +142,10 @@ public class ServerMapHistogramController {
                 searchForm.isBidirectional(), searchForm.isWasOnly(), useStatisticsAgentState
         );
 
-        final List<Application> fromApplications = this.histogramService.getFromApplications(map);
-        final List<Application> toApplications = this.histogramService.getToApplications(map);
+        // target link: 'from' -> 'to' where 'to' is the main application
+        final List<Application> fromApplications = map.getTargetFromApplication();
+        // source link: 'from' -> 'to' where 'from' is the main application
+        final List<Application> toApplications = map.getSourceToApplication();
 
         return newNodeHistogramSummaryView(
                 application, timeWindow, fromApplications, toApplications,
@@ -190,7 +192,7 @@ public class ServerMapHistogramController {
         // To or From node is the original application
         List<Application> fromApplications;
         List<Application> toApplications;
-        if (this.histogramService.isToNode(map, nodeApplication)) {
+        if (map.hasTargetFromApplication(nodeApplication)) {
             fromApplications = Collections.emptyList();
             toApplications = List.of(application);
         } else {

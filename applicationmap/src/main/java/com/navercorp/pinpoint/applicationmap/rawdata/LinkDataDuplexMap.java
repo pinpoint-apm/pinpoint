@@ -69,6 +69,17 @@ public class LinkDataDuplexMap {
         return list;
     }
 
+    public boolean hasTargetFromApplication(Application application) {
+        Objects.requireNonNull(application, "application");
+
+        for (LinkData linkData : targetLinkDataMap.getLinkDataList()) {
+            if (linkData.getFromApplication().equals(application)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public Collection<LinkData> getTargetLinkDataList() {
         return targetLinkDataMap.getLinkDataList();
     }

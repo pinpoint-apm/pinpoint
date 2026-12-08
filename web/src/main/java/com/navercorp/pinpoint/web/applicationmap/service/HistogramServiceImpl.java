@@ -33,8 +33,6 @@ import com.navercorp.pinpoint.web.applicationmap.map.processor.SourceApplication
 import com.navercorp.pinpoint.web.applicationmap.nodes.Node;
 import com.navercorp.pinpoint.web.applicationmap.nodes.NodeList;
 import com.navercorp.pinpoint.web.applicationmap.nodes.NodeListFactory;
-import com.navercorp.pinpoint.applicationmap.rawdata.LinkData;
-import com.navercorp.pinpoint.applicationmap.rawdata.LinkDataMap;
 import com.navercorp.pinpoint.common.server.bo.Application;
 import com.navercorp.pinpoint.web.vo.SearchOption;
 import org.apache.logging.log4j.LogManager;
@@ -43,7 +41,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.StopWatch;
 
 import java.util.Collections;
-import java.util.List;
 import java.util.Objects;
 
 /**
@@ -125,42 +122,4 @@ public class HistogramServiceImpl implements HistogramService {
         Link emptyLink = new Link(direction, fromNode, toNode, range);
         return new LinkHistogramSummary(emptyLink);
     }
-
-    @Override
-    public List<Application> getFromApplications(LinkDataDuplexMap linkDataDuplexMap) {
-        Objects.requireNonNull(linkDataDuplexMap, "linkDataDuplexMap");
-
-        // Get the 'from' applications from the target link data map
-        // In the target link, 'from' -> 'to' where 'to' Application is the main application,
-        // so we get the 'from' applications from the target link data map.
-        return linkDataDuplexMap.getTargetFromApplication();
-    }
-
-    @Override
-    public List<Application> getToApplications(LinkDataDuplexMap linkDataDuplexMap) {
-        Objects.requireNonNull(linkDataDuplexMap, "linkDataDuplexMap");
-
-        // Get the 'to' applications from the source link data map
-        // In the source link, 'from' -> 'to' where 'from' Application is the main application,
-        // so we get the 'to' applications from the source link data map.
-        return linkDataDuplexMap.getSourceToApplication();
-    }
-
-    @Override
-    public boolean isToNode(
-            LinkDataDuplexMap linkDataDuplexMap, Application nodeApplication
-    ) {
-        Objects.requireNonNull(linkDataDuplexMap, "linkDataDuplexMap");
-        Objects.requireNonNull(nodeApplication, "nodeApplication");
-
-        LinkDataMap targetLinkDataMap = linkDataDuplexMap.getTargetLinkDataMap();
-        for (LinkData linkData : targetLinkDataMap.getLinkDataList()) {
-            if (linkData.getFromApplication().equals(nodeApplication)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-
 }

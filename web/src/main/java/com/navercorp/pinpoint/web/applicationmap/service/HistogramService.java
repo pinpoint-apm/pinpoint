@@ -20,15 +20,10 @@ import com.navercorp.pinpoint.common.timeseries.window.TimeWindow;
 import com.navercorp.pinpoint.web.applicationmap.link.LinkHistogramSummary;
 import com.navercorp.pinpoint.common.server.bo.Application;
 
-import java.util.List;
-
 /**
  * @author intr3p1d
  */
 public interface HistogramService {
     LinkDataDuplexMap selectLinkDataDuplexMap(MapServiceOption option);
     LinkHistogramSummary selectLinkHistogramData(Application fromApplication, Application toApplication, TimeWindow range);
-    List<Application> getFromApplications(LinkDataDuplexMap linkDataDuplexMap);
-    List<Application> getToApplications(LinkDataDuplexMap linkDataDuplexMap);
-    boolean isToNode(LinkDataDuplexMap linkDataDuplexMap, Application nodeApplication);
 }
