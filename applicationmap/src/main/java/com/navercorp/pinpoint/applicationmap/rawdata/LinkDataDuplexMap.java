@@ -44,6 +44,18 @@ public class LinkDataDuplexMap {
         this.inLinkDataMap = new LinkDataMap();
     }
 
+    /**
+     * creates a new map that holds the link data of both maps. the given maps are not modified
+     */
+    public static LinkDataDuplexMap merge(LinkDataDuplexMap first, LinkDataDuplexMap second) {
+        Objects.requireNonNull(first, "first");
+        Objects.requireNonNull(second, "second");
+
+        LinkDataDuplexMap merged = new LinkDataDuplexMap();
+        merged.addLinkDataDuplexMap(first);
+        merged.addLinkDataDuplexMap(second);
+        return merged;
+    }
 
     public LinkDataMap getOutLinkDataMap() {
         return outLinkDataMap;
