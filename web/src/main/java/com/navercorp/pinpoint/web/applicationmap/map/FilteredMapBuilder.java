@@ -71,7 +71,8 @@ public class FilteredMapBuilder {
 
     private final TimeWindow timeWindow;
 
-    private final LinkDataDuplexMap linkDataDuplexMap;
+    private final LinkDataMap outLinkDataMap;
+    private final LinkDataMap inLinkDataMap;
 
     private final ResponseHistograms.Builder responseHistogramsBuilder;
 
@@ -88,7 +89,8 @@ public class FilteredMapBuilder {
         this.registry = Objects.requireNonNull(registry, "registry");
 
         this.timeWindow = Objects.requireNonNull(timeWindow, "timeWindow");
-        this.linkDataDuplexMap = new LinkDataDuplexMap();
+        this.outLinkDataMap = new LinkDataMap();
+        this.inLinkDataMap = new LinkDataMap();
         this.responseHistogramsBuilder = new ResponseHistograms.Builder(timeWindow);
         this.dotExtractor = new DotExtractor();
     }
@@ -207,11 +209,9 @@ public class FilteredMapBuilder {
         final long timestamp = timeWindow.refineTimestamp(downstream.getCollectorAcceptTime());
         final short slotTime = getHistogramSlotTime(downstream, dst.getServiceType());
 
-        final LinkDataMap source = linkDataDuplexMap.getOutLinkDataMap();
-        source.addLinkData(src, upstream.getAgentId(), dst, downstream.getAgentId(),
+        outLinkDataMap.addLinkData(src, upstream.getAgentId(), dst, downstream.getAgentId(),
                 timestamp, slotTime, 1);
-        final LinkDataMap target = linkDataDuplexMap.getInLinkDataMap();
-        target.addLinkData(src, upstream.getAgentId(), dst, downstream.getAgentId(),
+        inLinkDataMap.addLinkData(src, upstream.getAgentId(), dst, downstream.getAgentId(),
                 timestamp, slotTime, 1);
     }
 
@@ -239,21 +239,18 @@ public class FilteredMapBuilder {
                 if (logger.isTraceEnabled()) {
                     logger.trace("span user:{} {} -> span:{} {}", parentApplication, span.getAgentId(), spanApplication, span.getAgentId());
                 }
-                final LinkDataMap outLinkData = linkDataDuplexMap.getOutLinkDataMap();
-                addLinkData(outLinkData, span, parentApplication, spanApplication);
+                addLinkData(outLinkDataMap, span, parentApplication, spanApplication);
 
                 if (logger.isTraceEnabled()) {
                     logger.trace("span target user:{} {} -> span:{} {}", parentApplication, span.getAgentId(), spanApplication, span.getAgentId());
                 }
                 // Inbound data
-                final LinkDataMap inLinkDataMap = linkDataDuplexMap.getInLinkDataMap();
                 addLinkData(inLinkDataMap, span, parentApplication, spanApplication);
             } else {
                 // Inbound data
                 if (logger.isTraceEnabled()) {
                     logger.trace("span target parent:{} {} -> span:{} {}", parentApplication, span.getAgentId(), spanApplication, span.getAgentId());
                 }
-                final LinkDataMap inLinkDataMap = linkDataDuplexMap.getInLinkDataMap();
                 addLinkData(inLinkDataMap, span, parentApplication, spanApplication);
             }
 
@@ -426,8 +423,6 @@ public class FilteredMapBuilder {
         /*
          * add span event statistics
          */
-        LinkDataMap outLinkDataMap = linkDataDuplexMap.getOutLinkDataMap();
-
         SpanAcceptor acceptor = new SpanReader(Collections.singletonList(span));
         acceptor.accept(new SpanVisitor() {
             @Override
@@ -491,6 +486,7 @@ public class FilteredMapBuilder {
 
     public FilteredMap build() {
         ResponseHistograms responseHistograms = responseHistogramsBuilder.build();
+        LinkDataDuplexMap linkDataDuplexMap = new LinkDataDuplexMap(outLinkDataMap, inLinkDataMap);
         return new FilteredMap(linkDataDuplexMap, responseHistograms, dotExtractor);
     }
 
