@@ -19,7 +19,7 @@ package com.navercorp.pinpoint.web.applicationmap.appender.server.datasource;
 import com.navercorp.pinpoint.common.server.bo.SimpleAgentKey;
 import com.navercorp.pinpoint.common.timeseries.time.Range;
 import com.navercorp.pinpoint.web.applicationmap.nodes.Node;
-import com.navercorp.pinpoint.web.applicationmap.nodes.ServerBuilder;
+import com.navercorp.pinpoint.web.applicationmap.nodes.AgentServerBuilder;
 import com.navercorp.pinpoint.web.applicationmap.nodes.ServerGroupList;
 import com.navercorp.pinpoint.web.service.AgentInfoService;
 import com.navercorp.pinpoint.web.service.AgentListV2Service;
@@ -32,10 +32,8 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.springframework.util.CollectionUtils;
 
-import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
-import java.util.Set;
 
 /**
  * @author HyunGil Jeong
@@ -74,7 +72,7 @@ public class AgentInfoServerGroupListDataSource implements ServerGroupListDataSo
                 .toList();
         List<AgentInfo> agentInfoList = agentInfoService.getAgentInfos(simpleAgentKeys);
 
-        Set<AgentAndStatus> agentAndStatusSet = new HashSet<>();
+        AgentServerBuilder builder = new AgentServerBuilder();
         for (int i = 0; i < agentIdEntries.size(); i++) {
             AgentInfo agentInfo = agentInfoList.get(i);
             if (agentInfo == null) {
@@ -82,12 +80,8 @@ public class AgentInfoServerGroupListDataSource implements ServerGroupListDataSo
             }
             AgentIdEntry entry = agentIdEntries.get(i);
             AgentStatus agentStatus = new AgentStatus(entry.getAgentId(), entry.getCurrentState(), entry.getCurrentStateTimestamp());
-            agentAndStatusSet.add(new AgentAndStatus(agentInfo, agentStatus));
+            builder.addAgentInfo(new AgentAndStatus(agentInfo, agentStatus));
         }
-        logger.debug("add agentAndStatusSet {} : {}", application, agentAndStatusSet);
-
-        ServerBuilder builder = new ServerBuilder();
-        builder.addAgentInfo(agentAndStatusSet);
         return builder.build();
     }
 }

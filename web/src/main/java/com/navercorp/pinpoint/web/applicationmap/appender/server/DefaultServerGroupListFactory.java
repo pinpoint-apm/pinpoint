@@ -20,7 +20,7 @@ import com.navercorp.pinpoint.applicationmap.rawdata.LinkDataDuplexMap;
 import com.navercorp.pinpoint.common.timeseries.time.Range;
 import com.navercorp.pinpoint.web.applicationmap.appender.server.datasource.ServerGroupListDataSource;
 import com.navercorp.pinpoint.web.applicationmap.nodes.Node;
-import com.navercorp.pinpoint.web.applicationmap.nodes.ServerBuilder;
+import com.navercorp.pinpoint.web.applicationmap.nodes.CallHistogramServerBuilder;
 import com.navercorp.pinpoint.web.applicationmap.nodes.ServerGroupList;
 import com.navercorp.pinpoint.applicationmap.rawdata.LinkData;
 import com.navercorp.pinpoint.common.server.bo.Application;
@@ -46,7 +46,7 @@ public class DefaultServerGroupListFactory implements ServerGroupListFactory {
     @Override
     public ServerGroupList createTerminalNodeInstanceList(Node terminalNode, LinkDataDuplexMap linkDataDuplexMap) {
         // extract information about the terminal node
-        ServerBuilder builder = new ServerBuilder();
+        CallHistogramServerBuilder builder = new CallHistogramServerBuilder();
         for (LinkData linkData : linkDataDuplexMap.getOutLinkDataList()) {
             Application toApplication = linkData.getToApplication();
             if (terminalNode.getApplication().equals(toApplication)) {
@@ -58,12 +58,12 @@ public class DefaultServerGroupListFactory implements ServerGroupListFactory {
 
     @Override
     public ServerGroupList createQueueNodeInstanceList(Node queueNode, LinkDataDuplexMap linkDataDuplexMap) {
-        return createEmptyNodeInstanceList();
+        return ServerGroupList.empty();
     }
 
     @Override
     public ServerGroupList createUserNodeInstanceList() {
-        return createEmptyNodeInstanceList();
+        return ServerGroupList.empty();
     }
 
     @Override

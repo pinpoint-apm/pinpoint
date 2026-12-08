@@ -22,7 +22,7 @@ import com.navercorp.pinpoint.common.server.uid.ServiceUid;
 import com.navercorp.pinpoint.common.trace.ServiceType;
 import com.navercorp.pinpoint.loader.service.ServiceTypeRegistryService;
 import com.navercorp.pinpoint.service.service.ServiceModelResolver;
-import com.navercorp.pinpoint.web.applicationmap.nodes.ServerBuilder;
+import com.navercorp.pinpoint.web.applicationmap.nodes.AgentServerBuilder;
 import com.navercorp.pinpoint.web.applicationmap.nodes.ServerGroupList;
 import com.navercorp.pinpoint.web.applicationmap.nodes.ServerInstance;
 import com.navercorp.pinpoint.web.vo.agent.AgentAndStatus;
@@ -48,10 +48,9 @@ public class ServerGroupListTest {
         AgentAndStatus agentInfo1 = createAgentInfo("agentId1", "testHost");
         AgentAndStatus agentInfo2 = createAgentInfo("agentId2", "testHost");
 
-        Set<AgentAndStatus> agentInfoSet = Set.of(agentInfo1, agentInfo2);
-
-        ServerBuilder builder = new ServerBuilder();
-        builder.addAgentInfo(agentInfoSet);
+        AgentServerBuilder builder = new AgentServerBuilder();
+        builder.addAgentInfo(agentInfo1);
+        builder.addAgentInfo(agentInfo2);
         ServerGroupList serverGroupList = builder.build();
         List<String> agentIdList = serverGroupList.getAgentIdList();
 
