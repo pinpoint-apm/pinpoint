@@ -83,7 +83,7 @@ public class ScatterData {
     public int getDotSize() {
         int totalDotSize = 0;
 
-        for (DotGroups dotGroups : scatterData.values()) {
+        for (DotGroups dotGroups : scatterData) {
             Collection<DotGroup> dotGroupList = dotGroups.getDotGroupMap().values();
             for (DotGroup dotGroup : dotGroupList) {
                 totalDotSize += dotGroup.getDotSize();

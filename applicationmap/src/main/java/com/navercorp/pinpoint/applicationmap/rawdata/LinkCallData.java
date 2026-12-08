@@ -111,7 +111,7 @@ public class LinkCallData {
 
     public long getTotalCount() {
         long totalCount = 0;
-        for (TimeHistogram timeHistogram : targetHistogramTimeMap.values()) {
+        for (TimeHistogram timeHistogram : targetHistogramTimeMap) {
             totalCount += timeHistogram.getTotalCount();
         }
         return totalCount;

@@ -89,8 +89,8 @@ public class SpanAsyncEventMap {
     }
 
     private void sort() {
-        for (MutableIntObjectMap<List<Align>> subMap : map.values()) {
-            for (List<Align> alignList : subMap.values()) {
+        for (MutableIntObjectMap<List<Align>> subMap : map) {
+            for (List<Align> alignList : subMap) {
                 alignList.sort(AlignComparator.INSTANCE);
             }
         }
@@ -98,8 +98,8 @@ public class SpanAsyncEventMap {
 
     private int calculateSize() {
         int size = 0;
-        for (MutableIntObjectMap<List<Align>> asyncSpanChunkBoMap : map.values()) {
-            for (List<Align> alignList : asyncSpanChunkBoMap.values()) {
+        for (MutableIntObjectMap<List<Align>> asyncSpanChunkBoMap : map) {
+            for (List<Align> alignList : asyncSpanChunkBoMap) {
                 size += alignList.size();
             }
         }
