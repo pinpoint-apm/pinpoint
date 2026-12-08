@@ -60,7 +60,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.regex.Pattern;
@@ -142,10 +141,8 @@ public class ServerMapHistogramController {
                 searchForm.isBidirectional(), searchForm.isWasOnly(), useStatisticsAgentState
         );
 
-        // target link: 'from' -> 'to' where 'to' is the main application
-        final List<Application> fromApplications = map.getTargetFromApplication();
-        // source link: 'from' -> 'to' where 'from' is the main application
-        final List<Application> toApplications = map.getSourceToApplication();
+        final List<Application> fromApplications = map.getInLinkFromApplications();
+        final List<Application> toApplications = map.getOutLinkToApplications();
 
         return newNodeHistogramSummaryView(
                 application, timeWindow, fromApplications, toApplications,
@@ -192,12 +189,12 @@ public class ServerMapHistogramController {
         // To or From node is the original application
         List<Application> fromApplications;
         List<Application> toApplications;
-        if (map.hasTargetFromApplication(nodeApplication)) {
-            fromApplications = Collections.emptyList();
+        if (map.hasInLinkFrom(nodeApplication)) {
+            fromApplications = List.of();
             toApplications = List.of(application);
         } else {
             fromApplications = List.of(application);
-            toApplications = Collections.emptyList();
+            toApplications = List.of();
         }
 
         return newNodeHistogramSummaryView(

@@ -122,21 +122,21 @@ public class FilteredMapBuilderTest {
 
         // Then
         LinkDataDuplexMap linkDataDuplexMap = filteredMap.getLinkDataDuplexMap();
-        LinkDataMap sourceLinkDataMap = linkDataDuplexMap.getSourceLinkDataMap();
-        assertSourceLinkData(sourceLinkDataMap,
+        LinkDataMap outLinkDataMap = linkDataDuplexMap.getOutLinkDataMap();
+        assertOutLinkData(outLinkDataMap,
                 newUserNode("ROOT_APP"), registry.findServiceType(TestTraceUtils.USER_TYPE_CODE),
                 "ROOT_APP", registry.findServiceType(TestTraceUtils.TEST_STAND_ALONE_TYPE_CODE));
-        assertSourceLinkData(sourceLinkDataMap,
+        assertOutLinkData(outLinkDataMap,
                 "ROOT_APP", registry.findServiceType(TestTraceUtils.TEST_STAND_ALONE_TYPE_CODE),
                 "www.foo.com/bar", registry.findServiceType(TestTraceUtils.RPC_TYPE_CODE));
-        assertSourceLinkData(sourceLinkDataMap,
+        assertOutLinkData(outLinkDataMap,
                 "APP_A", registry.findServiceType(TestTraceUtils.TEST_STAND_ALONE_TYPE_CODE),
                 "CacheName", registry.findServiceType(TestTraceUtils.CACHE_TYPE_CODE));
-        LinkDataMap targetLinkDataMap = linkDataDuplexMap.getTargetLinkDataMap();
-        assertTargetLinkData(targetLinkDataMap,
+        LinkDataMap inLinkDataMap = linkDataDuplexMap.getInLinkDataMap();
+        assertInLinkData(inLinkDataMap,
                 newUserNode("ROOT_APP"), registry.findServiceType(TestTraceUtils.USER_TYPE_CODE),
                 "ROOT_APP", registry.findServiceType(TestTraceUtils.TEST_STAND_ALONE_TYPE_CODE));
-        assertTargetLinkData(targetLinkDataMap,
+        assertInLinkData(inLinkDataMap,
                 "ROOT_APP", registry.findServiceType(TestTraceUtils.TEST_STAND_ALONE_TYPE_CODE),
                 "APP_A", registry.findServiceType(TestTraceUtils.TEST_STAND_ALONE_TYPE_CODE));
 
@@ -156,18 +156,18 @@ public class FilteredMapBuilderTest {
         return UserNodeUtils.newUserNodeName(nodeName, TestTraceUtils.TEST_STAND_ALONE_TYPE);
     }
 
-    private void assertSourceLinkData(LinkDataMap sourceLinkDataMap, String fromApplicationName, ServiceType fromServiceType, String toApplicationName, ServiceType toServiceType) {
+    private void assertOutLinkData(LinkDataMap outLinkDataMap, String fromApplicationName, ServiceType fromServiceType, String toApplicationName, ServiceType toServiceType) {
         LinkKey linkKey = LinkKey.of(fromApplicationName, fromServiceType, toApplicationName, toServiceType);
-        LinkData sourceLinkData = sourceLinkDataMap.getLinkData(linkKey);
-        String assertMessage = String.format("%s[%s] to %s[%s] source link data does not exist", fromApplicationName, fromServiceType.getName(), toApplicationName, toServiceType.getName());
-        Assertions.assertNotNull(sourceLinkData, assertMessage);
+        LinkData outLinkData = outLinkDataMap.getLinkData(linkKey);
+        String assertMessage = String.format("%s[%s] to %s[%s] out link data does not exist", fromApplicationName, fromServiceType.getName(), toApplicationName, toServiceType.getName());
+        Assertions.assertNotNull(outLinkData, assertMessage);
     }
 
-    private void assertTargetLinkData(LinkDataMap targetLinkDataMap, String fromApplicationName, ServiceType fromServiceType, String toApplicationName, ServiceType toServiceType) {
+    private void assertInLinkData(LinkDataMap inLinkDataMap, String fromApplicationName, ServiceType fromServiceType, String toApplicationName, ServiceType toServiceType) {
         LinkKey linkKey = LinkKey.of(fromApplicationName, fromServiceType, toApplicationName, toServiceType);
-        LinkData targetLinkData = targetLinkDataMap.getLinkData(linkKey);
-        String assertMessage = String.format("%s[%s] from %s[%s] target link data does not exist", toApplicationName, toServiceType.getName(), fromApplicationName, fromServiceType.getName());
-        Assertions.assertNotNull(targetLinkData, assertMessage);
+        LinkData inLinkData = inLinkDataMap.getLinkData(linkKey);
+        String assertMessage = String.format("%s[%s] from %s[%s] in link data does not exist", toApplicationName, toServiceType.getName(), fromApplicationName, fromServiceType.getName());
+        Assertions.assertNotNull(inLinkData, assertMessage);
     }
 
     // =======================================================================
@@ -218,9 +218,9 @@ public class FilteredMapBuilderTest {
     private void assertOtelLinkData(FilteredMap filteredMap) {
         LinkDataDuplexMap linkDataDuplexMap = filteredMap.getLinkDataDuplexMap();
         LinkKey linkKey = LinkKey.of("APP_UP", ServiceType.OPENTELEMETRY_SERVER, "APP_DOWN", ServiceType.OPENTELEMETRY_SERVER);
-        Assertions.assertNotNull(linkDataDuplexMap.getSourceLinkDataMap().getLinkData(linkKey),
+        Assertions.assertNotNull(linkDataDuplexMap.getOutLinkDataMap().getLinkData(linkKey),
                 "APP_UP -> APP_DOWN OTel link source data does not exist");
-        Assertions.assertNotNull(linkDataDuplexMap.getTargetLinkDataMap().getLinkData(linkKey),
+        Assertions.assertNotNull(linkDataDuplexMap.getInLinkDataMap().getLinkData(linkKey),
                 "APP_UP -> APP_DOWN OTel link target data does not exist");
     }
 

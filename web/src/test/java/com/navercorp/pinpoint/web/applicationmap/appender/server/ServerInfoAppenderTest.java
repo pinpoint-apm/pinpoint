@@ -171,7 +171,7 @@ public class ServerInfoAppenderTest {
                 "wasAgent", ServiceType.TEST_STAND_ALONE,
                 "terminalNodeAddress", terminalType,
                 System.currentTimeMillis(), terminalType.getHistogramSchema().getNormalSlot().getSlotTime(), 1);
-        linkDataDuplexMap.addSourceLinkData(linkData);
+        linkDataDuplexMap.addOutLinkData(linkData);
         // When
         serverInfoAppender.appendServerInfo(range, nodeList, linkDataDuplexMap, timeoutMillis);
         // Then
@@ -199,7 +199,7 @@ public class ServerInfoAppenderTest {
                 "wasAgent", ServiceType.TEST_STAND_ALONE,
                 "terminalNodeAddress2", terminalType,
                 System.currentTimeMillis(), terminalType.getHistogramSchema().getNormalSlot().getSlotTime(), 1);
-        linkDataDuplexMap.addSourceLinkData(linkData);
+        linkDataDuplexMap.addOutLinkData(linkData);
         // When
         serverInfoAppender.appendServerInfo(range, nodeList, linkDataDuplexMap, timeoutMillis);
         // Then

@@ -816,18 +816,18 @@ public class ResponseTimeHistogramServiceImplTest {
         Assertions.assertThat(linkHistogramSummary.getHistogram().getTotalCount()).isEqualTo(10);
     }
 
-    // out search rows go to the source half, in search rows to the target half
+    // out search rows go to the out link half, in search rows to the in link half
     private LinkSelector createLinkSelector(List<LinkKey> outLinkKeys, List<LinkKey> inLinkKeys, long timestamp) {
         return (sourceApplications, timeWindow, outSearchDepth, inSearchDepth) -> {
             LinkDataDuplexMap linkDataDuplexMap = new LinkDataDuplexMap();
             if (outSearchDepth > 0) {
                 for (LinkKey linkKey : outLinkKeys) {
-                    linkDataDuplexMap.addSourceLinkData(createLinkData(linkKey.getFrom(), linkKey.getTo(), timestamp));
+                    linkDataDuplexMap.addOutLinkData(createLinkData(linkKey.getFrom(), linkKey.getTo(), timestamp));
                 }
             }
             if (inSearchDepth > 0) {
                 for (LinkKey linkKey : inLinkKeys) {
-                    linkDataDuplexMap.addTargetLinkData(createLinkData(linkKey.getFrom(), linkKey.getTo(), timestamp));
+                    linkDataDuplexMap.addInLinkData(createLinkData(linkKey.getFrom(), linkKey.getTo(), timestamp));
                 }
             }
             return linkDataDuplexMap;
@@ -844,7 +844,7 @@ public class ResponseTimeHistogramServiceImplTest {
 
                 LinkDataDuplexMap linkDataDuplexMap = new LinkDataDuplexMap();
                 for (LinkKey linkKey : linkKeys) {
-                    linkDataDuplexMap.addSourceLinkData(createLinkData(linkKey.getFrom(), linkKey.getTo(), timestamp));
+                    linkDataDuplexMap.addOutLinkData(createLinkData(linkKey.getFrom(), linkKey.getTo(), timestamp));
                 }
                 return linkDataDuplexMap;
             }
@@ -861,7 +861,7 @@ public class ResponseTimeHistogramServiceImplTest {
 
                 LinkDataDuplexMap linkDataDuplexMap = new LinkDataDuplexMap();
                 for (LinkKey linkKey : linkKeys) {
-                    linkDataDuplexMap.addTargetLinkData(createLinkData(linkKey.getFrom(), linkKey.getTo(), timestamp));
+                    linkDataDuplexMap.addInLinkData(createLinkData(linkKey.getFrom(), linkKey.getTo(), timestamp));
                 }
                 return linkDataDuplexMap;
             }

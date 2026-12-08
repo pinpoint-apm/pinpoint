@@ -29,22 +29,28 @@ import java.util.Objects;
  */
 public class LinkDataDuplexMap {
 
-    private final LinkDataMap sourceLinkDataMap;
+    /**
+     * out links: the result of the out search, 'from' is the searched application
+     */
+    private final LinkDataMap outLinkDataMap;
 
-    private final LinkDataMap targetLinkDataMap;
+    /**
+     * in links: the result of the in search, 'to' is the searched application
+     */
+    private final LinkDataMap inLinkDataMap;
 
     public LinkDataDuplexMap() {
-        this.sourceLinkDataMap = new LinkDataMap();
-        this.targetLinkDataMap = new LinkDataMap();
+        this.outLinkDataMap = new LinkDataMap();
+        this.inLinkDataMap = new LinkDataMap();
     }
 
 
-    public LinkDataMap getSourceLinkDataMap() {
-        return sourceLinkDataMap;
+    public LinkDataMap getOutLinkDataMap() {
+        return outLinkDataMap;
     }
 
-    public List<Application> getSourceToApplication() {
-        Collection<LinkData> linkDataList = sourceLinkDataMap.getLinkDataList();
+    public List<Application> getOutLinkToApplications() {
+        Collection<LinkData> linkDataList = outLinkDataMap.getLinkDataList();
         List<Application> list = new ArrayList<>(linkDataList.size());
         for (LinkData linkData : linkDataList) {
             list.add(linkData.getToApplication());
@@ -52,16 +58,16 @@ public class LinkDataDuplexMap {
         return list;
     }
 
-    public Collection<LinkData> getSourceLinkDataList() {
-        return sourceLinkDataMap.getLinkDataList();
+    public Collection<LinkData> getOutLinkDataList() {
+        return outLinkDataMap.getLinkDataList();
     }
 
-    public LinkDataMap getTargetLinkDataMap() {
-        return targetLinkDataMap;
+    public LinkDataMap getInLinkDataMap() {
+        return inLinkDataMap;
     }
 
-    public List<Application> getTargetFromApplication() {
-        Collection<LinkData> linkDataList = targetLinkDataMap.getLinkDataList();
+    public List<Application> getInLinkFromApplications() {
+        Collection<LinkData> linkDataList = inLinkDataMap.getLinkDataList();
         List<Application> list = new ArrayList<>(linkDataList.size());
         for (LinkData linkData : linkDataList) {
             list.add(linkData.getFromApplication());
@@ -69,10 +75,10 @@ public class LinkDataDuplexMap {
         return list;
     }
 
-    public boolean hasTargetFromApplication(Application application) {
+    public boolean hasInLinkFrom(Application application) {
         Objects.requireNonNull(application, "application");
 
-        for (LinkData linkData : targetLinkDataMap.getLinkDataList()) {
+        for (LinkData linkData : inLinkDataMap.getLinkDataList()) {
             if (linkData.getFromApplication().equals(application)) {
                 return true;
             }
@@ -80,61 +86,61 @@ public class LinkDataDuplexMap {
         return false;
     }
 
-    public Collection<LinkData> getTargetLinkDataList() {
-        return targetLinkDataMap.getLinkDataList();
+    public Collection<LinkData> getInLinkDataList() {
+        return inLinkDataMap.getLinkDataList();
     }
 
 
     public void addLinkDataDuplexMap(LinkDataDuplexMap linkDataDuplexMap) {
         Objects.requireNonNull(linkDataDuplexMap, "linkDataDuplexMap");
 
-        for (LinkData copyLinkData : linkDataDuplexMap.sourceLinkDataMap.getLinkDataList()) {
-            addSourceLinkData(copyLinkData);
+        for (LinkData copyLinkData : linkDataDuplexMap.outLinkDataMap.getLinkDataList()) {
+            addOutLinkData(copyLinkData);
         }
-        for (LinkData copyLinkData : linkDataDuplexMap.targetLinkDataMap.getLinkDataList()) {
-            addTargetLinkData(copyLinkData);
+        for (LinkData copyLinkData : linkDataDuplexMap.inLinkDataMap.getLinkDataList()) {
+            addInLinkData(copyLinkData);
         }
     }
 
-    public void addSourceLinkData(LinkData copyLinkData) {
+    public void addOutLinkData(LinkData copyLinkData) {
         Objects.requireNonNull(copyLinkData, "copyLinkData");
 
-        sourceLinkDataMap.addLinkData(copyLinkData);
+        outLinkDataMap.addLinkData(copyLinkData);
     }
 
 
-    public void addTargetLinkData(LinkData copyLinkData) {
+    public void addInLinkData(LinkData copyLinkData) {
         Objects.requireNonNull(copyLinkData, "copyLinkData");
-        targetLinkDataMap.addLinkData(copyLinkData);
+        inLinkDataMap.addLinkData(copyLinkData);
     }
 
 
     public int size() {
-        return sourceLinkDataMap.size() + targetLinkDataMap.size();
+        return outLinkDataMap.size() + inLinkDataMap.size();
     }
 
 
-    public LinkData getSourceLinkData(LinkKey findLinkKey) {
+    public LinkData getOutLinkData(LinkKey findLinkKey) {
         Objects.requireNonNull(findLinkKey, "findLinkKey");
 
-        return sourceLinkDataMap.getLinkData(findLinkKey);
+        return outLinkDataMap.getLinkData(findLinkKey);
     }
 
-    public LinkData getTargetLinkData(LinkKey findLinkKey) {
+    public LinkData getInLinkData(LinkKey findLinkKey) {
         Objects.requireNonNull(findLinkKey, "findLinkKey");
 
-        return targetLinkDataMap.getLinkData(findLinkKey);
+        return inLinkDataMap.getLinkData(findLinkKey);
     }
 
     public long getTotalCount() {
-        return this.sourceLinkDataMap.getTotalCount() + this.targetLinkDataMap.getTotalCount();
+        return this.outLinkDataMap.getTotalCount() + this.inLinkDataMap.getTotalCount();
     }
 
     @Override
     public String toString() {
         return "LinkDataDuplexMap{" +
-                "sourceLinkDataMap=" + sourceLinkDataMap +
-                ", targetLinkDataMap=" + targetLinkDataMap +
+                "outLinkDataMap=" + outLinkDataMap +
+                ", inLinkDataMap=" + inLinkDataMap +
                 '}';
     }
 }

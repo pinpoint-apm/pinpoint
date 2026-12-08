@@ -66,7 +66,7 @@ public class DefaultApplicationMapCreator implements ApplicationMapCreator {
             final LinkDataMap processedOutLinkDataMap = outLinkDataMapProcessor.processLinkDataMap(LinkDirection.OUT_LINK, outLinkDataMap, timeWindow);
             logger.debug("Processed {} node={} count:{} {}", LinkDirection.OUT_LINK, application, processedOutLinkDataMap.size(), processedOutLinkDataMap);
             for (LinkData outLinkData : processedOutLinkDataMap.getLinkDataList()) {
-                searchResult.addSourceLinkData(outLinkData);
+                searchResult.addOutLinkData(outLinkData);
                 final Application toApplication = outLinkData.getToApplication();
                 // skip if nextApplication is a terminal or an unknown cloud
                 final ServiceType toServiceType = toApplication.getServiceType();
@@ -84,7 +84,7 @@ public class DefaultApplicationMapCreator implements ApplicationMapCreator {
             final LinkDataMap processedInLinkDataMap = inLinkDataMapProcessor.processLinkDataMap(LinkDirection.IN_LINK, inLinkDataMap, timeWindow);
             logger.debug("Processed {} node={} count:{} {}", LinkDirection.IN_LINK, application, processedInLinkDataMap.size(), processedInLinkDataMap);
             for (LinkData inLinkData : processedInLinkDataMap.getLinkDataList()) {
-                searchResult.addTargetLinkData(inLinkData);
+                searchResult.addInLinkData(inLinkData);
                 final Application fromApplication = inLinkData.getFromApplication();
                 linkSelectContext.addNextApplication(fromApplication);
             }

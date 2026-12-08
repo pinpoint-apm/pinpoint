@@ -134,8 +134,8 @@ public abstract class LinkSelectorTestBase {
         assertThat(listCalls).noneMatch(applications -> applications.contains(APP_E));
 
         verify(linkDataMapService, never()).selectOutLinkDataMap(eq(APP_C), any(TimeWindow.class));
-        assertThat(linkData.getSourceLinkData(new LinkKey(APP_B, APP_D))).isNotNull();
-        assertThat(linkData.getSourceLinkData(new LinkKey(APP_C, APP_E))).isNull();
+        assertThat(linkData.getOutLinkData(new LinkKey(APP_B, APP_D))).isNotNull();
+        assertThat(linkData.getOutLinkData(new LinkKey(APP_C, APP_E))).isNull();
     }
 
     @Test
@@ -160,8 +160,8 @@ public abstract class LinkSelectorTestBase {
 
         // APP_B and APP_C are never searched, so they are not checked
         assertThat(filter.getListCalls()).containsExactly(List.of(APP_A));
-        assertThat(linkData.getSourceLinkData(new LinkKey(APP_A, APP_B))).isNotNull();
-        assertThat(linkData.getSourceLinkData(new LinkKey(APP_A, APP_C))).isNotNull();
+        assertThat(linkData.getOutLinkData(new LinkKey(APP_A, APP_B))).isNotNull();
+        assertThat(linkData.getOutLinkData(new LinkKey(APP_A, APP_C))).isNotNull();
     }
 
     private static class RecordingServerMapDataFilter implements ServerMapDataFilter {
@@ -261,10 +261,10 @@ public abstract class LinkSelectorTestBase {
         assertEquals(1, linkData.size());
         assertEquals(callCount_A_B, linkData.getTotalCount());
 
-        assertThat(linkData.getSourceLinkDataList()).hasSize(1);
-        assertEquals(callCount_A_B, linkData.getSourceLinkDataMap().getTotalCount());
+        assertThat(linkData.getOutLinkDataList()).hasSize(1);
+        assertEquals(callCount_A_B, linkData.getOutLinkDataMap().getTotalCount());
 
-        assertThat(linkData.getTargetLinkDataList()).isEmpty();
+        assertThat(linkData.getInLinkDataList()).isEmpty();
     }
 
     @Test
@@ -293,10 +293,10 @@ public abstract class LinkSelectorTestBase {
         assertEquals(linkData.size(), numTargets);
         assertEquals(linkData.getTotalCount(), numTargets * callCount_A_APP);
 
-        assertThat(linkData.getSourceLinkDataList()).hasSize(numTargets);
-        assertEquals(linkData.getSourceLinkDataMap().getTotalCount(), numTargets * callCount_A_APP);
+        assertThat(linkData.getOutLinkDataList()).hasSize(numTargets);
+        assertEquals(linkData.getOutLinkDataMap().getTotalCount(), numTargets * callCount_A_APP);
 
-        assertThat(linkData.getTargetLinkDataList()).isEmpty();
+        assertThat(linkData.getInLinkDataList()).isEmpty();
     }
 
     @Test
@@ -331,11 +331,11 @@ public abstract class LinkSelectorTestBase {
         assertEquals(1, linkData.size());
         assertEquals(callCount_A_B, linkData.getTotalCount());
 
-        assertThat(linkData.getSourceLinkDataList()).hasSize(1);
-        assertEquals(callCount_A_B, linkData.getSourceLinkDataMap().getTotalCount());
+        assertThat(linkData.getOutLinkDataList()).hasSize(1);
+        assertEquals(callCount_A_B, linkData.getOutLinkDataMap().getTotalCount());
         assertSource_Target_TotalCount("APP_A->APP_B", linkData, new LinkKey(APP_A, APP_B), callCount_A_B);
 
-        assertThat(linkData.getTargetLinkDataList()).isEmpty();
+        assertThat(linkData.getInLinkDataList()).isEmpty();
 
         // depth 2
         LinkSelector linkSelector2 = linkSelectorFactory.createLinkSelector(getLinkSelectorType());
@@ -378,12 +378,12 @@ public abstract class LinkSelectorTestBase {
         assertEquals(1, linkData.size());
         assertEquals(callCount_A_B, linkData.getTotalCount());
 
-        assertThat(linkData.getSourceLinkDataList()).hasSize(1);
-        assertEquals(callCount_A_B, linkData.getSourceLinkDataMap().getTotalCount());
+        assertThat(linkData.getOutLinkDataList()).hasSize(1);
+        assertEquals(callCount_A_B, linkData.getOutLinkDataMap().getTotalCount());
 
-        assertThat(linkData.getTargetLinkDataList()).isEmpty();
+        assertThat(linkData.getInLinkDataList()).isEmpty();
 
-        LinkData linkData_A_B = linkData.getSourceLinkData(new LinkKey(APP_A, APP_B));
+        LinkData linkData_A_B = linkData.getOutLinkData(new LinkKey(APP_A, APP_B));
         assertEquals(callCount_A_B, linkData_A_B.getTotalCount());
 
         List<LinkCallData> callDatas = List.copyOf(linkData_A_B.getLinkCallDataMap().getLinkDataList());
@@ -415,10 +415,10 @@ public abstract class LinkSelectorTestBase {
         assertEquals(linkData.size(), 1);
         assertEquals(linkData.getTotalCount(), callCount_A_B);
 
-        assertThat(linkData.getSourceLinkDataList()).isEmpty();
+        assertThat(linkData.getOutLinkDataList()).isEmpty();
 
-        assertThat(linkData.getTargetLinkDataList()).hasSize(1);
-        assertEquals(linkData.getTargetLinkDataMap().getTotalCount(), callCount_A_B);
+        assertThat(linkData.getInLinkDataList()).hasSize(1);
+        assertEquals(linkData.getInLinkDataMap().getTotalCount(), callCount_A_B);
     }
 
     @Test
@@ -454,9 +454,9 @@ public abstract class LinkSelectorTestBase {
         assertEquals(1, linkData.size());
         assertEquals(callCount_B_C, linkData.getTotalCount());
 
-        assertThat(linkData.getSourceLinkDataList()).isEmpty();
+        assertThat(linkData.getOutLinkDataList()).isEmpty();
 
-        assertThat(linkData.getTargetLinkDataList()).hasSize(1);
+        assertThat(linkData.getInLinkDataList()).hasSize(1);
         assertEquals(callCount_B_C, linkData.getTotalCount());
 
         // depth 2
@@ -515,8 +515,8 @@ public abstract class LinkSelectorTestBase {
         LinkDataDuplexMap linkData = linkSelector.select(List.of(APP_A), timeWindow, 1, 1);
 
         // Then
-        LinkData linkData_A_B = linkData.getSourceLinkData(new LinkKey(APP_A, APP_B));
-        LinkData linkData_A_C = linkData.getSourceLinkData(new LinkKey(APP_A, APP_C));
+        LinkData linkData_A_B = linkData.getOutLinkData(new LinkKey(APP_A, APP_B));
+        LinkData linkData_A_C = linkData.getOutLinkData(new LinkKey(APP_A, APP_C));
         assertEquals(callCount_A_B, linkData_A_B.getTotalCount());
         assertEquals(callCount_A_C, linkData_A_C.getTotalCount());
 
@@ -676,30 +676,30 @@ public abstract class LinkSelectorTestBase {
         LinkDataDuplexMap linkData = linkSelector.select(List.of(APP_A), timeWindow, 2, 1);
 
         // Then
-        LinkData linkData_A_B = linkData.getSourceLinkData(new LinkKey(APP_A, APP_B));
-        LinkData linkData_A_C = linkData.getSourceLinkData(new LinkKey(APP_A, APP_C));
+        LinkData linkData_A_B = linkData.getOutLinkData(new LinkKey(APP_A, APP_B));
+        LinkData linkData_A_C = linkData.getOutLinkData(new LinkKey(APP_A, APP_C));
         assertEquals(callCount_A_B, linkData_A_B.getTotalCount());
         assertEquals(callCount_A_C, linkData_A_C.getTotalCount());
-        LinkData linkData_B_D = linkData.getSourceLinkData(new LinkKey(APP_B, APP_D));
+        LinkData linkData_B_D = linkData.getOutLinkData(new LinkKey(APP_B, APP_D));
         assertEquals(callCount_B_D, linkData_B_D.getTotalCount());
-        LinkData linkData_C_D = linkData.getSourceLinkData(new LinkKey(APP_C, APP_D));
+        LinkData linkData_C_D = linkData.getOutLinkData(new LinkKey(APP_C, APP_D));
         assertEquals(callCount_C_D, linkData_C_D.getTotalCount());
 
-        LinkData targetLinkData_A_B = linkData.getTargetLinkData(new LinkKey(APP_A, APP_B));
-        LinkData targetLinkData_A_C = linkData.getTargetLinkData(new LinkKey(APP_A, APP_C));
-        assertEquals(callCount_A_B, targetLinkData_A_B.getTotalCount());
-        assertEquals(callCount_A_C, targetLinkData_A_C.getTotalCount());
+        LinkData inLinkData_A_B = linkData.getInLinkData(new LinkKey(APP_A, APP_B));
+        LinkData inLinkData_A_C = linkData.getInLinkData(new LinkKey(APP_A, APP_C));
+        assertEquals(callCount_A_B, inLinkData_A_B.getTotalCount());
+        assertEquals(callCount_A_C, inLinkData_A_C.getTotalCount());
     }
 
     private void assertTarget_Source_TotalCount(String message, LinkDataDuplexMap linkData, LinkKey linkKey, long count) {
-        LinkData sourceLinkData = linkData.getTargetLinkData(linkKey);
-        long totalCount = sourceLinkData.getTotalCount();
+        LinkData inLinkData = linkData.getInLinkData(linkKey);
+        long totalCount = inLinkData.getTotalCount();
         assertEquals(totalCount, count, message);
     }
 
     private void assertSource_Target_TotalCount(String message, LinkDataDuplexMap linkData, LinkKey linkKey, long count) {
-        LinkData sourceLinkData = linkData.getSourceLinkData(linkKey);
-        long totalCount = sourceLinkData.getTotalCount();
+        LinkData outLinkData = linkData.getOutLinkData(linkKey);
+        long totalCount = outLinkData.getTotalCount();
         assertEquals(totalCount, count, message);
     }
 }

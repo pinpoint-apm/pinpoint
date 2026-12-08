@@ -75,69 +75,69 @@ public class ApplicationMapBuilderTestHelper {
         }
         LinkDataDuplexMap linkDataDuplexMap = new LinkDataDuplexMap();
         for (int i = 0; i < calleeDepth - 1; i++) {
-            LinkData targetLinkData = createTargetLinkData(i);
-            linkDataDuplexMap.addTargetLinkData(targetLinkData);
+            LinkData inLinkData = createInLinkData(i);
+            linkDataDuplexMap.addInLinkData(inLinkData);
         }
-        linkDataDuplexMap.addTargetLinkData(createUserTargetLinkData(calleeDepth - 1));
+        linkDataDuplexMap.addInLinkData(createUserTargetLinkData(calleeDepth - 1));
 
-        linkDataDuplexMap.addSourceLinkData(createTerminalSourceLinkData(0));
+        linkDataDuplexMap.addOutLinkData(createTerminalSourceLinkData(0));
 
         for (int i = 0; i < callerDepth - 1; i++) {
-            LinkData sourceLinkData = createSourceLinkData(i);
-            linkDataDuplexMap.addSourceLinkData(sourceLinkData);
+            LinkData outLinkData = createOutLinkData(i);
+            linkDataDuplexMap.addOutLinkData(outLinkData);
         }
-        linkDataDuplexMap.addSourceLinkData(createUnknownSourceLinkData(callerDepth - 1));
+        linkDataDuplexMap.addOutLinkData(createUnknownSourceLinkData(callerDepth - 1));
         return linkDataDuplexMap;
     }
 
-    public static LinkData createTargetLinkData(int depth) {
+    public static LinkData createInLinkData(int depth) {
         int fromDepth = (depth + 1) * -1;
         int toDepth = depth * -1;
         Application fromApplication = createApplicationFromDepth(fromDepth);
         Application toApplication = createApplicationFromDepth(toDepth);
-        LinkData targetLinkData = new LinkData(fromApplication, toApplication);
-        targetLinkData.addLinkData(
+        LinkData inLinkData = new LinkData(fromApplication, toApplication);
+        inLinkData.addLinkData(
                 fromApplication.getApplicationName(), WAS_TYPE,
                 createAgentIdFromDepth(toDepth), WAS_TYPE,
                 System.currentTimeMillis(), WAS_TYPE.getHistogramSchema().getNormalSlot().getSlotTime(), 1);
-        return targetLinkData;
+        return inLinkData;
     }
 
     public static LinkData createUserTargetLinkData(int depth) {
         int toDepth = depth * -1;
         Application toApplication = createApplicationFromDepth(toDepth);
         Application fromApplication = createUserApplication(toApplication);
-        LinkData targetLinkData = new LinkData(fromApplication, toApplication);
-        targetLinkData.addLinkData(
+        LinkData inLinkData = new LinkData(fromApplication, toApplication);
+        inLinkData.addLinkData(
                 fromApplication.getApplicationName(), USER_TYPE,
                 createAgentIdFromDepth(toDepth), WAS_TYPE,
                 System.currentTimeMillis(), WAS_TYPE.getHistogramSchema().getNormalSlot().getSlotTime(), 1);
-        return targetLinkData;
+        return inLinkData;
     }
 
-    public static LinkData createSourceLinkData(int depth) {
+    public static LinkData createOutLinkData(int depth) {
         int fromDepth = depth;
         int toDepth = depth + 1;
         Application fromApplication = createApplicationFromDepth(fromDepth);
         Application toApplication = createApplicationFromDepth(toDepth);
-        LinkData sourceLinkData = new LinkData(fromApplication, toApplication);
-        sourceLinkData.addLinkData(
+        LinkData outLinkData = new LinkData(fromApplication, toApplication);
+        outLinkData.addLinkData(
                 createAgentIdFromDepth(fromDepth), WAS_TYPE,
                 createHostnameFromDepth(toDepth), RPC_TYPE,
                 System.currentTimeMillis(), RPC_TYPE.getHistogramSchema().getNormalSlot().getSlotTime(), 1);
-        return sourceLinkData;
+        return outLinkData;
     }
 
     public static LinkData createTerminalSourceLinkData(int depth) {
         int fromDepth = depth;
         Application fromApplication = createApplicationFromDepth(fromDepth);
         Application toApplication = createTerminalApplication(fromApplication);
-        LinkData sourceLinkData = new LinkData(fromApplication, toApplication);
-        sourceLinkData.addLinkData(
+        LinkData outLinkData = new LinkData(fromApplication, toApplication);
+        outLinkData.addLinkData(
                 createAgentIdFromDepth(fromDepth), WAS_TYPE,
                 createIpFromDepth(fromDepth), TERMINAL_TYPE,
                 System.currentTimeMillis(), TERMINAL_TYPE.getHistogramSchema().getNormalSlot().getSlotTime(), 1);
-        return sourceLinkData;
+        return outLinkData;
     }
 
     public static LinkData createUnknownSourceLinkData(int depth) {
@@ -145,12 +145,12 @@ public class ApplicationMapBuilderTestHelper {
         int toDepth = depth + 1;
         Application fromApplication = createApplicationFromDepth(fromDepth);
         Application toApplication = createUnknownApplication(fromApplication);
-        LinkData sourceLinkData = new LinkData(fromApplication, toApplication);
-        sourceLinkData.addLinkData(
+        LinkData outLinkData = new LinkData(fromApplication, toApplication);
+        outLinkData.addLinkData(
                 createAgentIdFromDepth(fromDepth), WAS_TYPE,
                 createHostnameFromDepth(toDepth), RPC_TYPE,
                 System.currentTimeMillis(), RPC_TYPE.getHistogramSchema().getNormalSlot().getSlotTime(), 1);
-        return sourceLinkData;
+        return outLinkData;
     }
 
     public static Application createApplicationFromDepth(int depth) {

@@ -47,7 +47,7 @@ public class DefaultServerGroupListFactory implements ServerGroupListFactory {
     public ServerGroupList createTerminalNodeInstanceList(Node terminalNode, LinkDataDuplexMap linkDataDuplexMap) {
         // extract information about the terminal node
         ServerBuilder builder = new ServerBuilder();
-        for (LinkData linkData : linkDataDuplexMap.getSourceLinkDataList()) {
+        for (LinkData linkData : linkDataDuplexMap.getOutLinkDataList()) {
             Application toApplication = linkData.getToApplication();
             if (terminalNode.getApplication().equals(toApplication)) {
                 builder.addCallHistogramList(linkData.getTargetList());

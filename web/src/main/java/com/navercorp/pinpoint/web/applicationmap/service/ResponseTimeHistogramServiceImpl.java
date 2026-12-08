@@ -290,21 +290,21 @@ public class ResponseTimeHistogramServiceImpl implements ResponseTimeHistogramSe
         return new LinkHistogramSummary(selectInLink(fromApplication, toApplication, timeWindow));
     }
 
-    // out search rows are stored in the source half of LinkDataDuplexMap. LinkListFactory still tags them IN_LINK
+    // out search rows are stored in the out link half of LinkDataDuplexMap. LinkListFactory still adds them to Link.inLink
     private Link selectOutLink(Application fromApplication, Application toApplication, TimeWindow timeWindow) {
         LinkSelector linkSelector = linkSelectorFactory.createLinkSelector(LinkSelectorType.UNIDIRECTIONAL);
         LinkDataDuplexMap linkDataDuplexMap = linkSelector.select(Collections.singletonList(fromApplication), timeWindow, 1, 0);
 
-        LinkData linkData = findLinkData(linkDataDuplexMap.getSourceLinkDataMap(), fromApplication, toApplication);
+        LinkData linkData = findLinkData(linkDataDuplexMap.getOutLinkDataMap(), fromApplication, toApplication);
         return createLink(LinkDirection.OUT_LINK, linkData, fromApplication, toApplication, timeWindow.getWindowRange());
     }
 
-    // in search rows are stored in the target half of LinkDataDuplexMap
+    // in search rows are stored in the in link half of LinkDataDuplexMap
     private Link selectInLink(Application fromApplication, Application toApplication, TimeWindow timeWindow) {
         LinkSelector linkSelector = linkSelectorFactory.createLinkSelector(LinkSelectorType.UNIDIRECTIONAL);
         LinkDataDuplexMap linkDataDuplexMap = linkSelector.select(Collections.singletonList(toApplication), timeWindow, 0, 1);
 
-        LinkData linkData = findLinkData(linkDataDuplexMap.getTargetLinkDataMap(), fromApplication, toApplication);
+        LinkData linkData = findLinkData(linkDataDuplexMap.getInLinkDataMap(), fromApplication, toApplication);
         return createLink(LinkDirection.IN_LINK, linkData, fromApplication, toApplication, timeWindow.getWindowRange());
     }
 

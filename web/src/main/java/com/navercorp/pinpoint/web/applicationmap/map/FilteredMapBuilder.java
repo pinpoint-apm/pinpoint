@@ -207,10 +207,10 @@ public class FilteredMapBuilder {
         final long timestamp = timeWindow.refineTimestamp(downstream.getCollectorAcceptTime());
         final short slotTime = getHistogramSlotTime(downstream, dst.getServiceType());
 
-        final LinkDataMap source = linkDataDuplexMap.getSourceLinkDataMap();
+        final LinkDataMap source = linkDataDuplexMap.getOutLinkDataMap();
         source.addLinkData(src, upstream.getAgentId(), dst, downstream.getAgentId(),
                 timestamp, slotTime, 1);
-        final LinkDataMap target = linkDataDuplexMap.getTargetLinkDataMap();
+        final LinkDataMap target = linkDataDuplexMap.getInLinkDataMap();
         target.addLinkData(src, upstream.getAgentId(), dst, downstream.getAgentId(),
                 timestamp, slotTime, 1);
     }
@@ -239,22 +239,22 @@ public class FilteredMapBuilder {
                 if (logger.isTraceEnabled()) {
                     logger.trace("span user:{} {} -> span:{} {}", parentApplication, span.getAgentId(), spanApplication, span.getAgentId());
                 }
-                final LinkDataMap sourceLinkData = linkDataDuplexMap.getSourceLinkDataMap();
-                addLinkData(sourceLinkData, span, parentApplication, spanApplication);
+                final LinkDataMap outLinkData = linkDataDuplexMap.getOutLinkDataMap();
+                addLinkData(outLinkData, span, parentApplication, spanApplication);
 
                 if (logger.isTraceEnabled()) {
                     logger.trace("span target user:{} {} -> span:{} {}", parentApplication, span.getAgentId(), spanApplication, span.getAgentId());
                 }
                 // Inbound data
-                final LinkDataMap targetLinkDataMap = linkDataDuplexMap.getTargetLinkDataMap();
-                addLinkData(targetLinkDataMap, span, parentApplication, spanApplication);
+                final LinkDataMap inLinkDataMap = linkDataDuplexMap.getInLinkDataMap();
+                addLinkData(inLinkDataMap, span, parentApplication, spanApplication);
             } else {
                 // Inbound data
                 if (logger.isTraceEnabled()) {
                     logger.trace("span target parent:{} {} -> span:{} {}", parentApplication, span.getAgentId(), spanApplication, span.getAgentId());
                 }
-                final LinkDataMap targetLinkDataMap = linkDataDuplexMap.getTargetLinkDataMap();
-                addLinkData(targetLinkDataMap, span, parentApplication, spanApplication);
+                final LinkDataMap inLinkDataMap = linkDataDuplexMap.getInLinkDataMap();
+                addLinkData(inLinkDataMap, span, parentApplication, spanApplication);
             }
 
             addDot(span, spanApplication);
@@ -426,21 +426,21 @@ public class FilteredMapBuilder {
         /*
          * add span event statistics
          */
-        LinkDataMap sourceLinkDataMap = linkDataDuplexMap.getSourceLinkDataMap();
+        LinkDataMap outLinkDataMap = linkDataDuplexMap.getOutLinkDataMap();
 
         SpanAcceptor acceptor = new SpanReader(Collections.singletonList(span));
         acceptor.accept(new SpanVisitor() {
             @Override
             public boolean visit(BasicSpan basicSpan, SpanEventBo spanEventBo) {
                 if (basicSpan instanceof SpanBo spanBo) {
-                    addNode(spanBo, transactionSpanMap, srcApplication, sourceLinkDataMap, spanEventBo);
+                    addNode(spanBo, transactionSpanMap, srcApplication, outLinkDataMap, spanEventBo);
                 }
                 return SpanVisitor.REJECT;
             }
         });
     }
 
-    private void addNode(SpanBo span, MultiValueMap<Long, SpanBo> transactionSpanMap, Application srcApplication, LinkDataMap sourceLinkDataMap, SpanEventBo spanEvent) {
+    private void addNode(SpanBo span, MultiValueMap<Long, SpanBo> transactionSpanMap, Application srcApplication, LinkDataMap outLinkDataMap, SpanEventBo spanEvent) {
         ServiceType destServiceType = registry.findServiceType(spanEvent.getServiceType());
         final Service service = srcApplication.getService();
 
@@ -486,7 +486,7 @@ public class FilteredMapBuilder {
         }
         // endPoint may be null
         final String destinationAgentId = Objects.toString(spanEvent.getEndPoint(), destApplication.getApplicationName());
-        sourceLinkDataMap.addLinkData(srcApplication, span.getAgentId(), destApplication, destinationAgentId, spanEventTimeStamp, slotTime, 1);
+        outLinkDataMap.addLinkData(srcApplication, span.getAgentId(), destApplication, destinationAgentId, spanEventTimeStamp, slotTime, 1);
     }
 
     public FilteredMap build() {
