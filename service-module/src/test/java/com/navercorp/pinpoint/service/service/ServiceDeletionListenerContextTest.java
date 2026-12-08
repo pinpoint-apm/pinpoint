@@ -49,7 +49,7 @@ class ServiceDeletionListenerContextTest {
             ServiceEntity entity = new ServiceEntity();
             entity.setUid(7);
             entity.setName("svc");
-            when(dao.selectServiceByNameForUpdate("svc")).thenReturn(entity);
+            when(dao.selectServiceByName("svc")).thenReturn(entity);
 
             context.getBean(ServiceRegistryService.class).deleteService("svc");
 

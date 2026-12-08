@@ -29,6 +29,7 @@ import com.navercorp.pinpoint.alarm.vo.AlarmNotificationChannel;
 import com.navercorp.pinpoint.alarm.vo.AlarmRuleChannel;
 import com.navercorp.pinpoint.alarm.vo.AlarmRuleV2;
 import com.navercorp.pinpoint.alarm.vo.AlarmTemplate;
+import com.navercorp.pinpoint.service.service.ServiceRegistryService;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -60,6 +61,7 @@ public class AlarmChannelService {
     private final AlarmBundleLocks locks;
     private final UserGroupMembershipValidator membershipValidator;
     private final AlarmChangeNoticeService notices;
+    private final ServiceRegistryService serviceRegistryService;
 
     public AlarmChannelService(AlarmNotificationChannelDao channelDao,
                                AlarmChannelBindingDao channelBindingDao,
@@ -67,7 +69,8 @@ public class AlarmChannelService {
                                AlarmNotificationChannelConfigParser channelConfigParser,
                                AlarmBundleLocks locks,
                                UserGroupMembershipValidator membershipValidator,
-                               AlarmChangeNoticeService notices) {
+                               AlarmChangeNoticeService notices,
+                               ServiceRegistryService serviceRegistryService) {
         this.channelDao = Objects.requireNonNull(channelDao, "channelDao");
         this.channelBindingDao = Objects.requireNonNull(channelBindingDao, "channelBindingDao");
         this.ruleDao = Objects.requireNonNull(ruleDao, "ruleDao");
@@ -75,6 +78,7 @@ public class AlarmChannelService {
         this.locks = Objects.requireNonNull(locks, "locks");
         this.membershipValidator = Objects.requireNonNull(membershipValidator, "membershipValidator");
         this.notices = Objects.requireNonNull(notices, "notices");
+        this.serviceRegistryService = Objects.requireNonNull(serviceRegistryService, "serviceRegistryService");
     }
 
     // ---- Channel CRUD ----
@@ -90,6 +94,7 @@ public class AlarmChannelService {
         validateChannelDestination(channel);
         validateChannelMembership(channel);
         parseConfig(channel);
+        serviceRegistryService.requireService(channel.getServiceName());
         channelDao.insert(channel);
         return channel;
     }

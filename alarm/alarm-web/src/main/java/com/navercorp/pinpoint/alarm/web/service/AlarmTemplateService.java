@@ -25,6 +25,7 @@ import com.navercorp.pinpoint.alarm.vo.AlarmApplication;
 import com.navercorp.pinpoint.alarm.vo.AlarmRuleV2;
 import com.navercorp.pinpoint.alarm.vo.AlarmTemplate;
 import com.navercorp.pinpoint.alarm.vo.AlarmTemplateItem;
+import com.navercorp.pinpoint.service.service.ServiceRegistryService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -59,6 +60,7 @@ public class AlarmTemplateService {
     private final AlarmRuleDeleter ruleDeleter;
     private final AlarmDataSourceRegistry dataSourceRegistry;
     private final AlarmChangeNoticeService notices;
+    private final ServiceRegistryService serviceRegistryService;
 
     public AlarmTemplateService(AlarmRuleV2Dao ruleDao,
                                 AlarmTemplateDao templateDao,
@@ -69,7 +71,8 @@ public class AlarmTemplateService {
                                 AlarmRuleStamper ruleStamper,
                                 AlarmRuleDeleter ruleDeleter,
                                 AlarmDataSourceRegistry dataSourceRegistry,
-                                AlarmChangeNoticeService notices) {
+                                AlarmChangeNoticeService notices,
+                                ServiceRegistryService serviceRegistryService) {
         this.ruleDao = Objects.requireNonNull(ruleDao, "ruleDao");
         this.templateDao = Objects.requireNonNull(templateDao, "templateDao");
         this.templateItemDao = Objects.requireNonNull(templateItemDao, "templateItemDao");
@@ -80,6 +83,7 @@ public class AlarmTemplateService {
         this.ruleDeleter = Objects.requireNonNull(ruleDeleter, "ruleDeleter");
         this.dataSourceRegistry = Objects.requireNonNull(dataSourceRegistry, "dataSourceRegistry");
         this.notices = Objects.requireNonNull(notices, "notices");
+        this.serviceRegistryService = Objects.requireNonNull(serviceRegistryService, "serviceRegistryService");
     }
 
     @Transactional(transactionManager = "transactionManager", rollbackFor = Exception.class)
@@ -90,6 +94,7 @@ public class AlarmTemplateService {
             configValidator.prepareItem(item);
         }
         configValidator.requireOneCategory(items);
+        serviceRegistryService.requireService(template.getServiceName());
         templateDao.insert(template);
         for (AlarmTemplateItem item : items) {
             // Copy-from flows may carry source item ids; a create always mints new rows.

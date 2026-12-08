@@ -26,6 +26,7 @@ import com.navercorp.pinpoint.common.server.dao.ApplicationDao;
 import com.navercorp.pinpoint.mybatis.DefaultMyBatisConfigurationCustomizer;
 import com.navercorp.pinpoint.mybatis.MyBatisConfigurationCustomizer;
 import com.navercorp.pinpoint.service.service.ServiceModelResolver;
+import com.navercorp.pinpoint.service.service.ServiceRegistryService;
 import com.navercorp.pinpoint.user.config.UserConfigProperties;
 import com.navercorp.pinpoint.user.dao.UserGroupDao;
 import com.navercorp.pinpoint.user.service.UserGroupServiceImpl;
@@ -89,6 +90,11 @@ class AlarmWebModuleTest {
         @Bean
         ServiceModelResolver serviceModelResolver() {
             return mock(ServiceModelResolver.class);
+        }
+
+        @Bean
+        ServiceRegistryService serviceRegistryService() {
+            return mock(ServiceRegistryService.class);
         }
 
         @Bean
