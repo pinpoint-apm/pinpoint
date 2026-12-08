@@ -30,7 +30,6 @@ import com.navercorp.pinpoint.web.applicationmap.link.LinkHistogramSummary;
 import com.navercorp.pinpoint.web.applicationmap.nodes.NodeHistogramSummary;
 import com.navercorp.pinpoint.web.applicationmap.nodes.ServerGroupList;
 import com.navercorp.pinpoint.applicationmap.rawdata.AgentHistogramList;
-import com.navercorp.pinpoint.web.applicationmap.service.HistogramService;
 import com.navercorp.pinpoint.web.applicationmap.service.ResponseTimeHistogramService;
 import com.navercorp.pinpoint.web.applicationmap.service.ResponseTimeHistogramServiceOption;
 import com.navercorp.pinpoint.web.applicationmap.view.LinkHistogramSummaryView;
@@ -84,7 +83,6 @@ public class MapHistogramController {
     private static final int DEFAULT_MAX_SEARCH_DEPTH = 4;
 
     private final ResponseTimeHistogramService responseTimeHistogramService;
-    private final HistogramService histogramService;
     private final RangeValidator rangeValidator;
     private final ApplicationFactory applicationFactory;
     private final ApplicationValidator applicationValidator;
@@ -95,7 +93,6 @@ public class MapHistogramController {
 
     public MapHistogramController(
             ResponseTimeHistogramService responseTimeHistogramService,
-            HistogramService histogramService,
             ApplicationFactory applicationFactory,
             ApplicationValidator applicationValidator,
             ServiceModelResolver serviceModelResolver,
@@ -105,7 +102,6 @@ public class MapHistogramController {
     ) {
         this.responseTimeHistogramService =
                 Objects.requireNonNull(responseTimeHistogramService, "responseTimeHistogramService");
-        this.histogramService = Objects.requireNonNull(histogramService, "histogramService");
         this.applicationFactory = Objects.requireNonNull(applicationFactory, "applicationFactory");
         this.applicationValidator = Objects.requireNonNull(applicationValidator, "applicationValidator");
         this.serviceModelResolver = Objects.requireNonNull(serviceModelResolver, "serviceModelResolver");

@@ -58,7 +58,6 @@ public class MapControllerConfiguration {
 
     @Bean
     public MapHistogramController mapHistogramController(ResponseTimeHistogramService responseTimeHistogramService,
-                                                         HistogramService histogramService,
                                                          ApplicationFactory applicationFactory,
                                                          ApplicationValidator applicationValidator,
                                                          ServiceModelResolver serviceModelResolver,
@@ -66,7 +65,7 @@ public class MapControllerConfiguration {
                                                          Optional<ServerMapDataFilter> serverMapDataFilter,
                                                          ConfigProperties configProperties) {
         Duration maxPeriod = Duration.ofDays(configProperties.getServerMapPeriodMax());
-        return new MapHistogramController(responseTimeHistogramService, histogramService, applicationFactory, applicationValidator, serviceModelResolver, hyperLinkFactory, serverMapDataFilter.orElse(null), maxPeriod);
+        return new MapHistogramController(responseTimeHistogramService, applicationFactory, applicationValidator, serviceModelResolver, hyperLinkFactory, serverMapDataFilter.orElse(null), maxPeriod);
     }
 
     @Bean
