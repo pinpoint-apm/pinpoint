@@ -35,15 +35,13 @@ public interface AlarmRuleV2Dao {
 
     void updateEnabled(@Param("id") Long id, @Param("enabled") boolean enabled);
 
-    void deleteRule(Long id);
+    int deleteRule(Long id);
 
     List<Long> selectRuleIdsByApplication(@Param("serviceName") String serviceName,
             @Param("applicationName") String applicationName,
             @Param("applicationType") String applicationType);
 
-    List<Long> selectRuleIdsByServiceForUpdate(@Param("serviceName") String serviceName);
-
-    List<Long> selectRuleIdsForUpdate(@Param("ruleIds") List<Long> ruleIds);
+    List<Long> selectRuleIdsByService(@Param("serviceName") String serviceName);
 
     void deleteByIds(@Param("ruleIds") List<Long> ruleIds);
 
@@ -52,6 +50,12 @@ public interface AlarmRuleV2Dao {
     AlarmRuleDetails selectRuleDetailsById(Long id);
 
     AlarmRuleV2 selectRuleByIdForUpdate(Long id);
+
+    List<AlarmRuleV2> selectRulesByTemplateIdAndApplication(
+            @Param("templateId") Long templateId,
+            @Param("serviceName") String serviceName,
+            @Param("applicationName") String applicationName,
+            @Param("applicationType") String applicationType);
 
     List<AlarmRuleV2> selectRulesByTemplateIdAndApplicationForUpdate(
             @Param("templateId") Long templateId,

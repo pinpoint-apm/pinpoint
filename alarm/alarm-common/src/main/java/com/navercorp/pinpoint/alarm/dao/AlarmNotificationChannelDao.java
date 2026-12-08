@@ -27,7 +27,7 @@ public interface AlarmNotificationChannelDao {
 
     void update(AlarmNotificationChannel channel);
 
-    void delete(Long id);
+    int delete(Long id);
 
     AlarmNotificationChannel selectById(Long id);
 
@@ -47,10 +47,10 @@ public interface AlarmNotificationChannelDao {
 
     boolean existsUserGroup(@Param("userGroupId") String userGroupId);
 
-    List<AlarmNotificationChannel> selectByUserGroupDestinationForUpdate(
+    List<AlarmNotificationChannel> selectByUserGroupDestination(
             @Param("userGroupId") String userGroupId);
 
-    List<Long> selectIdsByServiceNameForUpdate(@Param("serviceName") String serviceName);
+    List<Long> selectIdsByServiceName(@Param("serviceName") String serviceName);
 
-    void deleteByUserGroupDestination(@Param("userGroupId") String userGroupId);
+    int deleteUserGroupChannel(@Param("id") Long id, @Param("userGroupId") String userGroupId);
 }

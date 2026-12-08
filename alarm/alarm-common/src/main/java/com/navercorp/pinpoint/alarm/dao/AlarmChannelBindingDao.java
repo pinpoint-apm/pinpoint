@@ -36,8 +36,6 @@ public interface AlarmChannelBindingDao {
 
     void deleteRuleBindingsByRuleIds(@Param("ruleIds") List<Long> ruleIds);
 
-    void deleteByUserGroupDestination(@Param("userGroupId") String userGroupId);
-
     boolean existsByChannelId(@Param("channelId") Long channelId);
 
     List<AlarmChannelBinding> selectByOwner(@Param("ownerType") AlarmChannelOwnerType ownerType,

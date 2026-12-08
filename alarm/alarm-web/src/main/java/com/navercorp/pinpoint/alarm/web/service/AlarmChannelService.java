@@ -37,6 +37,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -131,9 +132,12 @@ public class AlarmChannelService {
     @Transactional(transactionManager = "transactionManager", rollbackFor = Exception.class)
     public void deleteChannel(String serviceName, Long id) {
         AlarmOwnerships.verifyServiceName(serviceName);
-        AlarmNotificationChannel currentChannel = getChannelForUpdate(id);
+        AlarmNotificationChannel currentChannel = AlarmOwnerships.requireChannel(channelDao.selectById(id), id);
         AlarmOwnerships.verifyChannel(currentChannel, serviceName);
-        removeChannel(id);
+        if (channelDao.delete(id) == 0) {
+            throw new AlarmResourceNotFoundException("Channel not found: " + id);
+        }
+        channelBindingDao.deleteByChannelId(id);
         notices.notifyChannelDeleted(currentChannel);
     }
 
@@ -143,16 +147,23 @@ public class AlarmChannelService {
         if (!StringUtils.hasText(userGroupId)) {
             return;
         }
-        List<AlarmNotificationChannel> channels =
-                channelDao.selectByUserGroupDestinationForUpdate(userGroupId);
-        for (AlarmNotificationChannel channel : channels) {
-            removeChannel(channel.getId());
+        // The read takes no lock, so the delete re-checks the destination.
+        List<Long> deletedIds = new ArrayList<>();
+        for (AlarmNotificationChannel channel : channelDao.selectByUserGroupDestination(userGroupId)) {
+            if (channelDao.deleteUserGroupChannel(channel.getId(), userGroupId) > 0) {
+                deletedIds.add(channel.getId());
+            }
         }
+        deletedIds.forEach(channelBindingDao::deleteByChannelId);
     }
 
-    void removeChannel(Long id) {
-        channelBindingDao.deleteByChannelId(id);
-        channelDao.delete(id);
+    /**
+     * Deletes every channel row before any binding: a link locks the channel row and then inserts
+     * a binding, so the other order would deadlock with it.
+     */
+    void removeChannels(List<Long> ids) {
+        ids.forEach(channelDao::delete);
+        ids.forEach(channelBindingDao::deleteByChannelId);
     }
 
     // ---- Template-Channel mapping ----
@@ -193,9 +204,9 @@ public class AlarmChannelService {
     @Transactional(transactionManager = "transactionManager", rollbackFor = Exception.class)
     public void unlinkTemplateChannel(String serviceName, Long templateId, Long channelId) {
         AlarmOwnerships.verifyServiceName(serviceName);
-        AlarmTemplate template = locks.requireTemplateForUpdate(templateId);
+        AlarmTemplate template = locks.requireTemplate(templateId);
         AlarmOwnerships.verifyTemplate(template, serviceName);
-        AlarmNotificationChannel channel = getChannelForUpdate(channelId);
+        AlarmNotificationChannel channel = AlarmOwnerships.requireChannel(channelDao.selectById(channelId), channelId);
         AlarmOwnerships.verifyChannel(channel, serviceName);
         if (channelBindingDao.delete(AlarmChannelOwnerType.TEMPLATE, templateId, channelId) > 0) {
             notices.notifyChannelUnlinkedFromTemplate(channel, template);
@@ -226,9 +237,9 @@ public class AlarmChannelService {
     @Transactional(transactionManager = "transactionManager", rollbackFor = Exception.class)
     public void unlinkRuleChannel(AlarmApplication application, Long ruleId, Long channelId) {
         AlarmOwnerships.verifyServiceName(application.getServiceName());
-        AlarmRuleV2 rule = locks.getRuleForUpdate(ruleId);
+        AlarmRuleV2 rule = AlarmOwnerships.requireRule(ruleDao.selectRuleById(ruleId), ruleId);
         AlarmOwnerships.verifyRule(rule, application);
-        AlarmNotificationChannel channel = getChannelForUpdate(channelId);
+        AlarmNotificationChannel channel = AlarmOwnerships.requireChannel(channelDao.selectById(channelId), channelId);
         AlarmOwnerships.verifyChannel(channel, application.getServiceName());
         if (rule.getTemplateItemId() != null) {
             throw new IllegalArgumentException("Template-linked rule channels cannot be customized: ruleId=" + ruleId);
@@ -241,7 +252,7 @@ public class AlarmChannelService {
     private AlarmNotificationChannel getChannelForUpdate(Long id) {
         AlarmNotificationChannel channel = channelDao.selectByIdForUpdate(id);
         if (channel == null) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Channel not found: " + id);
+            throw new AlarmResourceNotFoundException("Channel not found: " + id);
         }
         return channel;
     }

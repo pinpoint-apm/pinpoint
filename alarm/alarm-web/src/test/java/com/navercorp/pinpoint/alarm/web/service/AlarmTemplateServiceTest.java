@@ -40,6 +40,7 @@ import com.navercorp.pinpoint.alarm.vo.AlarmTemplateItem;
 import com.navercorp.pinpoint.service.service.ServiceNotFoundException;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.JsonNode;
@@ -53,10 +54,12 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 class AlarmTemplateServiceTest extends AlarmServiceTestSupport {
 
@@ -355,6 +358,41 @@ class AlarmTemplateServiceTest extends AlarmServiceTestSupport {
     }
 
     @Test
+    void deleteTemplateMarksTheHeaderBeforeTheItems() {
+        AlarmTemplateDao templateDao = mock(AlarmTemplateDao.class);
+        when(templateDao.selectById(20L)).thenReturn(template(20L, SERVICE_NAME));
+        when(templateDao.markDeleted(20L)).thenReturn(1);
+        AlarmTemplateItemDao templateItemDao = mock(AlarmTemplateItemDao.class);
+        AlarmTemplateService service = newTemplateService(new RecordingRuleDao(true), templateDao, templateItemDao,
+                new RecordingChannelBindingDao(), mock(AlarmStateDao.class));
+
+        service.deleteTemplate(SERVICE_NAME, 20L);
+
+        InOrder order = inOrder(templateDao, templateItemDao);
+        order.verify(templateDao).markDeleted(20L);
+        order.verify(templateItemDao).markDeletedByTemplateId(20L);
+    }
+
+    @Test
+    void deleteTemplateRejectsATemplateAnotherRequestDeletedFirst() {
+        AlarmTemplateDao templateDao = mock(AlarmTemplateDao.class);
+        when(templateDao.selectById(20L)).thenReturn(template(20L, SERVICE_NAME));
+        AlarmTemplateItemDao templateItemDao = mock(AlarmTemplateItemDao.class);
+        AlarmNotificationOutboxDao outboxDao = mock(AlarmNotificationOutboxDao.class);
+        AlarmTemplateService service = newTemplateService(new RecordingRuleDao(true), templateDao, templateItemDao,
+                new RecordingChannelBindingDao(), mock(AlarmHistoryV2Dao.class), outboxDao, mock(AlarmStateDao.class));
+
+        AlarmResourceNotFoundException exception = assertThrows(
+                AlarmResourceNotFoundException.class,
+                () -> service.deleteTemplate(SERVICE_NAME, 20L)
+        );
+
+        assertEquals("Template not found: 20", exception.getMessage());
+        verify(templateItemDao, never()).markDeletedByTemplateId(any());
+        verifyNoInteractions(outboxDao);
+    }
+
+    @Test
     void deleteTemplateMarksHeaderAndItemsDeletedWithoutDeletingLinkedData() {
         RecordingTemplateDao templateDao = new RecordingTemplateDao(template(20L, SERVICE_NAME));
         RecordingTemplateItemDao templateItemDao = new RecordingTemplateItemDao(item(10L, 20L));
@@ -367,7 +405,6 @@ class AlarmTemplateServiceTest extends AlarmServiceTestSupport {
 
         service.deleteTemplate(SERVICE_NAME, 20L);
 
-        assertEquals(List.of(20L), templateDao.lockedIds);
         assertEquals(List.of(20L), templateItemDao.markedDeletedTemplateIds);
         assertTrue(ruleDao.deletedIds.isEmpty());
         assertTrue(channelBindingDao.deletedOwnerIds.isEmpty());

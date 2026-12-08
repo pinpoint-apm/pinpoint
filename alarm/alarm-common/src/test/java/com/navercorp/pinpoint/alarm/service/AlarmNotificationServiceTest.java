@@ -272,7 +272,6 @@ class AlarmNotificationServiceTest {
         @Override public void deleteByOwner(AlarmChannelOwnerType ownerType, Long ownerId) { }
         @Override public void deleteByChannelId(Long channelId) { }
         @Override public void deleteRuleBindingsByRuleIds(java.util.List<Long> ruleIds) { }
-        @Override public void deleteByUserGroupDestination(String userGroupId) { }
         @Override public boolean existsByChannelId(Long channelId) { return false; }
     }
 
@@ -290,7 +289,7 @@ class AlarmNotificationServiceTest {
 
         @Override public void insert(AlarmNotificationChannel channel) { channels.add(channel); }
         @Override public void update(AlarmNotificationChannel channel) { }
-        @Override public void delete(Long id) { }
+        @Override public int delete(Long id) { return 0; }
         @Override public AlarmNotificationChannel selectById(Long id) { return null; }
         @Override public AlarmNotificationChannel selectByIdForUpdate(Long id) { return null; }
         @Override public List<AlarmNotificationChannel> selectAll() { return List.copyOf(channels); }
@@ -299,9 +298,9 @@ class AlarmNotificationServiceTest {
         @Override public List<AlarmNotificationChannel> selectByRuleId(Long ruleId) { return List.of(); }
         @Override public List<AlarmNotificationChannel> selectByServiceName(String serviceName) { return List.of(); }
         @Override public boolean existsUserGroup(String userGroupId) { return false; }
-        @Override public List<AlarmNotificationChannel> selectByUserGroupDestinationForUpdate(String userGroupId) { return List.of(); }
-        @Override public List<Long> selectIdsByServiceNameForUpdate(String serviceName) { return List.of(); }
-        @Override public void deleteByUserGroupDestination(String userGroupId) { }
+        @Override public List<AlarmNotificationChannel> selectByUserGroupDestination(String userGroupId) { return List.of(); }
+        @Override public List<Long> selectIdsByServiceName(String serviceName) { return List.of(); }
+        @Override public int deleteUserGroupChannel(Long id, String userGroupId) { return 0; }
     }
 
     private static class RecordingAlarmSender implements AlarmSender {

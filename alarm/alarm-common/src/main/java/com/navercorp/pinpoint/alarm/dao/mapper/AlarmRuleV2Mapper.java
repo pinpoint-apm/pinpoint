@@ -32,15 +32,13 @@ public interface AlarmRuleV2Mapper {
 
     void updateEnabled(@Param("id") Long id, @Param("enabled") boolean enabled);
 
-    void deleteRule(Long id);
+    int deleteRule(Long id);
 
     List<Long> selectRuleIdsByApplication(@Param("serviceName") String serviceName,
             @Param("applicationName") String applicationName,
             @Param("applicationType") String applicationType);
 
-    List<Long> selectRuleIdsByServiceForUpdate(@Param("serviceName") String serviceName);
-
-    List<Long> selectRuleIdsForUpdate(@Param("ruleIds") List<Long> ruleIds);
+    List<Long> selectRuleIdsByService(@Param("serviceName") String serviceName);
 
     void deleteByIds(@Param("ruleIds") List<Long> ruleIds);
 
@@ -49,6 +47,12 @@ public interface AlarmRuleV2Mapper {
     AlarmRuleDetailsEntity selectRuleDetailsById(Long id);
 
     AlarmRuleEntity selectRuleByIdForUpdate(Long id);
+
+    List<AlarmRuleEntity> selectRulesByTemplateIdAndApplication(
+            @Param("templateId") Long templateId,
+            @Param("serviceName") String serviceName,
+            @Param("applicationName") String applicationName,
+            @Param("applicationType") String applicationType);
 
     List<AlarmRuleEntity> selectRulesByTemplateIdAndApplicationForUpdate(
             @Param("templateId") Long templateId,

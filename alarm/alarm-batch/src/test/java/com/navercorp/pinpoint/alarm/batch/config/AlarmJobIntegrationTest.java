@@ -28,6 +28,7 @@ import com.navercorp.pinpoint.alarm.dao.AlarmRuleV2Dao;
 import com.navercorp.pinpoint.alarm.dao.AlarmStateDao;
 import com.navercorp.pinpoint.alarm.evaluation.MetricQueryKey;
 import com.navercorp.pinpoint.alarm.evaluation.MetricQueryResult;
+import com.navercorp.pinpoint.alarm.service.AlarmRuleDeleter;
 import com.navercorp.pinpoint.alarm.service.AlarmNotificationService;
 import com.navercorp.pinpoint.alarm.service.AlarmEventPersistenceService;
 import com.navercorp.pinpoint.alarm.service.AlarmNotificationOutboxClaimService;
@@ -197,6 +198,31 @@ class AlarmJobIntegrationTest {
         assertEquals(1, historyCount);
 
         verify(mockNotificationService, times(1)).prepareNotifications(any(), any());
+    }
+
+    @Test
+    void deleteRule_removesTheRuleRowFirstAndStillEveryDependant() throws Exception {
+        AlarmRuleV2 rule = insertRule("error_count", AlarmCondition.ComparisonOp.GTE, 100.0);
+        when(mockMetricQueryService.query(any(), any(), any(), any()))
+                .thenReturn(metricResults("error_count", 150.0));
+        assertEquals(ExitStatus.COMPLETED, jobOperatorTestUtils.startJob().getExitStatus());
+        jdbc.update("INSERT INTO pinpoint.alarm_channel_binding (owner_type, owner_id, channel_id) VALUES ('RULE', ?, 10)",
+                rule.getId());
+        assertEquals(1, countOutbox(rule.getId()));
+        AlarmRuleDeleter deleter = new AlarmRuleDeleter(alarmRuleV2Dao, alarmRuleLocalConfigDao,
+                alarmChannelBindingDao, alarmHistoryV2Dao, alarmNotificationOutboxDao, alarmStateDao);
+
+        assertTrue(deleter.deleteRule(rule.getId()));
+
+        assertNull(alarmRuleV2Dao.selectRuleById(rule.getId()));
+        assertEquals(0, countOutbox(rule.getId()));
+        for (String table : List.of("alarm_history_v2", "alarm_state", "alarm_rule_local_config")) {
+            assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM pinpoint." + table + " WHERE rule_id = ?",
+                    Integer.class, rule.getId()), table);
+        }
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM pinpoint.alarm_channel_binding"
+                + " WHERE owner_type = 'RULE' AND owner_id = ?", Integer.class, rule.getId()));
+        assertFalse(deleter.deleteRule(rule.getId()));
     }
 
     @Test
@@ -707,7 +733,6 @@ class AlarmJobIntegrationTest {
         List<Long> ruleIds = alarmRuleV2Dao.selectRuleIdsByApplication(SERVICE_NAME, APPLICATION_NAME,
                 AlarmApplication.TYPE_JAVASCRIPT);
         assertEquals(List.of(selectedRule.getId()), ruleIds);
-        assertEquals(ruleIds, alarmRuleV2Dao.selectRuleIdsForUpdate(List.of(selectedRule.getId(), Long.MAX_VALUE)));
         assertEquals(1, alarmNotificationOutboxDao.deleteByRuleIds(ruleIds));
 
         assertEquals(0, countOutbox(selectedRule.getId()));
@@ -734,9 +759,9 @@ class AlarmJobIntegrationTest {
         alarmNotificationChannelDao.insert(otherServiceChannel);
 
         assertEquals(List.of(rule.getId(), otherApplicationRule.getId()),
-                alarmRuleV2Dao.selectRuleIdsByServiceForUpdate(SERVICE_NAME));
+                alarmRuleV2Dao.selectRuleIdsByService(SERVICE_NAME));
         assertEquals(List.of(channel.getId()),
-                alarmNotificationChannelDao.selectIdsByServiceNameForUpdate(SERVICE_NAME));
+                alarmNotificationChannelDao.selectIdsByServiceName(SERVICE_NAME));
     }
 
     @Test

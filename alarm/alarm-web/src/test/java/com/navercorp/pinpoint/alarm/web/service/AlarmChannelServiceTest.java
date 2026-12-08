@@ -42,6 +42,7 @@ import com.navercorp.pinpoint.common.server.util.json.JsonRuntimeException;
 import com.navercorp.pinpoint.service.service.ServiceNotFoundException;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -53,8 +54,10 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -362,13 +365,12 @@ class AlarmChannelServiceTest extends AlarmServiceTestSupport {
         RecordingChannelDao channelDao = new RecordingChannelDao(false, 0, 0);
         AlarmChannelService service = newChannelService(channelDao);
 
-        ResponseStatusException exception = assertThrows(
-                ResponseStatusException.class,
+        AlarmResourceNotFoundException exception = assertThrows(
+                AlarmResourceNotFoundException.class,
                 () -> service.updateChannel(SERVICE_NAME, webhookChannel(4L, null))
         );
 
-        assertEquals(HttpStatus.NOT_FOUND, exception.getStatusCode());
-        assertEquals("Channel not found: 4", exception.getReason());
+        assertEquals("Channel not found: 4", exception.getMessage());
         assertEquals(1, channelDao.lockedCount);
         assertEquals(0, channelDao.updatedCount);
     }
@@ -464,9 +466,25 @@ class AlarmChannelServiceTest extends AlarmServiceTestSupport {
 
         service.deleteChannel(SERVICE_NAME, 4L);
 
-        assertEquals(1, channelDao.lockedCount);
         assertEquals(List.of(4L), channelBindingDao.deletedChannelIds);
         assertEquals(List.of(4L), channelDao.deletedIds);
+    }
+
+    @Test
+    void deleteChannelRejectsAChannelAnotherRequestDeletedFirst() {
+        RecordingChannelDao channelDao = new RecordingChannelDao(1, 0);
+        channelDao.goneIds.add(4L);
+        RecordingChannelBindingDao channelBindingDao = new RecordingChannelBindingDao();
+        AlarmChannelService service = newChannelService(channelDao, channelBindingDao);
+
+        AlarmResourceNotFoundException exception = assertThrows(
+                AlarmResourceNotFoundException.class,
+                () -> service.deleteChannel(SERVICE_NAME, 4L)
+        );
+
+        assertEquals("Channel not found: 4", exception.getMessage());
+        assertTrue(channelBindingDao.deletedChannelIds.isEmpty());
+        verify(outboxDao, never()).insert(any());
     }
 
     @Test
@@ -478,7 +496,6 @@ class AlarmChannelServiceTest extends AlarmServiceTestSupport {
 
         service.deleteChannel(SERVICE_NAME, 4L);
 
-        assertEquals(1, channelDao.lockedCount);
         assertEquals(List.of(4L), channelBindingDao.deletedChannelIds);
         assertEquals(List.of(4L), channelDao.deletedIds);
     }
@@ -541,7 +558,6 @@ class AlarmChannelServiceTest extends AlarmServiceTestSupport {
 
         service.deleteChannel(SERVICE_NAME, 4L);
 
-        assertEquals(1, channelDao.lockedCount);
         assertEquals(List.of(4L), channelDao.deletedIds);
     }
 
@@ -550,15 +566,29 @@ class AlarmChannelServiceTest extends AlarmServiceTestSupport {
         RecordingChannelDao channelDao = new RecordingChannelDao(false, 0, 0);
         AlarmChannelService service = newChannelService(channelDao);
 
-        ResponseStatusException exception = assertThrows(
-                ResponseStatusException.class,
+        AlarmResourceNotFoundException exception = assertThrows(
+                AlarmResourceNotFoundException.class,
                 () -> service.deleteChannel(SERVICE_NAME, 4L)
         );
 
-        assertEquals(HttpStatus.NOT_FOUND, exception.getStatusCode());
-        assertEquals("Channel not found: 4", exception.getReason());
-        assertEquals(1, channelDao.lockedCount);
+        assertEquals("Channel not found: 4", exception.getMessage());
         assertTrue(channelDao.deletedIds.isEmpty());
+    }
+
+    @Test
+    void removeChannelsDeletesEveryChannelRowBeforeAnyBinding() {
+        RecordingChannelDao channelDao = spy(new RecordingChannelDao(0, 0));
+        AlarmChannelBindingDao channelBindingDao = mock(AlarmChannelBindingDao.class);
+        AlarmChannelService service = newChannelService(stub(AlarmRuleV2Dao.class), stub(AlarmTemplateDao.class),
+                stub(AlarmTemplateItemDao.class), channelDao, channelBindingDao, memberCheckOff());
+
+        service.removeChannels(List.of(4L, 5L));
+
+        InOrder order = inOrder(channelDao, channelBindingDao);
+        order.verify(channelDao).delete(4L);
+        order.verify(channelDao).delete(5L);
+        order.verify(channelBindingDao).deleteByChannelId(4L);
+        order.verify(channelBindingDao).deleteByChannelId(5L);
     }
 
     @Test
@@ -581,6 +611,23 @@ class AlarmChannelServiceTest extends AlarmServiceTestSupport {
     }
 
     @Test
+    void deleteChannelsByUserGroupIdKeepsAChannelMovedOffTheGroup() {
+        RecordingChannelDao channelDao = new RecordingChannelDao(0, 0);
+        channelDao.setChannels(List.of(
+                userGroupChannel(4L, AlarmMethodType.EMAIL, "deleted-group"),
+                userGroupChannel(5L, AlarmMethodType.EMAIL, "deleted-group")
+        ));
+        channelDao.goneIds.add(5L);
+        RecordingChannelBindingDao channelBindingDao = new RecordingChannelBindingDao();
+        AlarmChannelService service = newChannelService(new RecordingRuleDao(true), channelDao, channelBindingDao);
+
+        service.deleteChannelsByUserGroupId("deleted-group");
+
+        assertEquals(List.of(4L), channelDao.deletedIds);
+        assertEquals(List.of(4L), channelBindingDao.deletedChannelIds);
+    }
+
+    @Test
     void deleteChannelsByUserGroupIdSkipsBlankUserGroupId() {
         RecordingRuleDao ruleDao = new RecordingRuleDao(true);
         RecordingChannelDao channelDao = new RecordingChannelDao(0, 0);
@@ -592,7 +639,6 @@ class AlarmChannelServiceTest extends AlarmServiceTestSupport {
 
         service.deleteChannelsByUserGroupId(" ");
 
-        assertTrue(channelBindingDao.deletedUserGroupDestinations.isEmpty());
         assertTrue(channelBindingDao.deletedOwnerIds.isEmpty());
         assertTrue(channelBindingDao.deletedChannelIds.isEmpty());
         assertTrue(ruleDao.deletedIds.isEmpty());
@@ -660,7 +706,6 @@ class AlarmChannelServiceTest extends AlarmServiceTestSupport {
 
         service.unlinkTemplateChannel(SERVICE_NAME, 20L, 4L);
 
-        assertEquals(List.of(20L), templateDao.lockedIds);
         assertEquals(List.of(20L), channelBindingDao.deletedOwnerIds);
     }
 
@@ -786,7 +831,7 @@ class AlarmChannelServiceTest extends AlarmServiceTestSupport {
     }
 
     @Test
-    void unlinkRuleChannelLocksRuleAndChannelBeforeDelete() {
+    void unlinkRuleChannelDeletesTheBinding() {
         RecordingRuleDao ruleDao = new RecordingRuleDao(true);
         RecordingChannelDao channelDao = new RecordingChannelDao(0, 0);
         RecordingChannelBindingDao channelBindingDao = new RecordingChannelBindingDao();
@@ -794,8 +839,6 @@ class AlarmChannelServiceTest extends AlarmServiceTestSupport {
 
         service.unlinkRuleChannel(APPLICATION, 7L, 4L);
 
-        assertEquals(List.of(7L), ruleDao.lockedIds);
-        assertEquals(1, channelDao.lockedCount);
         assertEquals(List.of(7L), channelBindingDao.deletedOwnerIds);
         assertEquals(List.of(4L), channelBindingDao.deletedChannelIds);
     }

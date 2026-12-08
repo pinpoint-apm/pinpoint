@@ -36,14 +36,6 @@
         </foreach>
     </delete>
 
-    <delete id="deleteByUserGroupDestination" parameterType="String">
-        DELETE b
-        FROM alarm_channel_binding b
-        INNER JOIN alarm_notification_channel c ON c.id = b.channel_id
-        WHERE c.method_type IN ('EMAIL', 'SMS')
-          AND c.destination = #{userGroupId}
-    </delete>
-
     <select id="existsByChannelId" resultType="boolean">
         SELECT EXISTS (
             SELECT 1
