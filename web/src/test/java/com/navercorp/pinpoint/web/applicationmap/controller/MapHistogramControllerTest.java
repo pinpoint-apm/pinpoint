@@ -15,7 +15,6 @@ import com.navercorp.pinpoint.web.applicationmap.link.Link;
 import com.navercorp.pinpoint.web.applicationmap.link.LinkDirection;
 import com.navercorp.pinpoint.web.applicationmap.link.LinkHistogramSummary;
 import com.navercorp.pinpoint.web.applicationmap.nodes.Node;
-import com.navercorp.pinpoint.web.applicationmap.service.HistogramService;
 import com.navercorp.pinpoint.web.applicationmap.service.ResponseTimeHistogramService;
 import com.navercorp.pinpoint.web.hyperlink.HyperLinkFactory;
 import com.navercorp.pinpoint.web.security.ServerMapDataFilter;
@@ -45,8 +44,6 @@ class MapHistogramControllerTest {
 
     @Mock
     ResponseTimeHistogramService responseTimeHistogramService;
-    @Mock
-    HistogramService histogramService;
     @Mock
     HyperLinkFactory hyperLinkFactory;
     @Mock
@@ -160,7 +157,7 @@ class MapHistogramControllerTest {
 
     private MapHistogramController newController(ServerMapDataFilter filter) {
         return new MapHistogramController(
-                responseTimeHistogramService, histogramService, applicationFactory,
+                responseTimeHistogramService, applicationFactory,
                 applicationValidator, serviceModelResolver, hyperLinkFactory, filter, Duration.ofDays(2));
     }
 
