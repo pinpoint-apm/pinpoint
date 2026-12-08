@@ -57,7 +57,7 @@ public class DefaultApplicationMapCreator implements ApplicationMapCreator {
         logger.debug("Finding Out/In link data for {}", application);
 
         TimeWindow timeWindow = linkSelectContext.getTimeWindow();
-        LinkDataDuplexMap searchResult = new LinkDataDuplexMap();
+        LinkDataDuplexMap.Builder builder = LinkDataDuplexMap.newBuilder();
 
         if (linkSelectContext.checkNextOut(application)) {
             final LinkDataMap outLinkDataMap = linkDataMapService.selectOutLinkDataMap(application, timeWindow);
@@ -66,7 +66,7 @@ public class DefaultApplicationMapCreator implements ApplicationMapCreator {
             final LinkDataMap processedOutLinkDataMap = outLinkDataMapProcessor.processLinkDataMap(LinkDirection.OUT_LINK, outLinkDataMap, timeWindow);
             logger.debug("Processed {} node={} count:{} {}", LinkDirection.OUT_LINK, application, processedOutLinkDataMap.size(), processedOutLinkDataMap);
             for (LinkData outLinkData : processedOutLinkDataMap.getLinkDataList()) {
-                searchResult.addOutLinkData(outLinkData);
+                builder.addOutLinkData(outLinkData);
                 final Application toApplication = outLinkData.getToApplication();
                 // skip if nextApplication is a terminal or an unknown cloud
                 final ServiceType toServiceType = toApplication.getServiceType();
@@ -84,11 +84,11 @@ public class DefaultApplicationMapCreator implements ApplicationMapCreator {
             final LinkDataMap processedInLinkDataMap = inLinkDataMapProcessor.processLinkDataMap(LinkDirection.IN_LINK, inLinkDataMap, timeWindow);
             logger.debug("Processed {} node={} count:{} {}", LinkDirection.IN_LINK, application, processedInLinkDataMap.size(), processedInLinkDataMap);
             for (LinkData inLinkData : processedInLinkDataMap.getLinkDataList()) {
-                searchResult.addInLinkData(inLinkData);
+                builder.addInLinkData(inLinkData);
                 final Application fromApplication = inLinkData.getFromApplication();
                 linkSelectContext.addNextApplication(fromApplication);
             }
         }
-        return searchResult;
+        return builder.build();
     }
 }
