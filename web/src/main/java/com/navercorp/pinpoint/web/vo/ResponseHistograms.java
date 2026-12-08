@@ -102,7 +102,7 @@ public class ResponseHistograms {
 
             final Map<Application, List<ResponseTime>> responseTimeMap = new HashMap<>(copyMap.size());
 
-            for (Map<Application, ResponseTime.Builder> entry : copyMap.values()) {
+            for (Map<Application, ResponseTime.Builder> entry : copyMap) {
                 for (Map.Entry<Application, ResponseTime.Builder> applicationResponseTimeEntry : entry.entrySet()) {
                     Application application = applicationResponseTimeEntry.getKey();
                     ResponseTime.Builder builder = applicationResponseTimeEntry.getValue();
