@@ -596,13 +596,12 @@ class AlarmRuleServiceTest extends AlarmServiceTestSupport {
         RecordingRuleDao ruleDao = new RecordingRuleDao(false);
         AlarmRuleService service = newService(ruleDao,                 new RecordingChannelBindingDao(), mock(AlarmStateDao.class));
 
-        ResponseStatusException exception = assertThrows(
-                ResponseStatusException.class,
+        AlarmResourceNotFoundException exception = assertThrows(
+                AlarmResourceNotFoundException.class,
                 () -> service.updateEnabled(APPLICATION, 7L, false)
         );
 
-        assertEquals(HttpStatus.NOT_FOUND, exception.getStatusCode());
-        assertEquals("Rule not found: 7", exception.getReason());
+        assertEquals("Rule not found: 7", exception.getMessage());
         // The missing rule is caught by the unlocked pre-read that decides which
         // bundle header to lock, so no row is ever locked.
         assertTrue(ruleDao.lockedIds.isEmpty());
@@ -610,9 +609,7 @@ class AlarmRuleServiceTest extends AlarmServiceTestSupport {
     }
 
     @Test
-    void deleteRuleDeletesHistoryMappingsAndStateBeforeRule() {
-        // A rule's dependants must be deleted in one order everywhere, or this path and
-        // the cleanup batch grab the same rows in opposite orders and deadlock.
+    void deleteRuleDeletesTheRuleBeforeItsDependants() {
         List<String> deletionLog = new ArrayList<>();
         RecordingRuleDao ruleDao = new RecordingRuleDao(true).withDeletionLog(deletionLog);
         RecordingChannelBindingDao channelBindingDao = new RecordingChannelBindingDao()
@@ -631,15 +628,13 @@ class AlarmRuleServiceTest extends AlarmServiceTestSupport {
 
         service.deleteRule(APPLICATION, 7L);
 
-        assertEquals(List.of(7L), ruleDao.lockedIds);
+        assertTrue(ruleDao.lockedIds.isEmpty());
         assertEquals(DELETION_ORDER, deletionLog);
         assertEquals(List.of(7L), ruleDao.deletedIds);
     }
 
     @Test
     void deleteRulesByApplicationDeletesLinkedRulesOnly() {
-        // A rule's dependants must be deleted in one order everywhere, or this path and
-        // the cleanup batch grab the same rows in opposite orders and deadlock.
         List<String> deletionLog = new ArrayList<>();
         RecordingRuleDao ruleDao = new RecordingRuleDao(true).withDeletionLog(deletionLog);
         RecordingChannelBindingDao channelBindingDao = new RecordingChannelBindingDao()
@@ -658,14 +653,25 @@ class AlarmRuleServiceTest extends AlarmServiceTestSupport {
 
         service.deleteRulesByApplication(APPLICATION);
 
-        List<String> expected = new ArrayList<>(List.of("ruleLock"));
-        expected.addAll(DELETION_ORDER);
-        assertEquals(expected, deletionLog);
+        assertEquals(DELETION_ORDER, deletionLog);
         assertEquals(List.of(APPLICATION_NAME), ruleDao.resolvedApplications);
         // Every child delete is driven by the resolved ids, not by the unindexed
         // application columns -- that is what keeps the lock off the whole table.
         assertEquals(APPLICATION_RULE_IDS, ruleDao.deletedIds);
         assertEquals(APPLICATION_RULE_IDS, channelBindingDao.deletedOwnerIds);
+    }
+
+    @Test
+    void deleteRuleRejectsARuleAnotherRequestDeletedFirst() {
+        channelDao.setChannels(List.of(webhookChannel(4L, "https://hooks.example.com/4")));
+        AlarmNotificationOutboxDao outboxDao = mock(AlarmNotificationOutboxDao.class);
+        RecordingRuleDao ruleDao = new RecordingRuleDao(true).withRuleDetails(standaloneDetails());
+        ruleDao.goneIds.add(7L);
+        AlarmRuleService service = newNoticeService(ruleDao, outboxDao);
+
+        assertThrows(AlarmResourceNotFoundException.class, () -> service.deleteRule(APPLICATION, 7L));
+        verify(outboxDao, never()).insert(any());
+        verify(outboxDao, never()).deleteByRuleId(any());
     }
 
     @Test

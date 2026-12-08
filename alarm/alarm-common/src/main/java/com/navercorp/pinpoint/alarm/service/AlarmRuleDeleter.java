@@ -30,10 +30,9 @@ import java.util.Objects;
 /**
  * Removes a rule together with everything that points at it.
  * <p>
- * A rule is deleted from three places -- one rule, a bundle unapplied from an
- * application, an application removed -- and all three have to visit the same six tables
- * in the same order as the cleanup batch ({@code AlarmTemplateCleanupTasklet}), or the
- * two sides take locks on the same rows in opposite order.
+ * Every path deletes the rule row first and its dependants after it, the order the evaluation
+ * batch locks them in. A path that took the same rows in the opposite order could deadlock
+ * with the batch.
  */
 public class AlarmRuleDeleter {
 
@@ -58,46 +57,58 @@ public class AlarmRuleDeleter {
         this.stateDao = Objects.requireNonNull(stateDao, "stateDao");
     }
 
-    public void deleteRule(Long id) {
+    /**
+     * @return false when the rule was already gone
+     */
+    public boolean deleteRule(Long id) {
+        if (ruleDao.deleteRule(id) == 0) {
+            return false;
+        }
         outboxDao.deleteByRuleId(id);
         historyDao.deleteByRuleId(id);
         channelBindingDao.deleteByOwner(AlarmChannelOwnerType.RULE, id);
         localConfigDao.delete(id);
         stateDao.deleteByRuleId(id);
-        ruleDao.deleteRule(id);
+        return true;
     }
 
     /**
-     * Deletes the rules of one application, by primary key.
-     * <p>
-     * Resolving the ids once without a lock keeps all six deletes on primary keys, so they
-     * take the rows in the same order as the other writers instead of locking ranges.
-     * The rule rows are locked before their dependants, as the other writers do.
+     * Resolves the rule ids once without a lock, then deletes by those ids.
      */
     public int deleteRulesByApplication(AlarmApplication application) {
         List<Long> ruleIds = ruleDao.selectRuleIdsByApplication(application.getServiceName(),
                 application.getApplicationName(), application.getApplicationType());
-        if (ruleIds.isEmpty()) {
-            return 0;
-        }
-        return deleteRules(ruleDao.selectRuleIdsForUpdate(ruleIds));
+        deleteRuleRows(ruleIds);
+        deleteDependants(ruleIds);
+        return ruleIds.size();
     }
 
     /**
-     * Deletes the given rules by primary key, in the same table order as
-     * {@link #deleteRule}. The caller locks the rule rows first.
+     * Deletes the rules of every application of one service. {@code betweenRowsAndDependants}
+     * runs after the rule rows go and before their dependants do.
      */
-    public int deleteRules(List<Long> ruleIds) {
+    public void deleteRulesByService(String serviceName, Runnable betweenRowsAndDependants) {
+        List<Long> ruleIds = ruleDao.selectRuleIdsByService(serviceName);
+        deleteRuleRows(ruleIds);
+        betweenRowsAndDependants.run();
+        deleteDependants(ruleIds);
+    }
+
+    private void deleteRuleRows(List<Long> ruleIds) {
+        if (!ruleIds.isEmpty()) {
+            ruleDao.deleteByIds(ruleIds);
+        }
+    }
+
+    private void deleteDependants(List<Long> ruleIds) {
         if (ruleIds.isEmpty()) {
-            return 0;
+            return;
         }
         outboxDao.deleteByRuleIds(ruleIds);
         historyDao.deleteByRuleIds(ruleIds);
         channelBindingDao.deleteRuleBindingsByRuleIds(ruleIds);
         localConfigDao.deleteByRuleIds(ruleIds);
         stateDao.deleteByRuleIds(ruleIds);
-        ruleDao.deleteByIds(ruleIds);
-        return ruleIds.size();
     }
 
     /**

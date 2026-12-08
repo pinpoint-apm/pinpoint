@@ -55,8 +55,8 @@ public class AlarmRuleV2DaoImpl implements AlarmRuleV2Dao {
     }
 
     @Override
-    public void deleteRule(Long id) {
-        mapper.deleteRule(id);
+    public int deleteRule(Long id) {
+        return mapper.deleteRule(id);
     }
 
     @Override
@@ -66,13 +66,8 @@ public class AlarmRuleV2DaoImpl implements AlarmRuleV2Dao {
     }
 
     @Override
-    public List<Long> selectRuleIdsByServiceForUpdate(String serviceName) {
-        return mapper.selectRuleIdsByServiceForUpdate(serviceName);
-    }
-
-    @Override
-    public List<Long> selectRuleIdsForUpdate(List<Long> ruleIds) {
-        return mapper.selectRuleIdsForUpdate(ruleIds);
+    public List<Long> selectRuleIdsByService(String serviceName) {
+        return mapper.selectRuleIdsByService(serviceName);
     }
 
     @Override
@@ -93,6 +88,13 @@ public class AlarmRuleV2DaoImpl implements AlarmRuleV2Dao {
     @Override
     public AlarmRuleV2 selectRuleByIdForUpdate(Long id) {
         return entityMapper.toModel(mapper.selectRuleByIdForUpdate(id));
+    }
+
+    @Override
+    public List<AlarmRuleV2> selectRulesByTemplateIdAndApplication(
+            Long templateId, String serviceName, String applicationName, String applicationType) {
+        return toModels(mapper.selectRulesByTemplateIdAndApplication(
+                templateId, serviceName, applicationName, applicationType));
     }
 
     @Override

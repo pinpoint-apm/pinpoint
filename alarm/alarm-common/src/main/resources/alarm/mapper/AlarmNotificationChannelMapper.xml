@@ -238,28 +238,27 @@
         DELETE FROM alarm_notification_channel WHERE id = #{id}
     </delete>
 
-    <delete id="deleteByUserGroupDestination" parameterType="String">
+    <delete id="deleteUserGroupChannel">
         DELETE FROM alarm_notification_channel
-        WHERE method_type IN ('EMAIL', 'SMS')
+        WHERE id = #{id}
+          AND method_type IN ('EMAIL', 'SMS')
           AND destination = #{userGroupId}
     </delete>
 
-    <select id="selectByUserGroupDestinationForUpdate" parameterType="String"
+    <select id="selectByUserGroupDestination" parameterType="String"
             resultType="com.navercorp.pinpoint.alarm.vo.AlarmNotificationChannel">
         SELECT c.*
         FROM alarm_notification_channel c
         WHERE c.method_type IN ('EMAIL', 'SMS')
           AND c.destination = #{userGroupId}
         ORDER BY c.id
-        FOR UPDATE
     </select>
 
-    <select id="selectIdsByServiceNameForUpdate" parameterType="String" resultType="Long">
+    <select id="selectIdsByServiceName" parameterType="String" resultType="Long">
         SELECT c.id
         FROM alarm_notification_channel c
         WHERE <include refid="channelServiceNamePredicate" />
         ORDER BY c.id
-        FOR UPDATE
     </select>
 
     <select id="selectById" parameterType="Long"

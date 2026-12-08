@@ -224,11 +224,13 @@ public class AlarmRuleService {
     @Transactional(transactionManager = "transactionManager", rollbackFor = Exception.class)
     public void deleteRule(AlarmApplication application, Long id) {
         AlarmOwnerships.verifyServiceName(application.getServiceName());
-        AlarmRuleV2 rule = locks.getRuleForUpdate(id);
+        AlarmRuleV2 rule = AlarmOwnerships.requireRule(ruleDao.selectRuleById(id), id);
         AlarmOwnerships.verifyRule(rule, application);
         List<AlarmNotificationChannel> recipients = notices.recipientsOfRule(id);
         RuleNotice before = recipients.isEmpty() ? null : ruleNotice(rule);
-        ruleDeleter.deleteRule(id);
+        if (!ruleDeleter.deleteRule(id)) {
+            throw new AlarmResourceNotFoundException("Rule not found: " + id);
+        }
         if (before != null) {
             sendNotice(recipients, before, "deleted", List.of());
         }

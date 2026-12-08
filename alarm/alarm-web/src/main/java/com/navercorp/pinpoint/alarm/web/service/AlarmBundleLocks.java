@@ -21,9 +21,7 @@ import com.navercorp.pinpoint.alarm.dao.AlarmTemplateItemDao;
 import com.navercorp.pinpoint.alarm.vo.AlarmRuleV2;
 import com.navercorp.pinpoint.alarm.vo.AlarmTemplate;
 import com.navercorp.pinpoint.alarm.vo.AlarmTemplateItem;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Objects;
 import java.util.function.Consumer;
@@ -80,7 +78,7 @@ class AlarmBundleLocks {
     AlarmRuleV2 getRuleForUpdate(Long id) {
         AlarmRuleV2 rule = ruleDao.selectRuleByIdForUpdate(id);
         if (rule == null) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Rule not found: " + id);
+            throw new AlarmResourceNotFoundException("Rule not found: " + id);
         }
         return rule;
     }
@@ -148,7 +146,7 @@ class AlarmBundleLocks {
                                            Long... requestedTemplateItemIds) {
         AlarmRuleV2 rule = ruleDao.selectRuleById(ruleId);
         if (rule == null) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Rule not found: " + ruleId);
+            throw new AlarmResourceNotFoundException("Rule not found: " + ruleId);
         }
         // Authorize before taking any lock: a caller-supplied template item id must
         // never be able to probe for, or lock, a bundle of a service they cannot touch.

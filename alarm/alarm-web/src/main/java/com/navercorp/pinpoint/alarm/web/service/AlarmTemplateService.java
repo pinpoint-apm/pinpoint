@@ -255,20 +255,28 @@ public class AlarmTemplateService {
     @Transactional(transactionManager = "transactionManager", rollbackFor = Exception.class)
     public void deleteTemplate(String serviceName, Long id) {
         AlarmOwnerships.verifyServiceName(serviceName);
-        AlarmTemplate template = locks.requireTemplateForUpdate(id);
+        AlarmTemplate template = locks.requireTemplate(id);
         AlarmOwnerships.verifyTemplate(template, serviceName);
         // Rules stamped from the items disappear from evaluation/API immediately
         // (activeTemplatePredicate) and are removed physically by the cleanup batch.
         // TODO: that batch arrives with the alarm batch module in a follow-up PR. Until it
         // does, a deployment that deletes templates keeps their rules, local overrides,
         // state, history and suppressed outbox rows.
-        markTemplateDeleted(id);
+        if (!markTemplateDeleted(id)) {
+            throw new AlarmResourceNotFoundException("Template not found: " + id);
+        }
         sendNotice(template, List.of(), "deleted", List.of(), List.of());
     }
 
-    void markTemplateDeleted(Long id) {
+    /**
+     * Marks the header before the items: every other bundle writer takes the header first.
+     */
+    boolean markTemplateDeleted(Long id) {
+        if (templateDao.markDeleted(id) == 0) {
+            return false;
+        }
         templateItemDao.markDeletedByTemplateId(id);
-        templateDao.markDeleted(id);
+        return true;
     }
 
     // ---- Template apply ----
@@ -316,9 +324,8 @@ public class AlarmTemplateService {
         // the permission check ran against applicationName, so the target must be it.
         applicationResolver.verifyExists(
                 new AlarmApplication(serviceName, applicationName, applicationType));
-        List<AlarmRuleV2> rules =
-                ruleDao.selectRulesByTemplateIdAndApplicationForUpdate(
-                        templateId, serviceName, applicationName, applicationType);
+        List<AlarmRuleV2> rules = ruleDao.selectRulesByTemplateIdAndApplication(
+                templateId, serviceName, applicationName, applicationType);
         for (AlarmRuleV2 rule : rules) {
             ruleDeleter.deleteRule(rule.getId());
         }

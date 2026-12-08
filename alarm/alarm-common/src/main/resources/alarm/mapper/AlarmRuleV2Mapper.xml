@@ -130,23 +130,11 @@
         WHERE <include refid="applicationPredicate" />
     </select>
 
-    <select id="selectRuleIdsByServiceForUpdate" resultType="Long">
+    <select id="selectRuleIdsByService" resultType="Long">
         SELECT r.id
         FROM alarm_rule_v2 r
         WHERE r.service_name = #{serviceName}
         ORDER BY r.id
-        FOR UPDATE
-    </select>
-
-    <select id="selectRuleIdsForUpdate" resultType="Long">
-        SELECT r.id
-        FROM alarm_rule_v2 r
-        WHERE r.id IN
-        <foreach item="ruleId" collection="ruleIds" open="(" separator="," close=")">
-            #{ruleId}
-        </foreach>
-        ORDER BY r.id
-        FOR UPDATE
     </select>
 
     <delete id="deleteByIds">
@@ -232,8 +220,7 @@
         FOR UPDATE
     </select>
 
-    <select id="selectRulesByTemplateIdAndApplicationForUpdate"
-            resultType="com.navercorp.pinpoint.alarm.dao.entity.AlarmRuleEntity">
+    <sql id="rulesByTemplateIdAndApplication">
         SELECT <include refid="ruleMetadataColumns" />
         FROM alarm_rule_v2 r
         WHERE <include refid="applicationPredicate" />
@@ -244,6 +231,16 @@
                 AND i.deleted = 0
           )
         ORDER BY r.id
+    </sql>
+
+    <select id="selectRulesByTemplateIdAndApplication"
+            resultType="com.navercorp.pinpoint.alarm.dao.entity.AlarmRuleEntity">
+        <include refid="rulesByTemplateIdAndApplication" />
+    </select>
+
+    <select id="selectRulesByTemplateIdAndApplicationForUpdate"
+            resultType="com.navercorp.pinpoint.alarm.dao.entity.AlarmRuleEntity">
+        <include refid="rulesByTemplateIdAndApplication" />
         FOR UPDATE
     </select>
 

@@ -50,6 +50,7 @@ import java.lang.reflect.Proxy;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -89,13 +90,11 @@ abstract class AlarmServiceTestSupport {
     static final List<Long> APPLICATION_RULE_IDS = List.of(11L, 12L);
 
     /**
-     * The one order every path deletes a rule's dependants in, matching
-     * AlarmTemplateCleanupTasklet. Two paths taking these rows in different orders
-     * deadlock each other, and the rule row has to go last because the other five
-     * statements join it to find their targets.
+     * The one order every path deletes a rule in: the rule row first, the order the
+     * evaluation batch locks it in, then its dependants.
      */
     static final List<String> DELETION_ORDER =
-            List.of("outbox", "history", "binding", "localConfig", "state", "rule");
+            List.of("rule", "outbox", "history", "binding", "localConfig", "state");
 
     static Answer<Void> log(List<String> deletionLog, String name) {
         return invocation -> {
@@ -428,7 +427,7 @@ abstract class AlarmServiceTestSupport {
         List<Long> selectedIdsWithUsage = List.of();
         int selectedByIdCount;
         final List<Long> deletedIds = new ArrayList<>();
-        final List<String> deletedChannelUserGroupIds = new ArrayList<>();
+        final Set<Long> goneIds = new HashSet<>();
 
         RecordingChannelDao(int affectedRuleCount, int enabledAffectedRuleCount) {
             this(true, affectedRuleCount, enabledAffectedRuleCount, SERVICE_NAME);
@@ -477,8 +476,8 @@ abstract class AlarmServiceTestSupport {
         }
 
         @Override
-        public void delete(Long id) {
-            deletedIds.add(id);
+        public int delete(Long id) {
+            return recordDelete(id);
         }
 
         @Override
@@ -555,7 +554,7 @@ abstract class AlarmServiceTestSupport {
         }
 
         @Override
-        public List<AlarmNotificationChannel> selectByUserGroupDestinationForUpdate(String userGroupId) {
+        public List<AlarmNotificationChannel> selectByUserGroupDestination(String userGroupId) {
             return channels.stream()
                     .filter(RecordingChannelDao::isUserGroupDestination)
                     .filter(channel -> userGroupId.equals(channel.getDestination()))
@@ -563,13 +562,21 @@ abstract class AlarmServiceTestSupport {
         }
 
         @Override
-        public List<Long> selectIdsByServiceNameForUpdate(String serviceName) {
+        public List<Long> selectIdsByServiceName(String serviceName) {
             return List.of();
         }
 
         @Override
-        public void deleteByUserGroupDestination(String userGroupId) {
-            deletedChannelUserGroupIds.add(userGroupId);
+        public int deleteUserGroupChannel(Long id, String userGroupId) {
+            return recordDelete(id);
+        }
+
+        private int recordDelete(Long id) {
+            if (goneIds.contains(id)) {
+                return 0;
+            }
+            deletedIds.add(id);
+            return 1;
         }
 
         List<AlarmNotificationChannel> filterExistingUserGroupChannels(List<AlarmNotificationChannel> channels) {
@@ -615,6 +622,7 @@ abstract class AlarmServiceTestSupport {
         final List<Long> lockedIds = new ArrayList<>();
         List<String> lockLog = new ArrayList<>();
         final List<Long> deletedIds = new ArrayList<>();
+        final Set<Long> goneIds = new HashSet<>();
         final List<String> resolvedApplications = new ArrayList<>();
         List<String> deletionLog = new ArrayList<>();
         final List<AlarmRuleV2> insertedRules = new ArrayList<>();
@@ -707,9 +715,13 @@ abstract class AlarmServiceTestSupport {
         }
 
         @Override
-        public void deleteRule(Long id) {
-            deletedIds.add(id);
+        public int deleteRule(Long id) {
             deletionLog.add("rule");
+            if (goneIds.contains(id)) {
+                return 0;
+            }
+            deletedIds.add(id);
+            return 1;
         }
 
         @Override
@@ -720,14 +732,8 @@ abstract class AlarmServiceTestSupport {
         }
 
         @Override
-        public List<Long> selectRuleIdsByServiceForUpdate(String serviceName) {
+        public List<Long> selectRuleIdsByService(String serviceName) {
             return List.of();
-        }
-
-        @Override
-        public List<Long> selectRuleIdsForUpdate(List<Long> ruleIds) {
-            deletionLog.add("ruleLock");
-            return ruleIds;
         }
 
         @Override
@@ -752,6 +758,13 @@ abstract class AlarmServiceTestSupport {
             lockedIds.add(id);
             lockLog.add("rule:" + id);
             return rule(id);
+        }
+
+        @Override
+        public List<AlarmRuleV2> selectRulesByTemplateIdAndApplication(
+                Long templateId, String serviceName, String applicationName, String applicationType) {
+            return selectRulesByTemplateIdAndApplicationForUpdate(templateId, serviceName, applicationName,
+                    applicationType);
         }
 
         @Override
@@ -816,7 +829,6 @@ abstract class AlarmServiceTestSupport {
 
         final List<Long> deletedOwnerIds = new ArrayList<>();
         final List<Long> deletedChannelIds = new ArrayList<>();
-        final List<String> deletedUserGroupDestinations = new ArrayList<>();
 
         @Override
         public void insert(AlarmChannelBinding binding) {
@@ -855,10 +867,6 @@ abstract class AlarmServiceTestSupport {
             deletionLog.add("binding");
         }
 
-        @Override
-        public void deleteByUserGroupDestination(String userGroupId) {
-            deletedUserGroupDestinations.add(userGroupId);
-        }
 
         @Override
         public boolean existsByChannelId(Long channelId) {
