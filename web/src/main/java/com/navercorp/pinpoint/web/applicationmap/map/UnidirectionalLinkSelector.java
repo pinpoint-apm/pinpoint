@@ -90,7 +90,8 @@ public class UnidirectionalLinkSelector implements LinkSelector {
             outboundApplications = filterNextApplications(nextOutboundApplications, outboundLinkSelectContext);
             inboundApplications = filterNextApplications(nextInboundApplications, inboundLinkSelectContext);
         }
-        return virtualLinkHandler.processVirtualLinks(linkDataDuplexMap, linkVisitChecker, timeWindow);
+        virtualLinkHandler.processVirtualLinks(linkDataDuplexMap, linkVisitChecker, timeWindow);
+        return linkDataDuplexMap;
     }
 
     // nothing is searched from the applications found at the last depth

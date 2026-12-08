@@ -53,10 +53,10 @@ public class VirtualLinkHandler {
         this.virtualLinkMarker = Objects.requireNonNull(virtualLinkMarker, "virtualLinkMarker");
     }
 
-    public LinkDataDuplexMap processVirtualLinks(LinkDataDuplexMap linkDataDuplexMap, LinkVisitChecker linkVisitChecker, TimeWindow timeWindow) {
+    public void processVirtualLinks(LinkDataDuplexMap linkDataDuplexMap, LinkVisitChecker linkVisitChecker, TimeWindow timeWindow) {
         Set<LinkData> virtualLinkDataSet = virtualLinkMarker.getVirtualLinkData();
         if (virtualLinkDataSet.isEmpty()) {
-            return linkDataDuplexMap;
+            return;
         }
         logger.debug("Virtual link size : {}", virtualLinkDataSet.size());
         Collection<Application> unpopulatedEmulatedNodes = getUnpopulatedEmulatedNodes(linkDataDuplexMap.getInLinkDataMap(), virtualLinkDataSet);
@@ -72,7 +72,6 @@ public class VirtualLinkHandler {
         }
 
         fillEmulationLink(linkDataDuplexMap, virtualLinkDataSet);
-        return linkDataDuplexMap;
     }
 
     private Collection<Application> getUnpopulatedEmulatedNodes(LinkDataMap inLinkDataMap, Set<LinkData> virtualLinkDataSet) {
