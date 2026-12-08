@@ -68,7 +68,7 @@ public class FilteredMapBuilderEnvoyTest {
 
         FilteredMap filteredMap = newBuilder().addTransaction(List.of(envoy)).build();
 
-        LinkDataMap source = filteredMap.getLinkDataDuplexMap().getSourceLinkDataMap();
+        LinkDataMap source = filteredMap.getLinkDataDuplexMap().getOutLinkDataMap();
         List<LinkData> envoyLinks = linksFrom(source, ENVOY_APP);
         // one node for both attempts, and none for the root span event
         assertThat(envoyLinks).extracting(LinkData::getToApplication)
@@ -94,13 +94,13 @@ public class FilteredMapBuilderEnvoyTest {
 
         FilteredMap filteredMap = newBuilder().addTransaction(List.of(envoy, backend)).build();
 
-        LinkDataMap source = filteredMap.getLinkDataDuplexMap().getSourceLinkDataMap();
+        LinkDataMap source = filteredMap.getLinkDataDuplexMap().getOutLinkDataMap();
         assertThat(linksFrom(source, ENVOY_APP)).extracting(LinkData::getToApplication)
                 .containsExactlyInAnyOrder(
                         new Application(AUTHORITY, registry.findServiceType(ENVOY_INGRESS)),
                         new Application(AUTHORITY, ServiceType.UNKNOWN));
 
-        LinkDataMap target = filteredMap.getLinkDataDuplexMap().getTargetLinkDataMap();
+        LinkDataMap target = filteredMap.getLinkDataDuplexMap().getInLinkDataMap();
         assertThat(linksFrom(target, ENVOY_APP)).extracting(LinkData::getToApplication)
                 .containsExactly(new Application("backend", ServiceType.STAND_ALONE));
     }

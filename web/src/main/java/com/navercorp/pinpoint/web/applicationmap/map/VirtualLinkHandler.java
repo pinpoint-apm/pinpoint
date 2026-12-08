@@ -59,14 +59,14 @@ public class VirtualLinkHandler {
             return linkDataDuplexMap;
         }
         logger.debug("Virtual link size : {}", virtualLinkDataSet.size());
-        Collection<Application> unpopulatedEmulatedNodes = getUnpopulatedEmulatedNodes(linkDataDuplexMap.getTargetLinkDataMap(), virtualLinkDataSet);
+        Collection<Application> unpopulatedEmulatedNodes = getUnpopulatedEmulatedNodes(linkDataDuplexMap.getInLinkDataMap(), virtualLinkDataSet);
         if (unpopulatedEmulatedNodes.isEmpty()) {
             logger.debug("unpopulated emulated node not found");
         } else {
             logger.info("unpopulated emulated nodes : {}", unpopulatedEmulatedNodes);
             for (Application unpopulatedEmulatedNode : unpopulatedEmulatedNodes) {
                 for (LinkData emulatedNodeInLinkData : getEmulatedNodeInLinkData(linkVisitChecker, unpopulatedEmulatedNode, timeWindow)) {
-                    linkDataDuplexMap.addTargetLinkData(emulatedNodeInLinkData);
+                    linkDataDuplexMap.addInLinkData(emulatedNodeInLinkData);
                 }
             }
         }
@@ -75,11 +75,11 @@ public class VirtualLinkHandler {
         return linkDataDuplexMap;
     }
 
-    private Collection<Application> getUnpopulatedEmulatedNodes(LinkDataMap targetLinkDataMap, Set<LinkData> virtualLinkDataSet) {
+    private Collection<Application> getUnpopulatedEmulatedNodes(LinkDataMap inLinkDataMap, Set<LinkData> virtualLinkDataSet) {
         Set<Application> unpopulatedEmulatedNodes = new HashSet<>();
         for (LinkData virtualLinkData : virtualLinkDataSet) {
             Application toApplication = virtualLinkData.getToApplication();
-            if (targetLinkDataMap.getLinkData(new LinkKey(virtualLinkData.getFromApplication(), toApplication)) == null) {
+            if (inLinkDataMap.getLinkData(new LinkKey(virtualLinkData.getFromApplication(), toApplication)) == null) {
                 unpopulatedEmulatedNodes.add(toApplication);
             }
         }
@@ -126,16 +126,16 @@ public class VirtualLinkHandler {
             emulationLinkData.resetLinkData();
 
             LinkKey findLinkKey = new LinkKey(emulationLinkData.getFromApplication(), emulationLinkData.getToApplication());
-            LinkData targetLinkData = linkDataDuplexMap.getTargetLinkData(findLinkKey);
-            if (targetLinkData == null) {
+            LinkData inLinkData = linkDataDuplexMap.getInLinkData(findLinkKey);
+            if (inLinkData == null) {
                 // Expected when one rpc host is served by two or more applications: the virtual link is created for
                 // every accepting application, but only the ones the caller actually called have inbound data from it.
                 // Nothing to reverse for the others, so the virtual link stays empty and no reversed link is drawn.
-                logger.debug("targetLinkData not found findLinkKey:{}", findLinkKey);
+                logger.debug("inLinkData not found findLinkKey:{}", findLinkKey);
                 continue;
             }
             // create reversed link data - convert data accepted by the target to target's call data
-            LinkCallDataMap targetList = targetLinkData.getLinkCallDataMap();
+            LinkCallDataMap targetList = inLinkData.getLinkCallDataMap();
             Collection<LinkCallData> beforeLinkDataList = beforeImage.getLinkDataList();
 
             LinkCallData beforeLinkCallData = beforeLinkDataList.iterator().next();
@@ -160,7 +160,7 @@ public class VirtualLinkHandler {
         List<LinkData> searchList = new ArrayList<>();
         for (LinkData emulationLinkData : emulationLinkMarker) {
             LinkKey search = getLinkKey(emulationLinkData);
-            for (LinkData linkData : linkDataDuplexMap.getSourceLinkDataList()) {
+            for (LinkData linkData : linkDataDuplexMap.getOutLinkDataList()) {
                 LinkKey linkKey = getLinkKey(linkData);
                 if (linkKey.equals(search)) {
                     searchList.add(linkData);

@@ -127,32 +127,32 @@ public class UnidirectionalLinkSelectorTest extends LinkSelectorTestBase {
         //                 |-> APP_IN_OUT   APP_OUT_IN -^
         // APP_IN_IN -> APP_IN (callee)
         LinkKey linkKey_IN_IN_to_IN = new LinkKey(APP_IN_IN, APP_IN);
-        LinkData linkData_IN_IN_to_IN = linkDataDuplexMap.getTargetLinkData(linkKey_IN_IN_to_IN);
+        LinkData linkData_IN_IN_to_IN = linkDataDuplexMap.getInLinkData(linkKey_IN_IN_to_IN);
         Assertions.assertNotNull(linkData_IN_IN_to_IN);
         Assertions.assertEquals(callCount, linkData_IN_IN_to_IN.getTotalCount());
         // APP_IN -> APP_A (callee)
         LinkKey linkKey_IN_to_A = new LinkKey(APP_IN, APP_A);
-        LinkData linkData_IN_to_A = linkDataDuplexMap.getTargetLinkData(linkKey_IN_to_A);
+        LinkData linkData_IN_to_A = linkDataDuplexMap.getInLinkData(linkKey_IN_to_A);
         Assertions.assertNotNull(linkData_IN_to_A);
         Assertions.assertEquals(callCount, linkData_IN_to_A.getTotalCount());
         // APP_IN (caller) -> APP_IN_OUT should not exist
         LinkKey linkKey_IN_to_IN_OUT = new LinkKey(APP_IN, APP_IN_OUT);
-        LinkData linkData_IN_to_IN_OUT = linkDataDuplexMap.getSourceLinkData(linkKey_IN_to_IN_OUT);
+        LinkData linkData_IN_to_IN_OUT = linkDataDuplexMap.getOutLinkData(linkKey_IN_to_IN_OUT);
         Assertions.assertNull(linkData_IN_to_IN_OUT);
 
         // APP_A (caller) -> APP_OUT
         LinkKey linkKey_A_to_OUT = new LinkKey(APP_A, APP_OUT);
-        LinkData linkData_A_to_OUT = linkDataDuplexMap.getSourceLinkData(linkKey_A_to_OUT);
+        LinkData linkData_A_to_OUT = linkDataDuplexMap.getOutLinkData(linkKey_A_to_OUT);
         Assertions.assertNotNull(linkData_A_to_OUT);
         Assertions.assertEquals(callCount, linkData_A_to_OUT.getTotalCount());
         // APP_OUT (caller) -> APP_OUT_OUT
         LinkKey linkKey_OUT_to_OUT_OUT = new LinkKey(APP_OUT, APP_OUT_OUT);
-        LinkData linkData_OUT_to_OUT_OUT = linkDataDuplexMap.getSourceLinkData(linkKey_OUT_to_OUT_OUT);
+        LinkData linkData_OUT_to_OUT_OUT = linkDataDuplexMap.getOutLinkData(linkKey_OUT_to_OUT_OUT);
         Assertions.assertNotNull(linkData_OUT_to_OUT_OUT);
         Assertions.assertEquals(callCount, linkData_OUT_to_OUT_OUT.getTotalCount());
         // APP_OUT_IN -> APP_OUT (callee) should not exist
         LinkKey linkKey_OUT_IN_to_OUT = new LinkKey(APP_OUT_IN, APP_OUT);
-        LinkData linkData_OUT_IN_to_OUT = linkDataDuplexMap.getTargetLinkData(linkKey_OUT_IN_to_OUT);
+        LinkData linkData_OUT_IN_to_OUT = linkDataDuplexMap.getInLinkData(linkKey_OUT_IN_to_OUT);
         Assertions.assertNull(linkData_OUT_IN_to_OUT);
     }
 }

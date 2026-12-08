@@ -37,10 +37,10 @@ public class LinkListFactory {
     public static LinkList createLinkList(NodeList nodeList, LinkDataDuplexMap linkDataDuplexMap, Range range) {
         // don't change
         LinkList.Builder linkBuilder = LinkList.newBuilder(linkDataDuplexMap.size());
-        createSourceLink(nodeList, linkBuilder, linkDataDuplexMap.getSourceLinkDataMap(), range);
+        createSourceLink(nodeList, linkBuilder, linkDataDuplexMap.getOutLinkDataMap(), range);
         int before = linkBuilder.size();
         logger.debug("total link (in search) size:{}", before);
-        createTargetLink(nodeList, linkBuilder, linkDataDuplexMap.getTargetLinkDataMap(), range);
+        createTargetLink(nodeList, linkBuilder, linkDataDuplexMap.getInLinkDataMap(), range);
         logger.debug("total link (out search) size:{}->{}", before, linkBuilder.size());
 
         LinkList linkList = linkBuilder.build();
@@ -127,13 +127,14 @@ public class LinkListFactory {
         logger.debug("appendLinkHistogram link:{}", link);
 
         LinkKey key = link.getLinkKey();
-        LinkData sourceLinkData = linkDataDuplexMap.getSourceLinkData(key);
-        if (sourceLinkData != null) {
-            link.addInLink(sourceLinkData.getLinkCallDataMap());
+        // Link.inLink / Link.outLink are named the other way around: out search data goes to Link.inLink
+        LinkData outLinkData = linkDataDuplexMap.getOutLinkData(key);
+        if (outLinkData != null) {
+            link.addInLink(outLinkData.getLinkCallDataMap());
         }
-        LinkData targetLinkData = linkDataDuplexMap.getTargetLinkData(key);
-        if (targetLinkData != null) {
-            link.addOutLink(targetLinkData.getLinkCallDataMap());
+        LinkData inLinkData = linkDataDuplexMap.getInLinkData(key);
+        if (inLinkData != null) {
+            link.addOutLink(inLinkData.getLinkCallDataMap());
         }
     }
 }

@@ -35,9 +35,9 @@ public class NodeListFactory {
 
         NodeList.Builder builder = NodeList.newBuilder(linkDataDuplexMap.size());
 
-        createNode(builder, linkDataDuplexMap.getSourceLinkDataMap());
+        createNode(builder, linkDataDuplexMap.getOutLinkDataMap());
         logger.debug("node size:{}", builder.size());
-        createNode(builder, linkDataDuplexMap.getTargetLinkDataMap());
+        createNode(builder, linkDataDuplexMap.getInLinkDataMap());
 
         NodeList nodeList = builder.build();
         if (logger.isDebugEnabled()) {
