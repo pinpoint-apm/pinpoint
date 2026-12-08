@@ -68,14 +68,14 @@ public final class Application {
         if (o == null || getClass() != o.getClass()) return false;
 
         Application that = (Application) o;
-        return Objects.equals(service, that.service) && Objects.equals(applicationName, that.applicationName) && Objects.equals(serviceType, that.serviceType);
+        return service.equals(that.service) && applicationName.equals(that.applicationName) && serviceType.equals(that.serviceType);
     }
 
     @Override
     public int hashCode() {
-        int result = Objects.hashCode(service);
-        result = 31 * result + Objects.hashCode(applicationName);
-        result = 31 * result + Objects.hashCode(serviceType);
+        int result = service.hashCode();
+        result = 31 * result + applicationName.hashCode();
+        result = 31 * result + serviceType.hashCode();
         return result;
     }
 
