@@ -18,29 +18,30 @@ package com.navercorp.pinpoint.web.service;
 
 import com.navercorp.pinpoint.web.applicationmap.appender.server.DefaultServerGroupListFactory;
 import com.navercorp.pinpoint.web.applicationmap.appender.server.ServerGroupListFactory;
-import com.navercorp.pinpoint.web.applicationmap.appender.server.StatisticsServerGroupListFactory;
 import com.navercorp.pinpoint.web.applicationmap.appender.server.datasource.AgentInfoServerGroupListDataSource;
-import com.navercorp.pinpoint.web.applicationmap.appender.server.datasource.ServerGroupListDataSource;
+import com.navercorp.pinpoint.web.applicationmap.appender.server.datasource.SimpleServerGroupListDataSource;
 import org.springframework.stereotype.Component;
 
 import java.util.Objects;
 
 @Component
 public class ServerInstanceDatasourceService {
-    private final ServerGroupListDataSource datasource;
+    private final ServerGroupListFactory agentInfoFactory;
+    private final ServerGroupListFactory simpleFactory;
 
     public ServerInstanceDatasourceService(AgentInfoService agentInfoService,
                                            AgentListV2Service agentListV2Service) {
         Objects.requireNonNull(agentInfoService, "agentInfoService");
         Objects.requireNonNull(agentListV2Service, "agentListV2Service");
-        this.datasource = new AgentInfoServerGroupListDataSource(agentInfoService, agentListV2Service);
+        this.agentInfoFactory = new DefaultServerGroupListFactory(new AgentInfoServerGroupListDataSource(agentInfoService, agentListV2Service));
+        this.simpleFactory = new DefaultServerGroupListFactory(new SimpleServerGroupListDataSource());
     }
 
     public ServerGroupListFactory getGroupServerFactory(boolean isUseStatisticsAgentState) {
         if (isUseStatisticsAgentState) {
-            return new StatisticsServerGroupListFactory(datasource);
+            return simpleFactory;
         } else {
-            return new DefaultServerGroupListFactory(datasource);
+            return agentInfoFactory;
         }
     }
 }

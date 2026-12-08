@@ -20,7 +20,7 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.ObjectWriter;
 import com.navercorp.pinpoint.common.server.util.json.Jackson;
 import com.navercorp.pinpoint.web.applicationmap.ServerGroupListTest;
-import com.navercorp.pinpoint.web.applicationmap.nodes.ServerBuilder;
+import com.navercorp.pinpoint.web.applicationmap.nodes.AgentServerBuilder;
 import com.navercorp.pinpoint.web.applicationmap.nodes.ServerGroupList;
 import com.navercorp.pinpoint.web.applicationmap.view.ServerGroupListView;
 import com.navercorp.pinpoint.web.hyperlink.HyperLinkFactory;
@@ -45,10 +45,9 @@ public class ServerGroupListSerializerTest {
     @Test
     public void testSerialize() {
         AgentAndStatus agentInfo = ServerGroupListTest.createAgentInfo("agentId1", "testHost");
-        Set<AgentAndStatus> agentInfoSet = Set.of(agentInfo);
 
-        ServerBuilder builder = new ServerBuilder();
-        builder.addAgentInfo(agentInfoSet);
+        AgentServerBuilder builder = new AgentServerBuilder();
+        builder.addAgentInfo(agentInfo);
 
         ServerGroupList serverGroupList = builder.build();
         ObjectWriter objectWriter = mapper.writerWithDefaultPrettyPrinter();
