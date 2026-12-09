@@ -1,0 +1,14 @@
+serviceTypes:
+    - code: 2820
+      name: 'PINOT'
+      desc: 'PINOT'
+      property:
+        terminal: true
+        includeDestinationId: true
+    - code: 2821
+      name: 'PINOT_EXECUTE_QUERY'
+      desc: 'PINOT'
+      property:
+        recordStatistics: true
+        terminal: true
+        includeDestinationId: true

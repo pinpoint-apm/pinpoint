@@ -82,6 +82,7 @@
         <module>spring-tx-it</module>
         <module>pulsar-it</module>
         <module>reactor-it</module>
+        <module>pinot-it</module>
     </modules>
 
     <properties>

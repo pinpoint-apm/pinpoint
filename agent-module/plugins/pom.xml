@@ -121,6 +121,7 @@
         <module>pulsar</module>
         <module>aws-sdk-s3</module>
         <module>db2-jdbc</module>
+        <module>pinot</module>
     </modules>
 
     <build>
