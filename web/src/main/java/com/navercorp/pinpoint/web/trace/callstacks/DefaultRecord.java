@@ -80,13 +80,6 @@ public class DefaultRecord extends BaseRecord {
         return tab;
     }
 
-    public String getTabspace() {
-        if (tab == 0) {
-            return "";
-        }
-        return "&nbsp".repeat(Math.max(0, tab));
-    }
-
     public boolean isMethod() {
         return method;
     }
