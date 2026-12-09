@@ -103,6 +103,7 @@ _Last updated: 2026-10-27_
 | [mongodb](mongodb) | `org.mongodb:mongodb-driver-sync` | `[2.0, 3.12]` | 1.8.0 |
 | [cassandra](cassandra) | `com.datastax.cassandra:cassandra-driver-core` | `[2.0, 3.11]` | 1.6.0 |
 | [cassandra4](cassandra4) | `com.datastax.oss:java-driver-core` | `[4.1.0, 4.15]` | 2.5.0 |
+| [pinot](pinot) | `org.apache.pinot:pinot-java-client` | `[1.0.0,]` | 4.1.0 |
 | [hbase](hbase) | `org.apache.hbase:hbase-shaded-client` | `[1.0, 3.0]` | 1.8.0 |
 | [elasticsearch](elasticsearch) | `org.elasticsearch.client:elasticsearch-rest-high-level-client` | `[6.0, 7.16]` | 2.0.0 |
 | [elasticsearch8](elasticsearch8) | `co.elastic.clients:elasticsearch-java` | `[8.0, 8.5]` | 2.4.0 |

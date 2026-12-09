@@ -35,6 +35,7 @@ import com.navercorp.pinpoint.bootstrap.plugin.request.util.CookieRecorderFactor
 import com.navercorp.pinpoint.bootstrap.plugin.request.util.EntityExtractor;
 import com.navercorp.pinpoint.bootstrap.plugin.request.util.EntityRecorder;
 import com.navercorp.pinpoint.bootstrap.plugin.request.util.EntityRecorderFactory;
+import com.navercorp.pinpoint.bootstrap.util.ScopeUtils;
 import com.navercorp.pinpoint.common.util.ArrayArgumentUtils;
 import com.navercorp.pinpoint.plugin.ning.asynchttpclient.EndPointUtils;
 import com.navercorp.pinpoint.plugin.ning.asynchttpclient.NingAsyncHttpClientConstants;
@@ -100,6 +101,13 @@ public class ExecuteInterceptor extends SpanEventBlockSimpleAroundInterceptorFor
 
     @Override
     public void beforeTrace(Trace trace, SpanEventRecorder recorder, Object target, Object[] args) {
+        if (ScopeUtils.isClientDestinationScope(trace)) {
+            // The caller records the destination, e.g. the Pinot client. Keep the event out of the server map.
+            recorder.recordServiceType(NingAsyncHttpClientConstants.ASYNC_HTTP_CLIENT_INTERNAL);
+        } else {
+            recorder.recordServiceType(NingAsyncHttpClientConstants.ASYNC_HTTP_CLIENT);
+        }
+
         final Request httpRequest = getHttpRequest(args);
         if (httpRequest == null) {
             return;
@@ -117,7 +125,6 @@ public class ExecuteInterceptor extends SpanEventBlockSimpleAroundInterceptorFor
 
     @Override
     public void doInBeforeTrace(SpanEventRecorder recorder, Object target, Object[] args) throws Exception {
-        recorder.recordServiceType(NingAsyncHttpClientConstants.ASYNC_HTTP_CLIENT);
     }
 
     private String getHost(Request httpRequest) {
