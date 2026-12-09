@@ -32,6 +32,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Repository;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
 
@@ -72,7 +73,7 @@ public class HbaseSqlUidMetaDataDao implements SqlUidMetaDataDao {
     }
 
     @Override
-    public List<List<SqlUidMetaDataBo>> getSqlUidMetaData(List<SqlUidMetaDataKey> keys) {
+    public List<List<SqlUidMetaDataBo>> getSqlUidMetaData(Collection<SqlUidMetaDataKey> keys) {
         Objects.requireNonNull(keys, "keys");
         if (keys.isEmpty()) {
             return List.of();

@@ -34,6 +34,7 @@ import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Repository;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
 
@@ -83,7 +84,7 @@ public class HbaseApiMetaDataDao implements ApiMetaDataDao {
     }
 
     @Override
-    public List<List<ApiMetaDataBo>> getApiMetaData(List<ApiMetaDataKey> keys) {
+    public List<List<ApiMetaDataBo>> getApiMetaData(Collection<ApiMetaDataKey> keys) {
         Objects.requireNonNull(keys, "keys");
         if (keys.isEmpty()) {
             return List.of();
