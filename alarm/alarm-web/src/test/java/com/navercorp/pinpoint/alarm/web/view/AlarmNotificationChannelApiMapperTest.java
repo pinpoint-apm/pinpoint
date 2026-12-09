@@ -59,6 +59,28 @@ class AlarmNotificationChannelApiMapperTest {
     }
 
     @Test
+    void masksTheWebhookUrl() {
+        AlarmNotificationChannel channel = new AlarmNotificationChannel();
+        channel.setMethodType(AlarmMethodType.WEBHOOK);
+        channel.setDestination("https://hooks.slack.com/services/T000/B000/secret-token");
+
+        AlarmNotificationChannelResponse response = mapper.toResponse(channel);
+
+        assertEquals("https://hooks.slack.com/***", response.destination());
+    }
+
+    @Test
+    void keepsAUserGroupDestination() {
+        AlarmNotificationChannel channel = new AlarmNotificationChannel();
+        channel.setMethodType(AlarmMethodType.EMAIL);
+        channel.setDestination("team-a");
+
+        AlarmNotificationChannelResponse response = mapper.toResponse(channel);
+
+        assertEquals("team-a", response.destination());
+    }
+
+    @Test
     void mapsEachCountToItsOwnField() {
         AlarmNotificationChannel channel = new AlarmNotificationChannel();
         channel.setTemplateCount(1);

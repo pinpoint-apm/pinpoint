@@ -64,11 +64,6 @@ public class MysqlAlarmDao implements AlarmDao {
     }
 
     @Override
-    public List<Rule> selectRuleByUserGroupId(String userGroupId) {
-        return sqlSessionTemplate.selectList(NAMESPACE + "selectRuleByUserGroupId", userGroupId);
-    }
-    
-    @Override
     public List<Rule> selectRuleByApplicationName(String applicationName) {
         return sqlSessionTemplate.selectList(NAMESPACE + "selectRuleByApplicationName", applicationName);
     }

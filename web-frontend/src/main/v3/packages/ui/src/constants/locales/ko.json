@@ -390,7 +390,7 @@
       "ALIAS": "별칭",
       "URL": "URL",
       "INVALID_URL_FORMAT": "올바르지 않은 URL 형식입니다",
-      "ALIAS_PLACEHOLDER": "입력하지 않으면 입력한 URL로 설정됩니다"
+      "ALIAS_PLACEHOLDER": "입력하지 않으면 URL이 대신 표시됩니다"
     },
     "SERVICE_SETTING": {
       "NEW_SERVICE": "새 서비스",

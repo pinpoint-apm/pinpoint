@@ -74,49 +74,9 @@ public class MemoryWebhookSendInfoDao implements WebhookSendInfoDao {
         }
     }
 
-    @Override
-    public void updateWebhookSendInfo(WebhookSendInfo webhookSendInfo) {
-        webhookSendInfos.put(webhookSendInfo.getWebhookSendInfoId(), webhookSendInfo);
-    }
 
-    @Override
-    public List<WebhookSendInfo> selectWebhookSendInfoByApplicationName(String applicationName) {
-        List<WebhookSendInfo> selectedWebhookSendInfos = new ArrayList<>();
-        List<Webhook> webhooks = webhookDao.selectWebhookByApplicationName(applicationName);
-        for (Webhook webhook : webhooks) {
-            for (WebhookSendInfo webhookSendInfo : webhookSendInfos.values()) {
-                if (webhook.getWebhookId().equals(webhookSendInfo.getWebhookId())) {
-                    selectedWebhookSendInfos.add(webhookSendInfo);
-                }
-            }
-        }
-        return selectedWebhookSendInfos;
-    }
 
-    @Override
-    public List<WebhookSendInfo> selectWebhookSendInfoByServiceName(String serviceName) {
-        List<WebhookSendInfo> selectedWebhookSendInfos = new ArrayList<>();
-        List<Webhook> webhooks = webhookDao.selectWebhookByServiceName(serviceName);
-        for (Webhook webhook : webhooks) {
-            for (WebhookSendInfo webhookSendInfo : webhookSendInfos.values()) {
-                if (webhook.getWebhookId().equals(webhookSendInfo.getWebhookId())) {
-                    selectedWebhookSendInfos.add(webhookSendInfo);
-                }
-            }
-        }
-        return selectedWebhookSendInfos;
-    }
 
-    @Override
-    public List<WebhookSendInfo> selectWebhookSendInfoByWebhookId(String webhookId) {
-        List<WebhookSendInfo> selectedWebhookSendInfos = new ArrayList<>();
-        for (WebhookSendInfo webhookSendInfo : webhookSendInfos.values()) {
-            if (webhookId.equals(webhookSendInfo.getWebhookId())) {
-                selectedWebhookSendInfos.add(webhookSendInfo);
-            }
-        }
-        return selectedWebhookSendInfos;
-    }
 
     @Override
     public List<WebhookSendInfo> selectWebhookSendInfoByRuleId(String ruleId) {
@@ -129,13 +89,4 @@ public class MemoryWebhookSendInfoDao implements WebhookSendInfoDao {
         return selectedWebhookSendInfos;
     }
 
-    @Override
-    public WebhookSendInfo selectWebhookSendInfo(String webhookSendInfoId) {
-        for (WebhookSendInfo webhookSendInfo : webhookSendInfos.values()) {
-            if (webhookSendInfoId.equals(webhookSendInfo.getWebhookSendInfoId())) {
-                return webhookSendInfo;
-            }
-        }
-        return null;
-    }
 }

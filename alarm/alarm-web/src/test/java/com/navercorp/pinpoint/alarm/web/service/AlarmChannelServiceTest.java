@@ -41,6 +41,8 @@ import com.navercorp.pinpoint.user.vo.UserGroup;
 import com.navercorp.pinpoint.common.server.util.json.JsonRuntimeException;
 import com.navercorp.pinpoint.service.service.ServiceNotFoundException;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.springframework.http.HttpStatus;
@@ -100,6 +102,31 @@ class AlarmChannelServiceTest extends AlarmServiceTestSupport {
         service.updateChannel(SERVICE_NAME, webhookChannel(4L, SLACK_URL));
 
         insertedNotice();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "https://hooks.slack.com/***"})
+    void updateChannelWithoutANewUrlKeepsTheStoredUrl(String url) {
+        RecordingChannelDao channelDao = new RecordingChannelDao(0, 0);
+        channelDao.setChannel(webhookChannel(4L, SLACK_URL));
+        AlarmChannelService service = newChannelService(channelDao);
+
+        service.updateChannel(SERVICE_NAME, webhookChannel(4L, url));
+
+        assertEquals(SLACK_URL, channelDao.updated.getDestination());
+        verify(outboxDao, never()).insert(any());
+    }
+
+    @Test
+    void updateChannelStoresANewUrl() {
+        RecordingChannelDao channelDao = new RecordingChannelDao(0, 0);
+        channelDao.setChannel(webhookChannel(4L, SLACK_URL));
+        AlarmChannelService service = newChannelService(channelDao);
+        String newUrl = "https://hooks.slack.com/services/T000/B000/new-token";
+
+        service.updateChannel(SERVICE_NAME, webhookChannel(4L, newUrl));
+
+        assertEquals(newUrl, channelDao.updated.getDestination());
     }
 
     @Test
@@ -396,12 +423,11 @@ class AlarmChannelServiceTest extends AlarmServiceTestSupport {
         RecordingChannelDao channelDao = new RecordingChannelDao(0, 0);
         AlarmChannelService service = newChannelService(channelDao);
 
-        IllegalArgumentException exception = assertThrows(
+        assertThrows(
                 IllegalArgumentException.class,
-                () -> service.updateChannel(SERVICE_NAME, webhookChannel(4L, null))
+                () -> service.updateChannel(SERVICE_NAME, webhookChannel(4L, "ftp://hooks.slack.com/hook"))
         );
 
-        assertEquals("Webhook destination must be a valid HTTP or HTTPS URL", exception.getMessage());
         assertEquals(1, channelDao.lockedCount);
         assertEquals(0, channelDao.updatedCount);
     }

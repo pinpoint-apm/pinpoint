@@ -27,37 +27,13 @@
         WHERE rule_id = #{ruleId}
     </delete>
 
-    <update id="updateWebhookSendInfo">
-        UPDATE webhook_send
-        SET webhook_id = #{webhookId}, rule_id = #{ruleId}
-        WHERE webhook_send_info_id = #{webhookSendInfoId}
-    </update>
 
-    <select id="selectWebhookSendInfoByApplicationName" resultType="map">
-        SELECT webhook_send.webhook_send_info_id, webhook_send.webhook_id, webhook_send.rule_id
-        FROM webhook_send JOIN webhook
-        ON webhook_send.webhook_id = webhook.webhook_id
-        WHERE webhook.application_id=#{applicationName}
-    </select>
 
-    <select id="selectWebhookSendInfoByServiceName" resultType="map">
-        SELECT webhook_send.webhook_send_info_id, webhook_send.webhook_id, webhook_send.rule_id
-        FROM webhook_send JOIN webhook
-        ON webhook_send.webhook_id = webhook.webhook_id
-        WHERE webhook.service_name=#{serviceName}
-    </select>
 
-    <select id="selectWebhookSendInfoByWebhookId" resultType="WebhookSendInfo">
-        SELECT * FROM webhook_send
-        WHERE webhook_id=#{webhookId}
-    </select>
 
     <select id="selectWebhookSendInfoByRuleId" resultType="WebhookSendInfo">
         SELECT * FROM webhook_send
         WHERE rule_id=#{ruleId}
     </select>
 
-    <select id="selectWebhookSendInfo" resultType="WebhookSendInfo">
-        SELECT * FROM webhook_send
-        WHERE webhook_send_info_id = #{webhookSendInfoId}
-    </select></mapper>
+</mapper>

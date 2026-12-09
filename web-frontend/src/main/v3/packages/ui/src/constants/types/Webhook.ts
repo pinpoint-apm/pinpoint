@@ -9,7 +9,6 @@ export namespace Webhook {
     alias: string;
     url: string;
     applicationName: string;
-    serviceName: string;
   }
 
   export interface PostParameters extends Omit<WebhookData, 'webhookId'> {}

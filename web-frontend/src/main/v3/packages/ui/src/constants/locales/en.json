@@ -393,7 +393,7 @@
       "ALIAS": "Alias",
       "URL": "Url",
       "INVALID_URL_FORMAT": "Invalid Url format",
-      "ALIAS_PLACEHOLDER": "If empty, it is set to the entered Url"
+      "ALIAS_PLACEHOLDER": "If empty, the Url is shown instead"
     },
     "SERVICE_SETTING": {
       "NEW_SERVICE": "New Service",

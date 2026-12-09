@@ -60,12 +60,6 @@ public class AlarmServiceImpl implements AlarmService {
     
     @Override
     @Transactional(readOnly = true)
-    public List<Rule> selectRuleByUserGroupId(String userGroupId) {
-        return alarmDao.selectRuleByUserGroupId(userGroupId);
-    }
-    
-    @Override
-    @Transactional(readOnly = true)
     public List<Rule> selectRuleByApplicationName(String applicationName) {
         List<Rule> rules = alarmDao.selectRuleByApplicationName(applicationName);
         List<Rule> result = new ArrayList<>(rules.size());

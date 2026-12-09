@@ -46,11 +46,6 @@ public class MemoryAlarmDaoTest {
         resultRules1 = memoryAlarmDao.selectRuleByApplicationName("app");
         assertThat(resultRules1).isEmpty();
 
-        List<Rule> resultRules2 = memoryAlarmDao.selectRuleByUserGroupId(groupId);
-        assertThat(resultRules2).hasSize(2);
-        resultRules2 = memoryAlarmDao.selectRuleByUserGroupId("id");
-        assertThat(resultRules2).isEmpty();
-
         memoryAlarmDao.deleteRule(rule.getRuleId());
         memoryAlarmDao.deleteRule(rule2.getRuleId());
         List<Rule> resultRules = memoryAlarmDao.selectRuleByApplicationName(applicationId);

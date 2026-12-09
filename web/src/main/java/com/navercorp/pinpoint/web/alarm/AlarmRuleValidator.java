@@ -16,44 +16,53 @@
 
 package com.navercorp.pinpoint.web.alarm;
 
+import com.navercorp.pinpoint.alarm.web.service.AlarmResourceNotFoundException;
 import com.navercorp.pinpoint.alarm.web.service.UserGroupMembershipValidator;
 import com.navercorp.pinpoint.web.alarm.vo.Rule;
 import com.navercorp.pinpoint.web.dao.AlarmDao;
 
 import java.util.Objects;
 
-public class AlarmRuleMembershipValidator {
+public class AlarmRuleValidator {
 
     private final AlarmDao alarmDao;
     private final UserGroupMembershipValidator membershipValidator;
 
-    public AlarmRuleMembershipValidator(AlarmDao alarmDao, UserGroupMembershipValidator membershipValidator) {
+    public AlarmRuleValidator(AlarmDao alarmDao, UserGroupMembershipValidator membershipValidator) {
         this.alarmDao = Objects.requireNonNull(alarmDao, "alarmDao");
         this.membershipValidator = Objects.requireNonNull(membershipValidator, "membershipValidator");
     }
 
     public void validateInsert(Rule rule) {
-        validate(null, rule);
+        validateRecipients(null, rule);
     }
 
     public void validateUpdate(Rule rule) {
-        validate(alarmDao.selectRuleByRuleId(rule.getRuleId()), rule);
+        validateRecipients(requireRule(rule.getRuleId(), rule.getApplicationName()), rule);
     }
 
-    private void validate(Rule before, Rule after) {
+    /**
+     * A rule of another application is reported as missing, so the response does not reveal that it exists.
+     */
+    public Rule requireRule(String ruleId, String applicationName) {
+        Rule storedRule = alarmDao.selectRuleByRuleId(ruleId);
+        if (storedRule == null || !Objects.equals(storedRule.getApplicationName(), applicationName)) {
+            throw new AlarmResourceNotFoundException("Rule not found");
+        }
+        return storedRule;
+    }
+
+    private void validateRecipients(Rule before, Rule after) {
         if (reachesNewRecipients(before, after)) {
             membershipValidator.validate(after.getUserGroupId());
         }
     }
 
-    // The update writes every column from the request, so a rule of another application is a new rule.
     static boolean reachesNewRecipients(Rule before, Rule after) {
         if (!after.isSmsSend() && !after.isEmailSend()) {
             return false;
         }
-        if (before == null
-                || !Objects.equals(before.getApplicationName(), after.getApplicationName())
-                || !Objects.equals(before.getUserGroupId(), after.getUserGroupId())) {
+        if (before == null || !Objects.equals(before.getUserGroupId(), after.getUserGroupId())) {
             return true;
         }
         return (after.isSmsSend() && !before.isSmsSend()) || (after.isEmailSend() && !before.isEmailSend());

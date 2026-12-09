@@ -14,16 +14,6 @@ public interface WebhookSendInfoDao {
 
     void deleteWebhookSendInfoByRuleId(String ruleId);
 
-    void updateWebhookSendInfo(WebhookSendInfo webhookSendInfo);
-
-    List<WebhookSendInfo> selectWebhookSendInfoByApplicationName(String applicationName);
-
-    List<WebhookSendInfo> selectWebhookSendInfoByServiceName(String serviceName);
-
-    List<WebhookSendInfo> selectWebhookSendInfoByWebhookId(String webhookId);
-
     List<WebhookSendInfo> selectWebhookSendInfoByRuleId(String ruleId);
-
-    WebhookSendInfo selectWebhookSendInfo(String webhookSendInfoId);
 
 }

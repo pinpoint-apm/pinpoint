@@ -43,7 +43,7 @@ import com.navercorp.pinpoint.web.servertime.ServerTimeConfiguration;
 import com.navercorp.pinpoint.web.trace.TraceConfiguration;
 import com.navercorp.pinpoint.web.uid.WebUidConfiguration;
 import com.navercorp.pinpoint.web.webhook.WebhookFacadeModule;
-import com.navercorp.pinpoint.web.alarm.AlarmRuleMembershipValidator;
+import com.navercorp.pinpoint.web.alarm.AlarmRuleValidator;
 import com.navercorp.pinpoint.service.ServiceModule;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
@@ -89,7 +89,7 @@ import org.springframework.core.env.StandardEnvironment;
 
         AlarmWebModule.class,
         CoreAlarmDataSourceProvider.class,
-        AlarmRuleMembershipValidator.class,
+        AlarmRuleValidator.class,
 })
 @ComponentScan(basePackages = {
         "com.navercorp.pinpoint.web.mapper",

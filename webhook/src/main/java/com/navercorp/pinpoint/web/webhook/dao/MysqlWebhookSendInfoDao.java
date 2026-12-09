@@ -39,33 +39,13 @@ public class MysqlWebhookSendInfoDao implements WebhookSendInfoDao {
         sqlSessionTemplate.insert(NAMESPACE + "deleteWebhookSendInfoByRuleId", ruleId);
     }
 
-    @Override
-    public void updateWebhookSendInfo(WebhookSendInfo webhookSendInfo) {
-        sqlSessionTemplate.update(NAMESPACE + "updateWebhookSendInfo", webhookSendInfo);
-    }
 
-    @Override
-    public List<WebhookSendInfo> selectWebhookSendInfoByApplicationName(String applicationName) {
-        return sqlSessionTemplate.selectList(NAMESPACE + "selectWebhookSendInfoByApplicationName", applicationName);
-    }
 
-    @Override
-    public List<WebhookSendInfo> selectWebhookSendInfoByServiceName(String serviceName) {
-        return sqlSessionTemplate.selectList(NAMESPACE + "selectWebhookSendInfoByServiceName", serviceName);
-    }
 
-    @Override
-    public List<WebhookSendInfo> selectWebhookSendInfoByWebhookId(String webhookId) {
-        return sqlSessionTemplate.selectList(NAMESPACE + "selectWebhookSendInfoByWebhookId", webhookId);
-    }
 
     @Override
     public List<WebhookSendInfo> selectWebhookSendInfoByRuleId(String ruleId) {
         return sqlSessionTemplate.selectList(NAMESPACE + "selectWebhookSendInfoByRuleId", ruleId);
     }
 
-    @Override
-    public WebhookSendInfo selectWebhookSendInfo(String webhookSendInfoId) {
-        return sqlSessionTemplate.selectOne(NAMESPACE + "selectWebhookSendInfo", webhookSendInfoId);
-    }
 }

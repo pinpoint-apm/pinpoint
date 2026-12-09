@@ -29,6 +29,7 @@ import com.navercorp.pinpoint.alarm.vo.AlarmNotificationChannel;
 import com.navercorp.pinpoint.alarm.vo.AlarmRuleChannel;
 import com.navercorp.pinpoint.alarm.vo.AlarmRuleV2;
 import com.navercorp.pinpoint.alarm.vo.AlarmTemplate;
+import com.navercorp.pinpoint.common.server.webhook.WebhookUrlMask;
 import com.navercorp.pinpoint.service.service.ServiceRegistryService;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -119,6 +120,7 @@ public class AlarmChannelService {
         AlarmNotificationChannel currentChannel = getChannelForUpdate(channel.getId());
         AlarmOwnerships.verifyChannel(currentChannel, serviceName);
         channel.setServiceName(serviceName);
+        keepStoredWebhookUrl(channel, currentChannel);
         validateChannelDestination(channel);
         if (channel.getMethodType() != currentChannel.getMethodType()
                 || !Objects.equals(channel.getDestination(), currentChannel.getDestination())) {
@@ -283,6 +285,13 @@ public class AlarmChannelService {
     private void validateChannelMembership(AlarmNotificationChannel channel) {
         if (isUserGroupDestination(channel)) {
             membershipValidator.validate(channel.getDestination());
+        }
+    }
+
+    private static void keepStoredWebhookUrl(AlarmNotificationChannel channel, AlarmNotificationChannel current) {
+        if (channel.getMethodType() == AlarmMethodType.WEBHOOK && current.getMethodType() == AlarmMethodType.WEBHOOK
+                && (!StringUtils.hasText(channel.getDestination()) || WebhookUrlMask.isMasked(channel.getDestination()))) {
+            channel.setDestination(current.getDestination());
         }
     }
 

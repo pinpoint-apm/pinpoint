@@ -21,8 +21,9 @@ export const WebhookCheckedList = ({
   ...props
 }: WebhookCheckedListProps) => {
   const { data: usedWebhookList } = useGetWebhook({
+    applicationName: props?.ruleId ? props?.applicationName : undefined,
     ruleId: props?.ruleId,
-    disableFetch: !!disableFetch,
+    disableFetch: !!disableFetch || !props?.ruleId,
   });
   const [checkedWebhook, setCheckedWebhook] = React.useState<string[]>([]);
 
@@ -69,7 +70,7 @@ export const WebhookCheckedList = ({
                         }}
                       />
                       <Label htmlFor={webhook.webhookId}>
-                        {webhook.alias} ({webhook.url})
+                        {webhook.alias ? `${webhook.alias} (${webhook.url})` : webhook.url}
                       </Label>
                     </div>
                   ))}

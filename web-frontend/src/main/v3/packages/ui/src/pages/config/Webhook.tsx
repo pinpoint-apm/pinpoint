@@ -4,6 +4,7 @@ import { LayoutWithAlarm } from '../../components/Layout/LayoutWithAlarm';
 import {
   ApplicationCombinedList,
   ApplicationCombinedListProps,
+  AlarmPermissionContext,
   Button,
   Separator,
   useReactToastifyToast,
@@ -62,6 +63,8 @@ export const WebhookPage = ({ ApplicationList = ApplicationCombinedList }: Webho
     },
   });
 
+  const { permissionContext } = React.useContext(AlarmPermissionContext);
+
   return (
     <LayoutWithAlarm>
       <div className="space-y-3">
@@ -76,7 +79,7 @@ export const WebhookPage = ({ ApplicationList = ApplicationCombinedList }: Webho
             onClickApplication={(app) => setSelectedApplication(app)}
           />
           <Button
-            disabled={!selectedApplication}
+            disabled={!selectedApplication || !permissionContext.create}
             onClick={() => {
               setEditable(true);
               setCurrentTargetWebhookData({
@@ -149,13 +152,19 @@ export const WebhookPage = ({ ApplicationList = ApplicationCombinedList }: Webho
                     <Button
                       variant="outline"
                       className="py-1 text-destructive hover:text-destructive"
+                      disabled={!permissionContext.delete}
                       onClick={() =>
                         setCurrentDeletingTarget(currentTargetWebhookData as Webhook.WebhookData)
                       }
                     >
                       {t('COMMON.DELETE')}
                     </Button>
-                    <Button variant="outline" className="py-1" onClick={() => setEditable(true)}>
+                    <Button
+                      variant="outline"
+                      className="py-1"
+                      disabled={!permissionContext.edit}
+                      onClick={() => setEditable(true)}
+                    >
                       {t('COMMON.EDIT')}
                     </Button>
                   </>
@@ -177,7 +186,9 @@ export const WebhookPage = ({ ApplicationList = ApplicationCombinedList }: Webho
           <AlertDialogHeader>
             <AlertDialogTitle>
               {t('COMMON.DELETE_CONFIRM_QUESTION', {
-                target: `${currentDeletingTarget?.alias} (${currentDeletingTarget?.url})`,
+                target: currentDeletingTarget?.alias
+                  ? `${currentDeletingTarget.alias} (${currentDeletingTarget.url})`
+                  : currentDeletingTarget?.url,
               })}
             </AlertDialogTitle>
             <AlertDialogDescription>
@@ -194,7 +205,6 @@ export const WebhookPage = ({ ApplicationList = ApplicationCombinedList }: Webho
                     params: {
                       alias: currentDeletingTarget.alias,
                       applicationName: currentDeletingTarget.applicationName,
-                      serviceName: currentDeletingTarget.serviceName,
                       url: currentDeletingTarget.url,
                       webhookId: currentDeletingTarget.webhookId,
                     },

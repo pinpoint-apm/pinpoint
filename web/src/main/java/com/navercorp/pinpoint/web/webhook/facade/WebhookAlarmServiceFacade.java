@@ -18,6 +18,7 @@
 package com.navercorp.pinpoint.web.webhook.facade;
 
 import com.navercorp.pinpoint.web.alarm.vo.Rule;
+import com.navercorp.pinpoint.web.webhook.model.Webhook;
 
 import java.util.List;
 
@@ -25,4 +26,12 @@ public interface WebhookAlarmServiceFacade {
     String insertRuleWithWebhooks(Rule rule, List<String> webhookIds);
 
     void updateRuleWithWebhooks(Rule rule, List<String> webhookIds);
+
+    List<Webhook> getWebhooks(String applicationName, String ruleId);
+
+    String insertWebhook(Webhook webhook);
+
+    void updateWebhook(Webhook webhook);
+
+    void deleteWebhook(Webhook webhook);
 }

@@ -39,20 +39,12 @@ public class MysqlWebhookDao implements WebhookDao {
         sqlSessionTemplate.insert(NAMESPACE + "deleteWebhookByApplicationName", applicationName);
     }
 
-    @Override
-    public void deleteWebhookByServiceName(String serviceName) {
-        sqlSessionTemplate.insert(NAMESPACE + "deleteWebhookByServiceName", serviceName);
-    }
 
     @Override
     public List<Webhook> selectWebhookByApplicationName(String applicationName) {
         return sqlSessionTemplate.selectList(NAMESPACE + "selectWebhookByApplicationName", applicationName);
     }
 
-    @Override
-    public List<Webhook> selectWebhookByServiceName(String serviceName) {
-        return sqlSessionTemplate.selectList(NAMESPACE + "selectWebhookByServiceName", serviceName);
-    }
 
     @Override
     public List<Webhook> selectWebhookByRuleId(String ruleId) {
