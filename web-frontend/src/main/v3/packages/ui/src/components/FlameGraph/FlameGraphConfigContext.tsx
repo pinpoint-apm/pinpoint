@@ -6,6 +6,10 @@ export const flameGraphDefaultConfig = {
     node: 20,
     timeline: 48,
   },
+  width: {
+    // 0ms처럼 아주 짧은 호출도 보이고 클릭할 수 있도록 보장하는 최소 폭(px)
+    minNode: 4,
+  },
   padding: {
     top: 8,
     bottom: 0,

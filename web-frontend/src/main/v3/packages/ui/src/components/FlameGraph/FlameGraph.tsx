@@ -215,7 +215,7 @@ export const FlameGraph = <T,>({
   const styleNode = (node: FlameNodeType<T>, depth = 0, xOffset = 0, yOffset = 0) => {
     const children = node.children || [];
     const { height, padding } = config;
-    const widthPerNode = node.duration * widthRatio;
+    const widthPerNode = Math.max(node.duration * widthRatio, config.width.minNode);
     node.x = (node.start - start) * widthRatio + padding.left;
     node.y = depth * height.node + yOffset + padding.top;
     node.width = widthPerNode;
