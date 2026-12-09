@@ -127,6 +127,13 @@ public class ExecuteInterceptor extends SpanEventBlockSimpleAroundInterceptorFor
     public void doInBeforeTrace(SpanEventRecorder recorder, Object target, Object[] args) throws Exception {
     }
 
+    @Override
+    public void afterTrace(Trace trace, SpanEventRecorder recorder, Object target, Object[] args, Object result, Throwable throwable) {
+        if (ScopeUtils.isClientDestinationScope(trace)) {
+            this.clientRequestRecorder.recordInternalDisplay(recorder, getHttpRequest(args));
+        }
+    }
+
     private String getHost(Request httpRequest) {
         return EndPointUtils.getEndPoint(httpRequest.getUrl(), null);
     }

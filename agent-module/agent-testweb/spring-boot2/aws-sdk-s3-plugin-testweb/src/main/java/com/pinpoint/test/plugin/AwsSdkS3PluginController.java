@@ -19,6 +19,7 @@ package com.pinpoint.test.plugin;
 import com.pinpoint.test.common.view.ApiLinkPage;
 import com.pinpoint.test.common.view.HrefTag;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.util.StreamUtils;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.method.HandlerMethod;
@@ -41,8 +42,9 @@ import software.amazon.awssdk.services.s3.model.ListBucketsResponse;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.model.PutObjectResponse;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.net.URI;
-import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -199,8 +201,7 @@ public class AwsSdkS3PluginController {
                 .build();
 
         S3AsyncClient client = getAsyncClient();
-        URI uri = this.getClass().getResource("/test.txt").toURI();
-        CompletableFuture future = client.putObject(putObjectRequest, AsyncRequestBody.fromFile(Paths.get(uri)));
+        CompletableFuture future = client.putObject(putObjectRequest, AsyncRequestBody.fromBytes(readTestFile()));
         future.whenComplete((result, throwable) -> {
             if (throwable != null) {
                 System.out.println("Error: " + throwable.toString());
@@ -219,9 +220,15 @@ public class AwsSdkS3PluginController {
                 .build();
 
         S3Client client = getClient();
-        URI uri = this.getClass().getResource("/test.txt").toURI();
-        PutObjectResponse response = client.putObject(putObjectRequest, RequestBody.fromFile(Paths.get(uri)));
+        PutObjectResponse response = client.putObject(putObjectRequest, RequestBody.fromBytes(readTestFile()));
         System.out.println(response.toString());
+    }
+
+    // The resource is inside the executable jar, so it cannot be opened as a file path.
+    private byte[] readTestFile() throws IOException {
+        try (InputStream inputStream = this.getClass().getResourceAsStream("/test.txt")) {
+            return StreamUtils.copyToByteArray(inputStream);
+        }
     }
 
 

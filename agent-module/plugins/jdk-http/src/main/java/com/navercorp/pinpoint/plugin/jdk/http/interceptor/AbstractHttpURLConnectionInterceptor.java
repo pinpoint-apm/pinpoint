@@ -27,6 +27,7 @@ import com.navercorp.pinpoint.bootstrap.plugin.request.ClientRequestAdaptor;
 import com.navercorp.pinpoint.bootstrap.plugin.request.ClientRequestRecorder;
 import com.navercorp.pinpoint.bootstrap.plugin.request.DefaultRequestTraceWriter;
 import com.navercorp.pinpoint.bootstrap.plugin.request.RequestTraceWriter;
+import com.navercorp.pinpoint.bootstrap.util.ScopeUtils;
 import com.navercorp.pinpoint.plugin.jdk.http.HttpURLConnectionClientHeaderAdaptor;
 import com.navercorp.pinpoint.plugin.jdk.http.JdkHttpClientRequestAdaptor;
 import com.navercorp.pinpoint.plugin.jdk.http.JdkHttpConstants;
@@ -81,6 +82,13 @@ public abstract class AbstractHttpURLConnectionInterceptor extends SpanEventBloc
 
     @Override
     public void beforeTrace(Trace trace, SpanEventRecorder recorder, Object target, Object[] args) {
+        if (ScopeUtils.isClientDestinationScope(trace)) {
+            // The caller records the destination, e.g. the AWS SDK S3 client. Keep the event out of the server map.
+            recorder.recordServiceType(JdkHttpConstants.SERVICE_TYPE_INTERNAL);
+        } else {
+            recorder.recordServiceType(JdkHttpConstants.SERVICE_TYPE);
+        }
+
         final HttpURLConnection request = (HttpURLConnection) target;
         if (request == null) {
             return;
@@ -94,7 +102,13 @@ public abstract class AbstractHttpURLConnectionInterceptor extends SpanEventBloc
 
     @Override
     public void doInBeforeTrace(SpanEventRecorder recorder, Object target, Object[] args) throws Exception {
-        recorder.recordServiceType(JdkHttpConstants.SERVICE_TYPE);
+    }
+
+    @Override
+    public void afterTrace(Trace trace, SpanEventRecorder recorder, Object target, Object[] args, Object result, Throwable throwable) {
+        if (ScopeUtils.isClientDestinationScope(trace)) {
+            this.clientRequestRecorder.recordInternalDisplay(recorder, (HttpURLConnection) target);
+        }
     }
 
     @Override

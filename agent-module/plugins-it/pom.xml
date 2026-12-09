@@ -83,6 +83,7 @@
         <module>pulsar-it</module>
         <module>reactor-it</module>
         <module>pinot-it</module>
+        <module>aws-sdk-s3-it</module>
     </modules>
 
     <properties>

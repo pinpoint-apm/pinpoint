@@ -73,6 +73,19 @@ public class ClientRequestRecorder<T> {
 
     }
 
+    // Records the URL as the display argument of an INTERNAL service type, which does not show http.url.
+    public void recordInternalDisplay(final SpanEventRecorder recorder, final T clientRequest) {
+        if (recorder == null || clientRequest == null) {
+            return;
+        }
+
+        final String url = clientRequestAdaptor.getUrl(clientRequest);
+        if (url != null) {
+            final String httpUrl = InterceptorUtils.getHttpUrl(url, this.param);
+            recorder.recordAttribute(AnnotationKey.HTTP_INTERNAL_DISPLAY, httpUrl);
+        }
+    }
+
 
 
 }

@@ -16,21 +16,48 @@
 
 package com.navercorp.pinpoint.plugin.aws.sdk.s3.interceptor;
 
+import com.navercorp.pinpoint.bootstrap.async.AsyncContextAccessorUtils;
 import com.navercorp.pinpoint.bootstrap.context.AsyncContext;
 import com.navercorp.pinpoint.bootstrap.context.MethodDescriptor;
 import com.navercorp.pinpoint.bootstrap.context.SpanEventRecorder;
+import com.navercorp.pinpoint.bootstrap.context.Trace;
 import com.navercorp.pinpoint.bootstrap.context.TraceContext;
 import com.navercorp.pinpoint.bootstrap.interceptor.AsyncContextTraceBlockSimpleAroundInterceptor;
 import com.navercorp.pinpoint.common.util.ArrayArgumentUtils;
 import com.navercorp.pinpoint.plugin.aws.sdk.s3.AwsSdkS3Constants;
 import com.navercorp.pinpoint.plugin.aws.sdk.s3.AwsSdkS3PluginConfig;
+import com.navercorp.pinpoint.plugin.aws.sdk.s3.S3ExecutionAttributeUtils;
+import software.amazon.awssdk.core.internal.http.RequestExecutionContext;
 
-public class AsyncResponseHandlerOnErrorInterceptor extends AsyncContextTraceBlockSimpleAroundInterceptor {
+/**
+ * Records the failure of an asynchronous call.
+ * An error response such as 404 completes the returned future exceptionally without calling onError() of the response handler.
+ */
+public class ExecutionFailureInterceptor extends AsyncContextTraceBlockSimpleAroundInterceptor {
     private final boolean markError;
 
-    public AsyncResponseHandlerOnErrorInterceptor(TraceContext traceContext, MethodDescriptor methodDescriptor) {
+    public ExecutionFailureInterceptor(TraceContext traceContext, MethodDescriptor methodDescriptor) {
         super(traceContext, methodDescriptor);
         this.markError = AwsSdkS3PluginConfig.isMarkError(traceContext.getProfilerConfig());
+    }
+
+    // The target is a static method. BaseClientHandlerInterceptor keeps the AsyncContext in the ExecutionContext of an asynchronous call.
+    @Override
+    protected AsyncContext getAsyncContext(Object target, Object[] args) {
+        final RequestExecutionContext context = ArrayArgumentUtils.getArgument(args, 0, RequestExecutionContext.class);
+        if (context == null) {
+            return null;
+        }
+        return AsyncContextAccessorUtils.getAsyncContext(context.executionContext());
+    }
+
+    @Override
+    protected boolean checkBeforeTraceBlockBegin(AsyncContext asyncContext, Trace trace, Object target, Object[] args) {
+        final RequestExecutionContext context = ArrayArgumentUtils.getArgument(args, 0, RequestExecutionContext.class);
+        if (context == null) {
+            return false;
+        }
+        return S3ExecutionAttributeUtils.isS3(context.executionAttributes());
     }
 
     @Override
@@ -41,9 +68,9 @@ public class AsyncResponseHandlerOnErrorInterceptor extends AsyncContextTraceBlo
     @Override
     public void doInAfterTrace(SpanEventRecorder recorder, Object target, Object[] args, Object result, Throwable throwable) {
         recorder.recordApi(methodDescriptor);
-        final Throwable error = ArrayArgumentUtils.getArgument(args, 0, Throwable.class);
-        if (error != null) {
-            recorder.recordException(markError, error);
+        final Throwable failure = ArrayArgumentUtils.getArgument(args, 1, Throwable.class);
+        if (failure != null) {
+            recorder.recordException(markError, failure);
         }
     }
 }

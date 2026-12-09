@@ -21,11 +21,14 @@ import com.navercorp.pinpoint.bootstrap.context.SpanEventRecorder;
 import com.navercorp.pinpoint.bootstrap.context.TraceContext;
 import com.navercorp.pinpoint.bootstrap.interceptor.SpanEventSimpleAroundInterceptorForPlugin;
 import com.navercorp.pinpoint.plugin.aws.sdk.s3.AwsSdkS3Constants;
+import com.navercorp.pinpoint.plugin.aws.sdk.s3.AwsSdkS3PluginConfig;
 
 public class S3ClientInterceptor extends SpanEventSimpleAroundInterceptorForPlugin {
+    private final boolean markError;
 
     public S3ClientInterceptor(TraceContext traceContext, MethodDescriptor methodDescriptor) {
         super(traceContext, methodDescriptor);
+        this.markError = AwsSdkS3PluginConfig.isMarkError(traceContext.getProfilerConfig());
     }
 
     @Override
@@ -36,6 +39,6 @@ public class S3ClientInterceptor extends SpanEventSimpleAroundInterceptorForPlug
     @Override
     public void doInAfterTrace(SpanEventRecorder recorder, Object target, Object[] args, Object result, Throwable throwable) {
         recorder.recordApi(getMethodDescriptor());
-        recorder.recordException(throwable);
+        recorder.recordException(markError, throwable);
     }
 }

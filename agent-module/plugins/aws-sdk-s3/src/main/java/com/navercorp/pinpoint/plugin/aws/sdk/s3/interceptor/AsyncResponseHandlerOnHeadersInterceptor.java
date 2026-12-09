@@ -29,10 +29,12 @@ import software.amazon.awssdk.http.SdkHttpResponse;
 
 public class AsyncResponseHandlerOnHeadersInterceptor extends AsyncContextTraceBlockSimpleAroundInterceptor {
     private final boolean statusCode;
+    private final boolean markError;
 
     public AsyncResponseHandlerOnHeadersInterceptor(TraceContext traceContext, MethodDescriptor methodDescriptor) {
         super(traceContext, methodDescriptor);
         this.statusCode = AwsSdkS3PluginConfig.isStatusCode(traceContext.getProfilerConfig());
+        this.markError = AwsSdkS3PluginConfig.isMarkError(traceContext.getProfilerConfig());
     }
 
     @Override
@@ -43,7 +45,7 @@ public class AsyncResponseHandlerOnHeadersInterceptor extends AsyncContextTraceB
     @Override
     public void doInAfterTrace(SpanEventRecorder recorder, Object target, Object[] args, Object result, Throwable throwable) {
         recorder.recordApi(methodDescriptor);
-        recorder.recordException(throwable);
+        recorder.recordException(markError, throwable);
         if (statusCode) {
             final SdkHttpResponse httpResponse = ArrayArgumentUtils.getArgument(args, 0, SdkHttpResponse.class);
             if (httpResponse != null) {

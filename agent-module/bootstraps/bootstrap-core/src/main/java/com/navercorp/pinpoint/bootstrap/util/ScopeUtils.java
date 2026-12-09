@@ -15,7 +15,7 @@ public final class ScopeUtils {
      * The scope has no destination, every HTTP call made inside it on the same thread is kept out of the server map.
      * A plugin that enters the scope must keep these conditions:
      * <ul>
-     * <li>The event that enters the scope records the destination itself.</li>
+     * <li>The scope is entered only inside an event that records the destination.</li>
      * <li>The scope is entered and left in before() and after() of the same interceptor.</li>
      * <li>No HTTP call to another destination is made inside the scope.</li>
      * </ul>

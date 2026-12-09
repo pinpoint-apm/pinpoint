@@ -36,6 +36,7 @@ import com.navercorp.pinpoint.bootstrap.plugin.request.util.CookieRecorderFactor
 import com.navercorp.pinpoint.bootstrap.plugin.request.util.EntityExtractor;
 import com.navercorp.pinpoint.bootstrap.plugin.request.util.EntityRecorder;
 import com.navercorp.pinpoint.bootstrap.plugin.request.util.EntityRecorderFactory;
+import com.navercorp.pinpoint.bootstrap.util.ScopeUtils;
 import com.navercorp.pinpoint.common.trace.AnnotationKey;
 import com.navercorp.pinpoint.common.util.ArrayArgumentUtils;
 import com.navercorp.pinpoint.plugin.httpclient5.HostUtils;
@@ -100,6 +101,13 @@ public class InternalHttpClientDoExecuteInterceptor extends SpanEventBlockSimple
 
     @Override
     public void beforeTrace(Trace trace, SpanEventRecorder recorder, Object target, Object[] args) {
+        if (ScopeUtils.isClientDestinationScope(trace)) {
+            // The caller records the destination, e.g. the AWS SDK S3 client. Keep the event out of the server map.
+            recorder.recordServiceType(HttpClient5Constants.HTTP_CLIENT5_INTERNAL);
+        } else {
+            recorder.recordServiceType(HttpClient5Constants.HTTP_CLIENT5);
+        }
+
         final HttpHost httpHost = ArrayArgumentUtils.getArgument(args, 0, HttpHost.class);
         final HttpRequest httpRequest = ArrayArgumentUtils.getArgument(args, 1, HttpRequest.class);
         if (httpRequest == null) {
@@ -114,7 +122,20 @@ public class InternalHttpClientDoExecuteInterceptor extends SpanEventBlockSimple
 
     @Override
     public void doInBeforeTrace(SpanEventRecorder recorder, Object target, Object[] args) throws Exception {
-        recorder.recordServiceType(HttpClient5Constants.HTTP_CLIENT5);
+    }
+
+    @Override
+    public void afterTrace(Trace trace, SpanEventRecorder recorder, Object target, Object[] args, Object result, Throwable throwable) {
+        if (!ScopeUtils.isClientDestinationScope(trace)) {
+            return;
+        }
+        final HttpHost httpHost = ArrayArgumentUtils.getArgument(args, 0, HttpHost.class);
+        final HttpRequest httpRequest = ArrayArgumentUtils.getArgument(args, 1, HttpRequest.class);
+        if (httpRequest == null) {
+            return;
+        }
+        final String host = HostUtils.get(httpHost, httpRequest);
+        this.clientRequestRecorder.recordInternalDisplay(recorder, new HttpClient5RequestWrapper(httpRequest, host));
     }
 
     @Override

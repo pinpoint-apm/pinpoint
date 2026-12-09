@@ -29,16 +29,18 @@ import com.navercorp.pinpoint.bootstrap.instrument.matcher.operand.InterfaceInte
 import com.navercorp.pinpoint.bootstrap.instrument.transformer.MatchableTransformTemplate;
 import com.navercorp.pinpoint.bootstrap.instrument.transformer.MatchableTransformTemplateAware;
 import com.navercorp.pinpoint.bootstrap.instrument.transformer.TransformCallback;
+import com.navercorp.pinpoint.bootstrap.interceptor.scope.ExecutionPolicy;
 import com.navercorp.pinpoint.bootstrap.logging.PluginLogManager;
 import com.navercorp.pinpoint.bootstrap.logging.PluginLogger;
 import com.navercorp.pinpoint.bootstrap.plugin.ProfilerPlugin;
 import com.navercorp.pinpoint.bootstrap.plugin.ProfilerPluginSetupContext;
-import com.navercorp.pinpoint.plugin.aws.sdk.s3.interceptor.AsyncResponseHandlerOnErrorInterceptor;
 import com.navercorp.pinpoint.plugin.aws.sdk.s3.interceptor.AsyncResponseHandlerOnHeadersInterceptor;
 import com.navercorp.pinpoint.plugin.aws.sdk.s3.interceptor.BaseClientHandlerInterceptor;
 import com.navercorp.pinpoint.plugin.aws.sdk.s3.interceptor.HttpResponseHandlerInterceptor;
+import com.navercorp.pinpoint.plugin.aws.sdk.s3.interceptor.MakeHttpRequestStageInterceptor;
 import com.navercorp.pinpoint.plugin.aws.sdk.s3.interceptor.S3ClientInterceptor;
-import com.navercorp.pinpoint.plugin.aws.sdk.s3.interceptor.XmlProtocolMarshallerInterceptor;
+import com.navercorp.pinpoint.plugin.aws.sdk.s3.interceptor.BaseClientHandlerInvokeInterceptor;
+import com.navercorp.pinpoint.plugin.aws.sdk.s3.interceptor.ExecutionFailureInterceptor;
 
 import java.lang.reflect.Modifier;
 import java.security.ProtectionDomain;
@@ -69,7 +71,9 @@ public class AwsSdkS3Plugin implements ProfilerPlugin, MatchableTransformTemplat
         transformTemplate.transform(asyncHttpResponseHandlerMatcher, AsyncResponseHandlerTransform.class);
         transformTemplate.transform("software.amazon.awssdk.core.internal.handler.BaseSyncClientHandler", BaseSyncClientHandlerTransform.class);
         transformTemplate.transform("software.amazon.awssdk.core.internal.handler.BaseAsyncClientHandler", BaseAsyncClientHandlerTransform.class);
-        transformTemplate.transform("software.amazon.awssdk.protocols.xml.internal.marshall.XmlProtocolMarshaller", XmlProtocolMarshallerTransform.class);
+        transformTemplate.transform("software.amazon.awssdk.core.internal.http.pipeline.stages.MakeHttpRequestStage", MakeHttpRequestStageTransform.class);
+        transformTemplate.transform("software.amazon.awssdk.core.http.ExecutionContext", ExecutionContextTransform.class);
+        transformTemplate.transform("software.amazon.awssdk.core.internal.http.pipeline.stages.utils.ExceptionReportingUtils", ExceptionReportingUtilsTransform.class);
     }
 
     public static class S3ClientTransform implements TransformCallback {
@@ -118,10 +122,6 @@ public class AwsSdkS3Plugin implements ProfilerPlugin, MatchableTransformTemplat
             if (onHeadersMethod != null) {
                 onHeadersMethod.addInterceptor(AsyncResponseHandlerOnHeadersInterceptor.class);
             }
-            final InstrumentMethod onErrorMethod = target.getDeclaredMethod("onError", "java.lang.Throwable");
-            if (onErrorMethod != null) {
-                onErrorMethod.addInterceptor(AsyncResponseHandlerOnErrorInterceptor.class);
-            }
 
             return target.toBytecode();
         }
@@ -135,6 +135,30 @@ public class AwsSdkS3Plugin implements ProfilerPlugin, MatchableTransformTemplat
             final InstrumentMethod invokeMethod = target.getDeclaredMethod("doExecute", "software.amazon.awssdk.core.client.handler.ClientExecutionParams", "software.amazon.awssdk.core.http.ExecutionContext", "software.amazon.awssdk.core.http.HttpResponseHandler");
             if (invokeMethod != null) {
                 invokeMethod.addInterceptor(BaseClientHandlerInterceptor.class);
+            }
+
+            InstrumentMethod pipelineMethod = target.getDeclaredMethod("invoke", "software.amazon.awssdk.core.client.config.SdkClientConfiguration", "software.amazon.awssdk.http.SdkHttpFullRequest", "software.amazon.awssdk.core.SdkRequest", "software.amazon.awssdk.core.http.ExecutionContext", "software.amazon.awssdk.core.http.HttpResponseHandler");
+            if (pipelineMethod == null) {
+                // before 2.21.0
+                pipelineMethod = target.getDeclaredMethod("invoke", "software.amazon.awssdk.http.SdkHttpFullRequest", "software.amazon.awssdk.core.SdkRequest", "software.amazon.awssdk.core.http.ExecutionContext", "software.amazon.awssdk.core.http.HttpResponseHandler");
+            }
+            if (pipelineMethod != null) {
+                pipelineMethod.addScopedInterceptor(BaseClientHandlerInvokeInterceptor.class, AwsSdkS3Constants.INVOKE_SCOPE, ExecutionPolicy.ALWAYS);
+            }
+
+            return target.toBytecode();
+        }
+    }
+
+    public static class MakeHttpRequestStageTransform implements TransformCallback {
+        @Override
+        public byte[] doInTransform(Instrumentor instrumentor, ClassLoader loader, String className, Class<?> classBeingRedefined, ProtectionDomain protectionDomain, byte[] classfileBuffer) throws InstrumentException {
+            final InstrumentClass target = instrumentor.getInstrumentClass(loader, className, classfileBuffer);
+
+            final InstrumentMethod executeMethod = target.getDeclaredMethod("execute", "software.amazon.awssdk.http.SdkHttpFullRequest", "software.amazon.awssdk.core.internal.http.RequestExecutionContext");
+            if (executeMethod != null) {
+                // Runs only inside invoke(), which records the destination.
+                executeMethod.addScopedInterceptor(MakeHttpRequestStageInterceptor.class, AwsSdkS3Constants.INVOKE_SCOPE, ExecutionPolicy.INTERNAL);
             }
 
             return target.toBytecode();
@@ -151,24 +175,37 @@ public class AwsSdkS3Plugin implements ProfilerPlugin, MatchableTransformTemplat
                 invokeMethod.addInterceptor(BaseClientHandlerInterceptor.class);
             }
 
+            InstrumentMethod pipelineMethod = target.getDeclaredMethod("invoke", "software.amazon.awssdk.core.client.config.SdkClientConfiguration", "software.amazon.awssdk.http.SdkHttpFullRequest", "software.amazon.awssdk.core.async.AsyncRequestBody", "software.amazon.awssdk.core.SdkRequest", "software.amazon.awssdk.core.http.ExecutionContext", "software.amazon.awssdk.core.internal.http.TransformingAsyncResponseHandler");
+            if (pipelineMethod == null) {
+                // before 2.21.0
+                pipelineMethod = target.getDeclaredMethod("invoke", "software.amazon.awssdk.http.SdkHttpFullRequest", "software.amazon.awssdk.core.async.AsyncRequestBody", "software.amazon.awssdk.core.SdkRequest", "software.amazon.awssdk.core.http.ExecutionContext", "software.amazon.awssdk.core.internal.http.TransformingAsyncResponseHandler");
+            }
+            if (pipelineMethod != null) {
+                pipelineMethod.addScopedInterceptor(BaseClientHandlerInvokeInterceptor.class, AwsSdkS3Constants.INVOKE_SCOPE, ExecutionPolicy.ALWAYS);
+            }
+
             return target.toBytecode();
         }
     }
 
-    public static class XmlProtocolMarshallerTransform implements TransformCallback {
+    public static class ExecutionContextTransform implements TransformCallback {
         @Override
         public byte[] doInTransform(Instrumentor instrumentor, ClassLoader loader, String className, Class<?> classBeingRedefined, ProtectionDomain protectionDomain, byte[] classfileBuffer) throws InstrumentException {
             final InstrumentClass target = instrumentor.getInstrumentClass(loader, className, classfileBuffer);
-            if (target.hasField("request")) {
-                target.addGetter(RequestBuilderGetter.class, "request");
-            }
-            if (target.hasField("endpoint")) {
-                target.addGetter(URIGetter.class, "endpoint");
-            }
+            target.addField(AsyncContextAccessor.class);
 
-            final InstrumentMethod invokeMethod = target.getDeclaredMethod("finishMarshalling", "software.amazon.awssdk.core.SdkPojo");
-            if (invokeMethod != null) {
-                invokeMethod.addInterceptor(XmlProtocolMarshallerInterceptor.class);
+            return target.toBytecode();
+        }
+    }
+
+    public static class ExceptionReportingUtilsTransform implements TransformCallback {
+        @Override
+        public byte[] doInTransform(Instrumentor instrumentor, ClassLoader loader, String className, Class<?> classBeingRedefined, ProtectionDomain protectionDomain, byte[] classfileBuffer) throws InstrumentException {
+            final InstrumentClass target = instrumentor.getInstrumentClass(loader, className, classfileBuffer);
+
+            final InstrumentMethod reportFailureMethod = target.getDeclaredMethod("reportFailureToInterceptors", "software.amazon.awssdk.core.internal.http.RequestExecutionContext", "java.lang.Throwable");
+            if (reportFailureMethod != null) {
+                reportFailureMethod.addInterceptor(ExecutionFailureInterceptor.class);
             }
 
             return target.toBytecode();

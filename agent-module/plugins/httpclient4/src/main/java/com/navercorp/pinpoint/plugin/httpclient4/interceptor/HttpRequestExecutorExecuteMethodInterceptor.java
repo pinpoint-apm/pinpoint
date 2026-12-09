@@ -40,6 +40,7 @@ import com.navercorp.pinpoint.bootstrap.plugin.request.util.CookieRecorderFactor
 import com.navercorp.pinpoint.bootstrap.plugin.response.ResponseHeaderRecorderFactory;
 import com.navercorp.pinpoint.bootstrap.plugin.response.ServerResponseHeaderRecorder;
 import com.navercorp.pinpoint.common.plugin.util.HostAndPort;
+import com.navercorp.pinpoint.bootstrap.util.ScopeUtils;
 import com.navercorp.pinpoint.common.trace.AnnotationKey;
 import com.navercorp.pinpoint.common.util.ArrayArgumentUtils;
 import com.navercorp.pinpoint.common.util.IntBooleanIntBooleanValue;
@@ -117,6 +118,13 @@ public class HttpRequestExecutorExecuteMethodInterceptor extends SpanEventBlockS
 
     @Override
     public void beforeTrace(Trace trace, SpanEventRecorder recorder, Object target, Object[] args) {
+        if (ScopeUtils.isClientDestinationScope(trace)) {
+            // The caller records the destination, e.g. the AWS SDK S3 client. Keep the event out of the server map.
+            recorder.recordServiceType(HttpClient4Constants.HTTP_CLIENT_4_INTERNAL);
+        } else {
+            recorder.recordServiceType(HttpClient4Constants.HTTP_CLIENT_4);
+        }
+
         final HttpRequest httpRequest = getHttpRequest(args);
         if (httpRequest == null) {
             return;
@@ -137,7 +145,19 @@ public class HttpRequestExecutorExecuteMethodInterceptor extends SpanEventBlockS
 
     @Override
     public void doInBeforeTrace(SpanEventRecorder recorder, Object target, Object[] args) throws Exception {
-        recorder.recordServiceType(HttpClient4Constants.HTTP_CLIENT_4);
+    }
+
+    @Override
+    public void afterTrace(Trace trace, SpanEventRecorder recorder, Object target, Object[] args, Object result, Throwable throwable) {
+        if (!ScopeUtils.isClientDestinationScope(trace)) {
+            return;
+        }
+        final HttpRequest httpRequest = getHttpRequest(args);
+        if (httpRequest == null) {
+            return;
+        }
+        final NameIntValuePair<String> host = getHost();
+        this.clientRequestRecorder.recordInternalDisplay(recorder, new HttpClient4RequestWrapper(httpRequest, host.getName(), host.getValue()));
     }
 
     private String getHostString(String hostName, int port) {

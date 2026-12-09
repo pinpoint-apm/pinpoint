@@ -22,4 +22,6 @@ import com.navercorp.pinpoint.common.trace.ServiceTypeProvider;
 public class AwsSdkS3Constants {
     public static final ServiceType AWS_SDK_S3 = ServiceTypeProvider.getByName("AWS_SDK_S3");
     public static final ServiceType AWS_SDK_S3_INTERNAL = ServiceTypeProvider.getByName("AWS_SDK_S3_INTERNAL");
+
+    public static final String INVOKE_SCOPE = "AwsSdkS3InvokeScope";
 }

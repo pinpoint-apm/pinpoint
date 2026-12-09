@@ -29,29 +29,30 @@ import com.navercorp.pinpoint.bootstrap.util.InterceptorUtils;
 import com.navercorp.pinpoint.common.plugin.util.HostAndPort;
 import com.navercorp.pinpoint.common.trace.AnnotationKey;
 import com.navercorp.pinpoint.plugin.aws.sdk.s3.AwsSdkS3Constants;
-import com.navercorp.pinpoint.plugin.aws.sdk.s3.RequestBuilderGetter;
-import com.navercorp.pinpoint.plugin.aws.sdk.s3.URIGetter;
-import software.amazon.awssdk.http.SdkHttpFullRequest;
+import com.navercorp.pinpoint.plugin.aws.sdk.s3.AwsSdkS3PluginConfig;
+import com.navercorp.pinpoint.plugin.aws.sdk.s3.S3ExecutionAttributeUtils;
 
 import java.net.URI;
 
-public class XmlProtocolMarshallerInterceptor extends SpanEventBlockSimpleAroundInterceptorForPlugin {
+/**
+ * Records the S3 destination on invoke(), which runs the whole request pipeline: signing, retries, the HTTP call and
+ * the response handling. The asynchronous handler returns a future, so only the call time is recorded for it.
+ */
+public class BaseClientHandlerInvokeInterceptor extends SpanEventBlockSimpleAroundInterceptorForPlugin {
     private final ClientDatabaseRequestRecorder<ClientDatabaseRequestWrapper> clientRequestRecorder;
+    private final boolean markError;
 
-    public XmlProtocolMarshallerInterceptor(TraceContext traceContext, MethodDescriptor methodDescriptor) {
+    public BaseClientHandlerInvokeInterceptor(TraceContext traceContext, MethodDescriptor methodDescriptor) {
         super(traceContext, methodDescriptor);
 
         final ClientDatabaseRequestAdaptor<ClientDatabaseRequestWrapper> clientRequestAdaptor = ClientDatabaseRequestWrapperAdaptor.INSTANCE;
         this.clientRequestRecorder = new ClientDatabaseRequestRecorder<>(clientRequestAdaptor);
+        this.markError = AwsSdkS3PluginConfig.isMarkError(traceContext.getProfilerConfig());
     }
 
     @Override
-    public Trace currentTrace() {
-        return traceContext.currentRawTraceObject();
-    }
-
-    @Override
-    public void beforeTrace(Trace trace, SpanEventRecorder recorder, Object target, Object[] args) {
+    public boolean checkBeforeTraceBlockBegin(Trace trace, Object target, Object[] args) {
+        return S3ExecutionAttributeUtils.isS3(S3ExecutionAttributeUtils.getExecutionAttributes(args));
     }
 
     @Override
@@ -62,15 +63,13 @@ public class XmlProtocolMarshallerInterceptor extends SpanEventBlockSimpleAround
     @Override
     public void doInAfterTrace(SpanEventRecorder recorder, Object target, Object[] args, Object result, Throwable throwable) throws Exception {
         recorder.recordApi(methodDescriptor);
-        recorder.recordException(throwable);
+        recorder.recordException(markError, throwable);
 
-        final SdkHttpFullRequest.Builder builder = ((RequestBuilderGetter) target)._$PINPOINT$_getRequestBuilder();
-        final URI uri = ((URIGetter) target)._$PINPOINT$_getURI();
-        if (builder == null || uri == null) {
+        final URI uri = S3ExecutionAttributeUtils.getClientEndpoint(S3ExecutionAttributeUtils.getExecutionAttributes(args));
+        if (uri == null) {
             return;
         }
 
-        // Accessing httpRequest here not BEFORE() because it can cause side effect.
         final ClientDatabaseRequestWrapper clientRequest = new S3ClientDatabaseRequestWrapper(uri);
         this.clientRequestRecorder.record(recorder, clientRequest);
         final String url = getUrl(uri);

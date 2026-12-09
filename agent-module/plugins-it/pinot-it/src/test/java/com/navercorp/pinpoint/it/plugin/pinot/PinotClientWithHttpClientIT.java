@@ -155,7 +155,8 @@ public class PinotClientWithHttpClientIT {
         // ASYNC_HTTP_CLIENT inside the Pinot event would add the broker to the server map twice
         final Method execute = DefaultAsyncHttpClient.class.getDeclaredMethod("execute", Request.class, AsyncHandler.class);
         verifier.verifyTrace(Expectations.event("ASYNC_HTTP_CLIENT_INTERNAL", execute, null, null, broker.getHostAndPort(),
-                Expectations.annotation("http.url", url), Expectations.annotation("http.entity", Expectations.anyAnnotationValue())));
+                Expectations.annotation("http.internal.display", url), Expectations.annotation("http.url", url),
+                Expectations.annotation("http.entity", Expectations.anyAnnotationValue())));
 
         final Method onStatusReceived = AsyncCompletionHandler.class.getMethod("onStatusReceived", HttpResponseStatus.class);
         verifier.verifyTrace(Expectations.event("ASYNC", "Asynchronous Invocation"));
