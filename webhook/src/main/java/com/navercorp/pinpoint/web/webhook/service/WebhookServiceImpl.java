@@ -41,23 +41,20 @@ public class WebhookServiceImpl implements WebhookService {
         webhookDao.deleteWebhookByApplicationName(applicationName);
     }
 
-    @Override
-    public void deleteWebhookByServiceName(String serviceName) {
-        webhookDao.deleteWebhookByServiceName(serviceName);
-    }
 
     @Override
     public List<Webhook> selectWebhookByApplicationName(String applicationName) {
         return webhookDao.selectWebhookByApplicationName(applicationName);
     }
 
-    @Override
-    public List<Webhook> selectWebhookByServiceName(String serviceName) {
-        return webhookDao.selectWebhookByServiceName(serviceName);
-    }
 
     @Override
     public List<Webhook> selectWebhookByRuleId(String ruleId) {
         return webhookDao.selectWebhookByRuleId(ruleId);
+    }
+
+    @Override
+    public Webhook selectWebhook(String webhookId) {
+        return webhookDao.selectWebhook(webhookId);
     }
 }

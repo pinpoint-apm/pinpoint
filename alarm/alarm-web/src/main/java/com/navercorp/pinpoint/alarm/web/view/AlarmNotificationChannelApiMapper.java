@@ -19,6 +19,8 @@ import org.springframework.util.StringUtils;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import com.navercorp.pinpoint.common.server.webhook.WebhookUrlMask;
+import com.navercorp.pinpoint.alarm.vo.AlarmMethodType;
 import com.navercorp.pinpoint.alarm.vo.AlarmNotificationChannel;
 import org.springframework.stereotype.Component;
 
@@ -52,11 +54,11 @@ public class AlarmNotificationChannelApiMapper {
                 channel.getServiceName(),
                 channel.getChannelName(),
                 channel.getMethodType(),
-                channel.getDestination(),
+                destination(channel),
                 toConfigJson(channel.getConfig()),
                 channel.getUpdatedAt(),
                 channel.getWebhookAlias(),
-                channel.getWebhookUrl(),
+                WebhookUrlMask.mask(channel.getWebhookUrl()),
                 channel.getTemplateCount(),
                 channel.getAffectedRuleCount(),
                 channel.getEnabledAffectedRuleCount(),
@@ -97,5 +99,12 @@ public class AlarmNotificationChannelApiMapper {
         if (config == null || !config.isObject()) {
             throw new IllegalArgumentException("config must be a JSON object");
         }
+    }
+
+    private static String destination(AlarmNotificationChannel channel) {
+        if (channel.getMethodType() == AlarmMethodType.WEBHOOK) {
+            return WebhookUrlMask.mask(channel.getDestination());
+        }
+        return channel.getDestination();
     }
 }

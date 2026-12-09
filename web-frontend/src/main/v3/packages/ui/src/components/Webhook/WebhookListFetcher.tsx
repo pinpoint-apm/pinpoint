@@ -25,7 +25,7 @@ export const WebhookListFetcher = ({
       {children
         ? children(webhookList)
         : webhookList && webhookList.length > 0
-          ? webhookList.map((webhook) => webhook.alias)
+          ? webhookList.map((webhook) => webhook.alias || webhook.url)
           : empty}
     </>
   );

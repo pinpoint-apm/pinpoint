@@ -16,6 +16,7 @@
 package com.navercorp.pinpoint.web.problem;
 
 import tools.jackson.databind.ser.std.ToStringSerializer;
+import com.navercorp.pinpoint.alarm.web.service.AlarmResourceNotFoundException;
 import com.navercorp.pinpoint.service.service.ServiceNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -107,6 +108,23 @@ public final class CustomExceptionHandler extends ResponseEntityExceptionHandler
         ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(status, ex.getMessage());
 
         problemDetail.setTitle("Forbidden");
+        addProperties(problemDetail, request);
+
+        return ResponseEntity
+                .status(status)
+                .body(problemDetail);
+    }
+
+    @ExceptionHandler(AlarmResourceNotFoundException.class)
+    public ResponseEntity<ProblemDetail> handleAlarmResourceNotFoundException(
+            AlarmResourceNotFoundException ex,
+            WebRequest request
+    ) {
+        logger.debug("handleAlarmResourceNotFoundException: {}", ex.getMessage());
+        HttpStatus status = HttpStatus.NOT_FOUND;
+        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(status, ex.getMessage());
+        problemDetail.setTitle(status.getReasonPhrase());
+
         addProperties(problemDetail, request);
 
         return ResponseEntity

@@ -1,20 +1,24 @@
 package com.navercorp.pinpoint.web.alarm;
 
+import com.navercorp.pinpoint.alarm.web.service.AlarmResourceNotFoundException;
 import com.navercorp.pinpoint.alarm.web.service.UserGroupMembershipValidator;
 import com.navercorp.pinpoint.web.alarm.vo.Rule;
 import com.navercorp.pinpoint.web.dao.AlarmDao;
 import org.junit.jupiter.api.Test;
+
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-class AlarmRuleMembershipValidatorTest {
+class AlarmRuleValidatorTest {
 
     private final AlarmDao alarmDao = mock(AlarmDao.class);
     private final UserGroupMembershipValidator membershipValidator = mock(UserGroupMembershipValidator.class);
-    private final AlarmRuleMembershipValidator validator = new AlarmRuleMembershipValidator(alarmDao, membershipValidator);
+    private final AlarmRuleValidator validator = new AlarmRuleValidator(alarmDao, membershipValidator);
 
     @Test
     void newRuleWithMailIsChecked() {
@@ -58,19 +62,18 @@ class AlarmRuleMembershipValidatorTest {
     }
 
     @Test
-    void ruleOfAnotherApplicationIsChecked() {
+    void ruleOfAnotherApplicationIsNotFound() {
         saved(rule("1", "other-app", "team-a", false, true));
 
-        validator.validateUpdate(rule("1", "app", "team-a", false, true));
-
-        verify(membershipValidator).validate("team-a");
+        assertThatThrownBy(() -> validator.validateUpdate(rule("1", "app", "team-a", false, true)))
+                .isInstanceOf(AlarmResourceNotFoundException.class);
+        verifyNoInteractions(membershipValidator);
     }
 
     @Test
-    void unknownRuleIsChecked() {
-        validator.validateUpdate(rule("9", "app", "team-a", false, true));
-
-        verify(membershipValidator).validate("team-a");
+    void unknownRuleIsNotFound() {
+        assertThatThrownBy(() -> validator.requireRule("9", "app"))
+                .isInstanceOf(AlarmResourceNotFoundException.class);
     }
 
     private void saved(Rule rule) {

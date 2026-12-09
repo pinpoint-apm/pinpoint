@@ -34,32 +34,33 @@ export const WebhookDetail = ({
 }: WebhookDetailProps) => {
   const toast = useReactToastifyToast();
   const { t } = useTranslation();
-  const formSchema = React.useMemo(
-    () =>
-      z.object({
-        alias: z.string().max(256).optional(),
-        url: z
-          .string({
-            error: t('COMMON.REQUIRED', {
-              requiredField: t('CONFIGURATION.WEBHOOK.URL'),
-            }),
-          })
-          .max(256)
-          .regex(
-            new RegExp(
-              // eslint-disable-next-line
-              /((([A-Za-z]{3,9}:(?:\/\/)?)(?:[\-;:&=\+\$,\w]+@)?[A-Za-z0-9\.\-]+|(?:www\.|[\-;:&=\+\$,\w]+@)[A-Za-z0-9\.\-]+)((?:\/[\+~%\/\.\w\-_]*)?\??(?:[\-\+=&;%@\.\w_]*)#?(?:[\.\!\/\\\w]*))?)/,
-            ),
-            t('CONFIGURATION.WEBHOOK.INVALID_URL_FORMAT'),
-          ),
-      }),
-    [t],
-  );
+  const isEdit = !!data?.webhookId;
+  const formSchema = React.useMemo(() => {
+    const urlSchema = z
+      .string({
+        error: t('COMMON.REQUIRED', {
+          requiredField: t('CONFIGURATION.WEBHOOK.URL'),
+        }),
+      })
+      .max(256)
+      .regex(
+        new RegExp(
+          // eslint-disable-next-line
+          /((([A-Za-z]{3,9}:(?:\/\/)?)(?:[\-;:&=\+\$,\w]+@)?[A-Za-z0-9\.\-]+|(?:www\.|[\-;:&=\+\$,\w]+@)[A-Za-z0-9\.\-]+)((?:\/[\+~%\/\.\w\-_]*)?\??(?:[\-\+=&;%@\.\w_]*)#?(?:[\.\!\/\\\w]*))?)/,
+        ),
+        t('CONFIGURATION.WEBHOOK.INVALID_URL_FORMAT'),
+      );
+    return z.object({
+      alias: z.string().max(256).optional(),
+      // The server sends the url masked and keeps the stored one when an edit leaves it empty.
+      url: isEdit ? urlSchema.or(z.literal('')) : urlSchema,
+    });
+  }, [t, isEdit]);
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
       alias: data?.alias || '',
-      url: data?.url || '',
+      url: '',
     },
   });
   const { mutate: webhookMutate } = useWebhookMutation({
@@ -74,7 +75,6 @@ export const WebhookDetail = ({
     const mergedWebhook = {
       ...data,
       ...value,
-      alias: value.alias ? value.alias : value.url,
     } as Webhook.WebhookData;
     webhookMutate({ params: mergedWebhook, method });
   };
@@ -117,6 +117,7 @@ export const WebhookDetail = ({
                       {...field}
                       className={cn({ 'border-destructive': fieldState.invalid })}
                       disabled={!editable}
+                      placeholder={data?.url}
                     />
                   </FormControl>
                   <FormDescription></FormDescription>

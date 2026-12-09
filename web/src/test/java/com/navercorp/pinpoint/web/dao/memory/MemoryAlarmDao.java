@@ -77,8 +77,7 @@ public class MemoryAlarmDao implements AlarmDao {
         return alarmRule.get(ruleId);
     }
 
-    @Override
-    public List<Rule> selectRuleByUserGroupId(String userGroupId) {
+    private List<Rule> selectRuleByUserGroupId(String userGroupId) {
         List<Rule> ruleList = new ArrayList<>();
 
         for (Entry<String, Rule> entry : alarmRule.entrySet()) {

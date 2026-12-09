@@ -27,12 +27,6 @@
         WHERE rule_id = #{ruleId}
     </select>
 
-    <select id="selectRuleByUserGroupId" resultType="Rule">
-        SELECT *, application_id AS application_name
-        FROM alarm_rule
-        WHERE user_group_id = #{userGroupId}
-    </select>
-
     <select id="selectRuleByApplicationName" resultType="Rule">
         SELECT *, application_id AS application_name
         FROM alarm_rule

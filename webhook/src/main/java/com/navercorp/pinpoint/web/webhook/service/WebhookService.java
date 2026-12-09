@@ -14,11 +14,9 @@ public interface WebhookService {
 
     void deleteWebhookByApplicationName(String applicationName);
 
-    void deleteWebhookByServiceName(String serviceName);
-
     List<Webhook> selectWebhookByApplicationName(String applicationName);
 
-    List<Webhook> selectWebhookByServiceName(String serviceName);
-
     List<Webhook> selectWebhookByRuleId(String ruleId);
+
+    Webhook selectWebhook(String webhookId);
 }

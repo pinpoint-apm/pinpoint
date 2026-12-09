@@ -43,9 +43,9 @@ public class WebhookServiceImplTest {
     @BeforeEach
     public void before() {
         webhookList = List.of(
-                new Webhook("1340", "webhook", "testUrl", "testApp", "testGroup"),
-                new Webhook("1341", "webhook1", "testUrl1", "testApp", "testGroup1"),
-                new Webhook("1342", "webhook2", "testUrl2", "testApp1", "testGroup1")
+                new Webhook("1340", "webhook", "testUrl", "testApp"),
+                new Webhook("1341", "webhook1", "testUrl1", "testApp"),
+                new Webhook("1342", "webhook2", "testUrl2", "testApp1")
         );
     }
 
@@ -55,7 +55,7 @@ public class WebhookServiceImplTest {
         WebhookDao webhookDao = new MemoryWebhookDao();
         WebhookService webhookService = new WebhookServiceImpl(webhookDao, webhookSendInfoDao);
 
-        Webhook webhook = new Webhook("0", "alias", "url", "applicationName", "groupId");
+        Webhook webhook = new Webhook("0", "alias", "url", "applicationName");
         webhookService.insertWebhook(webhook);
 
         Webhook selectedWebhook = webhookDao.selectWebhook("0");
@@ -64,7 +64,6 @@ public class WebhookServiceImplTest {
         assertEquals(webhook.getAlias(), selectedWebhook.getAlias());
         assertEquals(webhook.getUrl(), selectedWebhook.getUrl());
         assertEquals(webhook.getApplicationName(), selectedWebhook.getApplicationName());
-        assertEquals(webhook.getServiceName(), selectedWebhook.getServiceName());
 
         webhookService.deleteWebhook(webhook);
         selectedWebhook = webhookDao.selectWebhook("0");
@@ -72,15 +71,15 @@ public class WebhookServiceImplTest {
     }
 
     @Test
-    public void updateWebhookSendInfoTest() {
+    public void updateWebhookTest() {
         WebhookSendInfoDao webhookSendInfoDao = new MemoryWebhookSendInfoDao(mock(WebhookDao.class));
         WebhookDao webhookDao = new MemoryWebhookDao();
         WebhookService webhookService = new WebhookServiceImpl(webhookDao, webhookSendInfoDao);
 
-        Webhook webhook = new Webhook("0", "alias", "url", "applicationName", "groupId");
+        Webhook webhook = new Webhook("0", "alias", "url", "applicationName");
         webhookService.insertWebhook(webhook);
 
-        Webhook updateWebhook = new Webhook("0", "alias1", "url1", "applicationName1", "groupId1");
+        Webhook updateWebhook = new Webhook("0", "alias1", "url1", "applicationName1");
         webhookService.updateWebhook(updateWebhook);
 
         Webhook selectedWebhook = webhookDao.selectWebhook("0");
@@ -90,7 +89,6 @@ public class WebhookServiceImplTest {
         assertEquals(updateWebhook.getAlias(), selectedWebhook.getAlias());
         assertEquals(updateWebhook.getUrl(), selectedWebhook.getUrl());
         assertEquals(updateWebhook.getApplicationName(), selectedWebhook.getApplicationName());
-        assertEquals(updateWebhook.getServiceName(), selectedWebhook.getServiceName());
     }
 
     @Test
@@ -109,26 +107,6 @@ public class WebhookServiceImplTest {
         webhookService.deleteWebhookByApplicationName("testApp");
 
         selectedWebhooks = webhookService.selectWebhookByApplicationName("testApp");
-        assertThat(selectedWebhooks).isEmpty();
-    }
-
-
-    @Test
-    public void selectWebhookByServiceNameTest() {
-        WebhookSendInfoDao webhookSendInfoDao = new MemoryWebhookSendInfoDao(mock(WebhookDao.class));
-        WebhookDao webhookDao = new MemoryWebhookDao();
-        WebhookService webhookService = new WebhookServiceImpl(webhookDao, webhookSendInfoDao);
-
-        for (Webhook webhook : webhookList) {
-            webhookService.insertWebhook(webhook);
-        }
-
-        List<Webhook> selectedWebhooks = webhookService.selectWebhookByServiceName("testGroup1");
-        assertThat(selectedWebhooks).hasSize(2);
-
-        webhookService.deleteWebhookByServiceName("testGroup1");
-
-        selectedWebhooks = webhookService.selectWebhookByServiceName("testGroup1");
         assertThat(selectedWebhooks).isEmpty();
     }
 }

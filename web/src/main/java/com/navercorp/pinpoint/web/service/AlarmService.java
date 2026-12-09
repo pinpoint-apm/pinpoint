@@ -29,8 +29,6 @@ public interface AlarmService {
 
     void deleteRule(String ruleId, boolean webhookSend);
 
-    List<Rule> selectRuleByUserGroupId(String userGroupId);
-
     List<Rule> selectRuleByApplicationName(String applicationName);
 
     List<String> selectApplicationName();

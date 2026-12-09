@@ -34,8 +34,6 @@ public interface AlarmDao {
 
     Rule selectRuleByRuleId(String ruleId);
 
-    List<Rule> selectRuleByUserGroupId(String userGroupId);
-    
     List<Rule> selectRuleByApplicationName(String applicationName);
 
     List<String> selectApplicationName();

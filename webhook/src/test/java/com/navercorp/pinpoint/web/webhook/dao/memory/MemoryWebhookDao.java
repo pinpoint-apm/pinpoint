@@ -65,14 +65,6 @@ public class MemoryWebhookDao implements WebhookDao {
         }
     }
 
-    @Override
-    public void deleteWebhookByServiceName(String serviceName) {
-        for (Webhook webhook : webhooks.values()) {
-            if (serviceName.equals(webhook.getServiceName())) {
-                webhooks.remove(webhook.getWebhookId());
-            }
-        }
-    }
 
     @Override
     public List<Webhook> selectWebhookByApplicationName(String applicationName) {
@@ -85,16 +77,6 @@ public class MemoryWebhookDao implements WebhookDao {
         return selectedWebhooks;
     }
 
-    @Override
-    public List<Webhook> selectWebhookByServiceName(String serviceName) {
-        List<Webhook> selectedWebhooks = new ArrayList<>();
-        for (Webhook webhook : webhooks.values()) {
-            if (serviceName.equals(webhook.getServiceName())) {
-                selectedWebhooks.add(webhook);
-            }
-        }
-        return selectedWebhooks;
-    }
 
     @Override
     public List<Webhook> selectWebhookByRuleId(String ruleId) {

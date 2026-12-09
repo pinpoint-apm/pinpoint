@@ -32,7 +32,7 @@ public class AlarmNotificationChannelRequest {
     @NotNull(message = "methodType must not be null")
     private AlarmMethodType methodType;
 
-    @NotBlank(message = "destination must not be blank")
+    // Blank on an update of a webhook channel keeps the stored url, which the client sees only masked.
     @Size(max = AlarmValidationConstants.MAX_DESTINATION_LENGTH,
             message = "destination is too long")
     private String destination;

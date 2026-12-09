@@ -7,16 +7,14 @@ public class Webhook {
     private String alias;
     private String url;
     private String applicationName;
-    private String serviceName;
 
     public Webhook() {}
 
-    public Webhook(String webhookId, String alias, String url, String applicationName, String serviceName) {
+    public Webhook(String webhookId, String alias, String url, String applicationName) {
         this.webhookId = webhookId;
         this.alias = alias;
         this.url = url;
         this.applicationName = applicationName;
-        this.serviceName = serviceName;
     }
 
     public String getWebhookId() {
@@ -51,14 +49,6 @@ public class Webhook {
         this.applicationName = StringPrecondition.requireHasLength(applicationName, "applicationName");
     }
 
-    public String getServiceName() {
-        return serviceName;
-    }
-
-    public void setServiceName(String serviceName) {
-        this.serviceName = serviceName;
-    }
-
     @Override
     public String toString() {
         return "Webhook{" +
@@ -66,7 +56,6 @@ public class Webhook {
                 "alias='" + alias + '\'' +
                 "url='" + url + '\'' +
                 "applicationName='" + applicationName + '\'' +
-                "serviceName='" + serviceName + '\'' +
                 '}';
     }
 }

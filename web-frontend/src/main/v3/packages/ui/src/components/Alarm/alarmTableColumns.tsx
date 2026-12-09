@@ -1,19 +1,8 @@
-import React from 'react';
 import type { TFunction } from 'i18next';
-import { useTranslation } from 'react-i18next';
 import { AlarmRule } from '@pinpoint-fe/ui/src/constants';
-import { CellContext, ColumnDef } from '@tanstack/react-table';
-import { RxDotsVertical } from 'react-icons/rx';
+import { ColumnDef } from '@tanstack/react-table';
 import { MdOutlineEmail, MdOutlineSms, MdOutlineWebhook } from 'react-icons/md';
-import { Button } from '../../components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '../../components/ui/dropdown-menu';
-import { AlarmPermissionContext } from '.';
+import { AlarmActionButtons } from './AlarmActionButtons';
 
 export const AlarmTypes = ({ data }: { data: AlarmRule.AlarmRuleData }) => {
   const { emailSend, smsSend, webhookSend } = data;
@@ -82,7 +71,13 @@ export const alarmTableColumns: (
     accessorKey: 'actions',
     header: () => t('CONFIGURATION.COMMON.LABEL.ACTIONS'),
     cell: (props) => {
-      return <ActionButtons cellProps={props} columnProps={{ onClickEdit, onClickDelete }} />;
+      return (
+        <AlarmActionButtons
+          data={props.row.original}
+          onClickEdit={onClickEdit}
+          onClickDelete={onClickDelete}
+        />
+      );
     },
     meta: {
       headerClassName: 'w-20',
@@ -90,47 +85,3 @@ export const alarmTableColumns: (
     },
   },
 ];
-
-const ActionButtons = ({
-  cellProps,
-  columnProps,
-}: {
-  cellProps: CellContext<AlarmRule.AlarmRuleData, unknown>;
-  columnProps: AlarmTableColumns;
-}) => {
-  const { t } = useTranslation();
-  const { permissionContext } = React.useContext(AlarmPermissionContext);
-
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="outline" className="px-2 py-1">
-          <RxDotsVertical />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent>
-        <DropdownMenuItem
-          className="hover:cursor-pointer"
-          disabled={!permissionContext.edit}
-          onClick={(e) => {
-            e.stopPropagation();
-            columnProps.onClickEdit?.(cellProps.row.original);
-          }}
-        >
-          {t('COMMON.EDIT')}
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem
-          className="text-destructive focus:text-destructive hover:cursor-pointer"
-          disabled={!permissionContext.delete}
-          onClick={(e) => {
-            e.stopPropagation();
-            columnProps.onClickDelete?.(cellProps.row.original);
-          }}
-        >
-          {t('COMMON.DELETE')}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-};

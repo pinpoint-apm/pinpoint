@@ -154,7 +154,9 @@ export const AlarmDetail = ({
     applicationName: data?.applicationName,
   });
   const { refetch: refetchUsedWebhookList } = useGetWebhook({
+    applicationName: data?.ruleId ? data?.applicationName : undefined,
     ruleId: data?.ruleId,
+    disableFetch: !data?.ruleId,
   });
   const userGroupQuery = getAlarmUserGroupQuery(configuration);
   const { data: userGroupList } = useGetUserGroup(userGroupQuery.params, {

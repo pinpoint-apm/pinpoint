@@ -8,7 +8,6 @@ import org.springframework.context.annotation.Configuration;
 
 @Configuration
 @ComponentScan({
-        "com.navercorp.pinpoint.web.webhook.controller",
         "com.navercorp.pinpoint.web.webhook.service",
         "com.navercorp.pinpoint.web.webhook.dao",
 })

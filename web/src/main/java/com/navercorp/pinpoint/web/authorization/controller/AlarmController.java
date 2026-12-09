@@ -20,9 +20,7 @@ import com.navercorp.pinpoint.common.server.response.Response;
 import com.navercorp.pinpoint.common.server.response.Result;
 import com.navercorp.pinpoint.common.server.response.SimpleResponse;
 import com.navercorp.pinpoint.common.util.StringUtils;
-import com.navercorp.pinpoint.service.web.resolver.ServiceParam;
-import com.navercorp.pinpoint.service.web.vo.ServiceName;
-import com.navercorp.pinpoint.web.alarm.AlarmRuleMembershipValidator;
+import com.navercorp.pinpoint.web.alarm.AlarmRuleValidator;
 import com.navercorp.pinpoint.web.alarm.CheckerCategory;
 import com.navercorp.pinpoint.web.alarm.vo.Rule;
 import com.navercorp.pinpoint.web.alarm.vo.RuleDeleteRequest;
@@ -53,64 +51,60 @@ import java.util.Objects;
 @Validated
 public class AlarmController {
 
-    public final static String USER_GROUP_ID_PARAMS = "userGroupId";
     public final static String APPLICATION_NAME_PARAMS = "applicationName";
 
     private final AlarmService alarmService;
-    private final AlarmRuleMembershipValidator ruleMembershipValidator;
+    private final AlarmRuleValidator ruleValidator;
 
-    public AlarmController(AlarmService alarmService, AlarmRuleMembershipValidator ruleMembershipValidator) {
+    public AlarmController(AlarmService alarmService, AlarmRuleValidator ruleValidator) {
         this.alarmService = Objects.requireNonNull(alarmService, "alarmService");
-        this.ruleMembershipValidator = Objects.requireNonNull(ruleMembershipValidator, "ruleMembershipValidator");
+        this.ruleValidator = Objects.requireNonNull(ruleValidator, "ruleValidator");
     }
 
-    @PreAuthorize("@naverPermissionEvaluator.hasAlarmPermission(#serviceName.getName(), #rule.getApplicationName(), T(com.navercorp.pinpoint.web.security.PermissionChecker).PERMISSION_ALARM_EDIT_ALARM_ONLY_MANAGER)")
+    @PreAuthorize("@naverPermissionEvaluator.hasAlarmPermission('DEFAULT', #rule.getApplicationName(), T(com.navercorp.pinpoint.web.security.PermissionChecker).PERMISSION_ALARM_EDIT_ALARM_ONLY_MANAGER)")
     @PostMapping
-    public AlarmResponse insertRule(@ServiceParam ServiceName serviceName, @RequestBody Rule rule) {
+    public AlarmResponse insertRule(@RequestBody Rule rule) {
         if (Rule.isRuleInvalidForPost(rule)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "there is not applicationName/checkerName/userGroupId/threashold to insert alarm rule");
         }
-        ruleMembershipValidator.validateInsert(rule);
+        ruleValidator.validateInsert(rule);
         final String ruleId = alarmService.insertRule(rule);
         return new AlarmResponse(Result.SUCCESS, ruleId);
     }
 
-    @PreAuthorize("@naverPermissionEvaluator.hasAlarmPermission(#serviceName.getName(), #request.applicationName(), T(com.navercorp.pinpoint.web.security.PermissionChecker).PERMISSION_ALARM_EDIT_ALARM_ONLY_MANAGER)")
+    @PreAuthorize("@naverPermissionEvaluator.hasAlarmPermission('DEFAULT', #request.applicationName(), T(com.navercorp.pinpoint.web.security.PermissionChecker).PERMISSION_ALARM_EDIT_ALARM_ONLY_MANAGER)")
     @DeleteMapping
-    public Response deleteRule(@ServiceParam ServiceName serviceName, @RequestBody RuleDeleteRequest request) {
+    public Response deleteRule(@RequestBody RuleDeleteRequest request) {
         if (StringUtils.isEmpty(request.ruleId())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "there is not ruleId to delete alarm rule");
         }
+        ruleValidator.requireRule(request.ruleId(), request.applicationName());
         alarmService.deleteRule(request.ruleId(), request.webhookSend());
         return SimpleResponse.ok();
     }
 
-    @GetMapping(params = USER_GROUP_ID_PARAMS)
-    public List<Rule> getRulesByUserGroup(@ServiceParam ServiceName serviceName, @RequestParam(value = USER_GROUP_ID_PARAMS) @NotBlank String userGroupId) {
-        return alarmService.selectRuleByUserGroupId(userGroupId);
-    }
-
+    @PreAuthorize("@naverPermissionEvaluator.hasAlarmReadPermission('DEFAULT', #applicationName)")
     @GetMapping(params = APPLICATION_NAME_PARAMS)
-    public List<Rule> getRulesByApplication(@ServiceParam ServiceName serviceName, @RequestParam(value = APPLICATION_NAME_PARAMS) @NotBlank String applicationName) {
+    public List<Rule> getRulesByApplication(@RequestParam(value = APPLICATION_NAME_PARAMS) @NotBlank String applicationName) {
         return alarmService.selectRuleByApplicationName(applicationName);
     }
 
-    @PreAuthorize("@naverPermissionEvaluator.hasAlarmPermission(#serviceName.getName(), #rule.getApplicationName(), T(com.navercorp.pinpoint.web.security.PermissionChecker).PERMISSION_ALARM_EDIT_ALARM_ONLY_MANAGER)")
+    @PreAuthorize("@naverPermissionEvaluator.hasAlarmPermission('DEFAULT', #rule.getApplicationName(), T(com.navercorp.pinpoint.web.security.PermissionChecker).PERMISSION_ALARM_EDIT_ALARM_ONLY_MANAGER)")
     @PutMapping
-    public Response updateRule(@ServiceParam ServiceName serviceName, @RequestBody Rule rule) {
+    public Response updateRule(@RequestBody Rule rule) {
         if (Rule.isRuleInvalid(rule)) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
                     "There is not ruleId/userGroupId/applicationName/checkerName to publish alarm rule"
             );
         }
-        ruleMembershipValidator.validateUpdate(rule);
+        ruleValidator.validateUpdate(rule);
         alarmService.updateRule(rule);
         return SimpleResponse.ok();
     }
 
     @GetMapping(value = "/checker")
-    public List<String> getCheckerName(@ServiceParam ServiceName serviceName) {
+    public List<String> getCheckerName() {
         return CheckerCategory.getNames();
     }
 

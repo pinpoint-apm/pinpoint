@@ -30,23 +30,32 @@ import { withSavedUserGroup } from '@pinpoint-fe/ui/src/utils';
 
 type WebhookFormat = 'DEFAULT' | 'SLACK';
 
-const makeFormSchema = (t: TFunction) =>
+// The server sends a stored webhook url masked and keeps it when an edit leaves the field empty.
+const makeFormSchema = (t: TFunction, keepsStoredUrl: boolean) =>
   z
     .object({
       channelName: z.string().min(1, t('CONFIGURATION.ALARM_V2.VALIDATION_NAME_REQUIRED')),
       methodType: z.enum(['SMS', 'EMAIL', 'WEBHOOK']),
-      destination: z.string().min(1, t('CONFIGURATION.ALARM_V2.VALIDATION_DESTINATION_REQUIRED')),
+      destination: z.string(),
       webhookFormat: z.enum(['DEFAULT', 'SLACK']).optional(),
     })
     .superRefine((data, ctx) => {
-      if (data.methodType === 'WEBHOOK') {
-        if (!isHttpUrl(data.destination)) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            message: t('CONFIGURATION.ALARM_V2.VALIDATION_INVALID_URL'),
-            path: ['destination'],
-          });
-        }
+      const isWebhook = data.methodType === 'WEBHOOK';
+      if (isWebhook && keepsStoredUrl && data.destination === '') {
+        return;
+      }
+      if (data.destination === '') {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: t('CONFIGURATION.ALARM_V2.VALIDATION_DESTINATION_REQUIRED'),
+          path: ['destination'],
+        });
+      } else if (isWebhook && !isHttpUrl(data.destination)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: t('CONFIGURATION.ALARM_V2.VALIDATION_INVALID_URL'),
+          path: ['destination'],
+        });
       }
     });
 
@@ -103,16 +112,17 @@ export const AlarmV2ChannelForm = ({
 }: AlarmV2ChannelFormProps) => {
   const { t } = useTranslation();
   const isEdit = !!data?.id;
-  const formSchema = React.useMemo(() => makeFormSchema(t), [t]);
+  const keepsStoredUrl = isEdit && data?.methodType === 'WEBHOOK';
+  const formSchema = React.useMemo(() => makeFormSchema(t, keepsStoredUrl), [t, keepsStoredUrl]);
   const parsedConfig = React.useMemo(() => parseChannelConfig(data?.config), [data?.config]);
   const defaultValues = React.useMemo<FormValues>(
     () => ({
       channelName: data?.channelName || '',
       methodType: data?.methodType || 'EMAIL',
-      destination: data?.destination || '',
+      destination: keepsStoredUrl ? '' : data?.destination || '',
       webhookFormat: parsedConfig.format,
     }),
-    [data?.channelName, data?.methodType, data?.destination, parsedConfig.format],
+    [data?.channelName, data?.methodType, data?.destination, keepsStoredUrl, parsedConfig.format],
   );
 
   const form = useForm<FormValues>({
@@ -250,7 +260,11 @@ export const AlarmV2ChannelForm = ({
                     {...field}
                     className={cn({ 'border-destructive': fieldState.invalid })}
                     disabled={formControlsDisabled}
-                    placeholder={t('CONFIGURATION.ALARM_V2.WEBHOOK_URL_PLACEHOLDER')}
+                    placeholder={
+                      keepsStoredUrl
+                        ? data?.destination
+                        : t('CONFIGURATION.ALARM_V2.WEBHOOK_URL_PLACEHOLDER')
+                    }
                   />
                 </FormControl>
               ) : (

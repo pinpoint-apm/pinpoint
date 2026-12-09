@@ -421,6 +421,7 @@ abstract class AlarmServiceTestSupport {
         int insertedCount;
         int lockedCount;
         int updatedCount;
+        AlarmNotificationChannel updated;
         AlarmNotificationChannel channel;
         List<AlarmNotificationChannel> channels = List.of();
         List<String> userGroupIds = List.of();
@@ -473,6 +474,7 @@ abstract class AlarmServiceTestSupport {
         @Override
         public void update(AlarmNotificationChannel channel) {
             updatedCount++;
+            updated = channel;
         }
 
         @Override
