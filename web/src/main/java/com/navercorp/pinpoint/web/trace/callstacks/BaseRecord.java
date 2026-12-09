@@ -35,9 +35,7 @@ public abstract class BaseRecord implements Record {
     protected long begin;
     protected long beginTimeNanos;
     protected long endTimeNanos;
-    protected long elapsed;
     protected long elapsedNanos;
-    protected long gap;
     protected long gapNanos;
     protected String agentId;
     protected String agentName;
@@ -52,7 +50,6 @@ public abstract class BaseRecord implements Record {
     protected ErrorKey errorKey;
     protected String transactionId;
     protected long spanId;
-    protected long executionMilliseconds;
     protected long executionNanos;
     protected MethodTypeEnum methodTypeEnum = MethodTypeEnum.DEFAULT;
     protected boolean isAuthorized;
@@ -101,24 +98,18 @@ public abstract class BaseRecord implements Record {
     }
 
     public long getElapsed() {
-        return elapsed;
+        return TimeUnit.NANOSECONDS.toMillis(elapsedNanos);
     }
 
     public long getElapsedNanos() {
-        if (elapsedNanos == 0) {
-            return TimeUnit.MILLISECONDS.toNanos(elapsed);
-        }
         return elapsedNanos;
     }
 
     public long getGap() {
-        return gap;
+        return TimeUnit.NANOSECONDS.toMillis(gapNanos);
     }
 
     public long getGapNanos() {
-        if (gapNanos == 0) {
-            return TimeUnit.MILLISECONDS.toNanos(gap);
-        }
         return gapNanos;
     }
 
@@ -205,13 +196,10 @@ public abstract class BaseRecord implements Record {
     }
 
     public long getExecutionMilliseconds() {
-        return executionMilliseconds;
+        return TimeUnit.NANOSECONDS.toMillis(executionNanos);
     }
 
     public long getExecutionNanos() {
-        if (executionNanos == 0) {
-            return TimeUnit.MILLISECONDS.toNanos(executionMilliseconds);
-        }
         return executionNanos;
     }
 
@@ -243,9 +231,7 @@ public abstract class BaseRecord implements Record {
                 ", begin=" + begin +
                 ", beginTimeNanos=" + beginTimeNanos +
                 ", endTimeNanos=" + endTimeNanos +
-                ", elapsed=" + elapsed +
                 ", elapsedNanos=" + elapsedNanos +
-                ", gap=" + gap +
                 ", gapNanos=" + gapNanos +
                 ", agentId='" + agentId + '\'' +
                 ", agentName='" + agentName + '\'' +
@@ -258,7 +244,6 @@ public abstract class BaseRecord implements Record {
                 ", errorKey=" + errorKey +
                 ", transactionId='" + transactionId + '\'' +
                 ", spanId=" + spanId +
-                ", executionMilliseconds=" + executionMilliseconds +
                 ", executionNanos=" + executionNanos +
                 ", methodTypeEnum=" + methodTypeEnum +
                 ", isAuthorized=" + isAuthorized +
