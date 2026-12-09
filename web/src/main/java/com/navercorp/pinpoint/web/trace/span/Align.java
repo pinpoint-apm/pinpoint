@@ -44,9 +44,13 @@ public interface Align {
 
     void setId(int id);
 
-    long getGapMillis();
+    default long getGapMillis() {
+        return TimeUnit.NANOSECONDS.toMillis(getGapNanos());
+    }
 
-    void setGapMillis(long gapMillis);
+    default void setGapMillis(long gapMillis) {
+        setGapNanos(TimeUnit.MILLISECONDS.toNanos(gapMillis));
+    }
 
     long getGapNanos();
 
@@ -60,9 +64,13 @@ public interface Align {
 
     boolean isAsyncFirst();
 
-    long getExecutionMillis();
+    default long getExecutionMillis() {
+        return TimeUnit.NANOSECONDS.toMillis(getExecutionNanos());
+    }
 
-    void setExecutionMillis(long executionMillis);
+    default void setExecutionMillis(long executionMillis) {
+        setExecutionNanos(TimeUnit.MILLISECONDS.toNanos(executionMillis));
+    }
 
     long getExecutionNanos();
 

@@ -41,10 +41,8 @@ public class SpanAlign implements Align {
     private final boolean openTelemetry;
 
     private int id;
-    private long gap;
     private long gapNanos;
     private int depth;
-    private long executionMillis;
     private long executionNanos;
 
     public SpanAlign(SpanBo spanBo) {
@@ -112,17 +110,6 @@ public class SpanAlign implements Align {
     }
 
     @Override
-    public long getGapMillis() {
-        return gap;
-    }
-
-    @Override
-    public void setGapMillis(long gapMillis) {
-        this.gap = gapMillis;
-        this.gapNanos = TimeUnit.MILLISECONDS.toNanos(gapMillis);
-    }
-
-    @Override
     public long getGapNanos() {
         return gapNanos;
     }
@@ -130,7 +117,6 @@ public class SpanAlign implements Align {
     @Override
     public void setGapNanos(long gapNanos) {
         this.gapNanos = gapNanos;
-        this.gap = TimeUnit.NANOSECONDS.toMillis(gapNanos);
     }
 
     @Override
@@ -155,17 +141,6 @@ public class SpanAlign implements Align {
     }
 
     @Override
-    public long getExecutionMillis() {
-        return executionMillis;
-    }
-
-    @Override
-    public void setExecutionMillis(long executionMillis) {
-        this.executionMillis = executionMillis;
-        this.executionNanos = TimeUnit.MILLISECONDS.toNanos(executionMillis);
-    }
-
-    @Override
     public long getExecutionNanos() {
         return executionNanos;
     }
@@ -173,7 +148,6 @@ public class SpanAlign implements Align {
     @Override
     public void setExecutionNanos(long executionNanos) {
         this.executionNanos = executionNanos;
-        this.executionMillis = TimeUnit.NANOSECONDS.toMillis(executionNanos);
     }
 
     @Override
@@ -362,10 +336,8 @@ public class SpanAlign implements Align {
                 ", meta=" + meta +
                 ", openTelemetry=" + openTelemetry +
                 ", id=" + id +
-                ", gap=" + gap +
                 ", gapNanos=" + gapNanos +
                 ", depth=" + depth +
-                ", executionMillis=" + executionMillis +
                 ", executionNanos=" + executionNanos +
                 '}';
     }
