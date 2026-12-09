@@ -25,7 +25,6 @@ import com.navercorp.pinpoint.common.server.bo.SpanBo;
 import com.navercorp.pinpoint.common.server.bo.SpanChunkBo;
 import com.navercorp.pinpoint.common.server.bo.SpanEventBo;
 import com.navercorp.pinpoint.common.server.bo.SpanOwner;
-import com.navercorp.pinpoint.common.server.bo.TraceSourceType;
 import com.navercorp.pinpoint.common.server.uid.ServiceUid;
 import com.navercorp.pinpoint.common.trace.ServiceType;
 import com.navercorp.pinpoint.common.trace.ServiceTypeCategory;
@@ -261,7 +260,7 @@ public class ApplicationMapBuilder {
         model.addResponseTime(new ResponseTimeRow(selfVertex, span.getAgentId(), span.getElapsed(), span.hasError()));
     }
 
-    private void logInvalidSpan(BasicSpan span, InvalidSpanReason reason) {
+    private void logInvalidSpan(SpanBo span, InvalidSpanReason reason) {
         // OTel-sourced spans routinely lack Pinpoint parent-app context (upstream does not
         // propagate a pp= tracestate entry), so an invalid span is expected noise rather than
         // an anomaly here. Keep it at debug for OTel and at info for native Pinpoint spans,
@@ -276,8 +275,8 @@ public class ApplicationMapBuilder {
         }
     }
 
-    private Level resolveInvalidSpanLevel(BasicSpan span) {
-        return span.getTraceSourceType() == TraceSourceType.OPENTELEMETRY ? Level.DEBUG : Level.INFO;
+    private Level resolveInvalidSpanLevel(SpanBo span) {
+        return span.isOpenTelemetry() ? Level.DEBUG : Level.INFO;
     }
 
     private enum InvalidSpanReason {
