@@ -19,7 +19,6 @@ package com.navercorp.pinpoint.web.trace.span;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
-import java.util.concurrent.TimeUnit;
 
 /**
  * @author jaehong.kim
@@ -81,18 +80,14 @@ public class CallTreeIterator implements Iterator<CallTreeNode> {
 
         final Align align = node.getAlign();
         if (align.isMeta()) {
-            align.setGapMillis(0);
             align.setGapNanos(0);
             align.setDepth(node.getDepth());
-            align.setExecutionMillis(0);
             align.setExecutionNanos(0);
         } else {
             final long gapNanos = getGapNanos();
             final long executionNanos = getExecutionTimeNanos();
-            align.setGapMillis(TimeUnit.NANOSECONDS.toMillis(gapNanos));
             align.setGapNanos(gapNanos);
             align.setDepth(node.getDepth());
-            align.setExecutionMillis(TimeUnit.NANOSECONDS.toMillis(executionNanos));
             align.setExecutionNanos(executionNanos);
         }
 
