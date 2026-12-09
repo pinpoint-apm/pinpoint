@@ -34,8 +34,6 @@ public interface Record {
 
     int getTab();
 
-    String getTabspace();
-
     boolean isMethod();
 
     String getTitle();
