@@ -29,7 +29,6 @@ import com.navercorp.pinpoint.common.server.bo.SpanChunkBo;
 import com.navercorp.pinpoint.common.server.bo.SpanEventBo;
 import com.navercorp.pinpoint.common.server.bo.SpanEventComparator;
 import com.navercorp.pinpoint.common.server.bo.SpanOwner;
-import com.navercorp.pinpoint.common.server.bo.TraceSourceType;
 import com.navercorp.pinpoint.common.server.bo.serializer.RowKeyDecoder;
 import com.navercorp.pinpoint.common.server.uid.ServiceNameFactory;
 import com.navercorp.pinpoint.common.server.bo.serializer.trace.v2.SpanDecoder;
@@ -220,7 +219,7 @@ public class SpanMapperV2 implements RowMapper<List<SpanBo>> {
     }
 
     private boolean isChildSpanChunk(SpanBo spanBo, SpanChunkBo spanChunkBo) {
-        if (spanBo.getTraceSourceType() == TraceSourceType.OPENTELEMETRY) {
+        if (spanBo.isOpenTelemetry()) {
             if (!isOpenTelemetryChildSpanChunk(spanBo, spanChunkBo)) {
                 return false;
             }

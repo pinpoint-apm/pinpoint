@@ -98,7 +98,7 @@ public class SpanAligner {
     private void populateSpanEvent(final Node node, final SpanCallTree spanCallTree, final List<Align> alignList) {
         // cursor tree
         SpanCallTree tree = spanCallTree;
-        if (node.isOpentelemetry()) {
+        if (node.isOpenTelemetry()) {
             SpanBo spanBo = node.getSpanBo();
             addLink(spanBo.getParentSpanId(), spanBo.getSpanId(), node, tree);
         }
@@ -125,7 +125,7 @@ public class SpanAligner {
                 tree = corruptedCallTree;
             }
             // link
-            if (node.isOpentelemetry()) {
+            if (node.isOpenTelemetry()) {
                 addLink(align.getSpanBo().getParentSpanId(), align.getOpenTelemetrySpanId(), node, tree);
             } else {
                 final long nextSpanId = align.getSpanEventBo().getNextSpanId();

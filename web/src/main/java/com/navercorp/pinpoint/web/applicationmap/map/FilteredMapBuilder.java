@@ -24,7 +24,6 @@ import com.navercorp.pinpoint.common.server.bo.BasicSpan;
 import com.navercorp.pinpoint.common.server.bo.SpanBo;
 import com.navercorp.pinpoint.common.server.bo.SpanChunkBo;
 import com.navercorp.pinpoint.common.server.bo.SpanEventBo;
-import com.navercorp.pinpoint.common.server.bo.TraceSourceType;
 import com.navercorp.pinpoint.common.server.trace.ServerTraceId;
 import com.navercorp.pinpoint.common.server.util.UserNodeUtils;
 import com.navercorp.pinpoint.common.timeseries.window.TimeWindow;
@@ -113,7 +112,7 @@ public class FilteredMapBuilder {
         final MultiValueMap<TraceSpanKey, SpanBo> index = new LinkedMultiValueMap<>();
         for (List<SpanBo> transaction : transactionList) {
             for (SpanBo host : transaction) {
-                if (host.getTraceSourceType() != TraceSourceType.OPENTELEMETRY) {
+                if (!host.isOpenTelemetry()) {
                     continue;
                 }
                 // 1) Top-level OTel span carrying the Link annotation
@@ -160,7 +159,7 @@ public class FilteredMapBuilder {
             return;
         }
         for (SpanBo upstream : transaction) {
-            if (upstream.getTraceSourceType() != TraceSourceType.OPENTELEMETRY) {
+            if (!upstream.isOpenTelemetry()) {
                 continue;
             }
             // 1) Top-level OTel span: compare SpanBo's spanId
@@ -300,7 +299,7 @@ public class FilteredMapBuilder {
     private MultiValueMap<Long, SpanBo> createTransactionSpanMap(List<SpanBo> transaction) {
         final MultiValueMap<Long, SpanBo> transactionSpanMap = new LinkedMultiValueMap<>(transaction.size());
         for (SpanBo span : transaction) {
-            if (span.getTraceSourceType() == TraceSourceType.OPENTELEMETRY) {
+            if (span.isOpenTelemetry()) {
                 if (isParentSpanId(span.getSpanId(), transaction)) {
                     transactionSpanMap.add(span.getSpanId(), span);
                 }

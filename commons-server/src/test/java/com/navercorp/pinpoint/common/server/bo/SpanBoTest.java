@@ -38,4 +38,11 @@ class SpanBoTest {
         spanBo.setErrCode(1);
         Assertions.assertTrue(spanBo.hasError());
     }
+
+    @Test
+    void isOpenTelemetry() {
+        Assertions.assertFalse(new SpanBo().isOpenTelemetry());
+        Assertions.assertFalse(new SpanBo(TraceSourceType.PINPOINT).isOpenTelemetry());
+        Assertions.assertTrue(new SpanBo(TraceSourceType.OPENTELEMETRY).isOpenTelemetry());
+    }
 }

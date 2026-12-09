@@ -114,6 +114,10 @@ public class SpanBo implements BasicSpan {
         return traceSourceType;
     }
 
+    public boolean isOpenTelemetry() {
+        return traceSourceType == TraceSourceType.OPENTELEMETRY;
+    }
+
     @Override
     public ServerTraceId getTransactionId() {
         return this.transactionId;
