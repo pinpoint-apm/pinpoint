@@ -69,6 +69,9 @@ export const FlameGraph = <T,>({
   // wheel 이벤트가 렌더링보다 빠르게 연달아 들어와도 최신 값을 기준으로 계산하기 위해 ref로 관리한다.
   const zoomRef = React.useRef(zoom);
   const pendingScrollLeftRef = React.useRef<number | null>(null);
+  // 여러 wheel 이벤트가 한 번에 렌더링되어 zoom이 제자리로 돌아와도(확대 후 다시 축소)
+  // 남은 scrollLeft를 반드시 적용하도록, zoom 요청마다 값을 올려 아래 layout effect를 깨운다.
+  const [zoomRequestId, setZoomRequestId] = React.useState(0);
 
   // anchorX(컨테이너 기준 x좌표) 아래에 있던 지점이 zoom 이후에도 같은 위치에 남도록 zoom을 변경한다.
   const zoomAt = React.useCallback(
@@ -99,6 +102,7 @@ export const FlameGraph = <T,>({
       zoomRef.current = nextZoom;
       pendingScrollLeftRef.current = Math.max(0, nextScrollLeft);
       setZoom(nextZoom);
+      setZoomRequestId((prevId) => prevId + 1);
     },
     [],
   );
@@ -114,7 +118,7 @@ export const FlameGraph = <T,>({
     pendingScrollLeftRef.current = null;
     container.scrollLeft = pendingScrollLeft;
     setScrollLeft(container.scrollLeft);
-  }, [zoom]);
+  }, [zoomRequestId]);
 
   React.useEffect(() => {
     const handleWheel = (event: WheelEvent) => {
