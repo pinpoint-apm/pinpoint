@@ -25,6 +25,7 @@ import com.navercorp.pinpoint.common.server.bo.ExceptionInfo;
 import com.navercorp.pinpoint.common.server.bo.MethodTypeEnum;
 import com.navercorp.pinpoint.common.server.bo.SpanBo;
 import com.navercorp.pinpoint.common.server.bo.SpanEventBo;
+import com.navercorp.pinpoint.common.server.bo.TraceSourceType;
 import com.navercorp.pinpoint.common.server.trace.ApiParserProvider;
 import com.navercorp.pinpoint.common.server.trace.PinpointServerTraceId;
 import com.navercorp.pinpoint.common.server.uid.ServiceUid;
@@ -110,11 +111,11 @@ public class RecordFactoryTest {
     public void getException_otel_blankClassName_fallsBackToError() {
         final RecordFactory factory = newRecordFactory();
 
-        SpanBo spanBo = new SpanBo();
+        SpanBo spanBo = new SpanBo(TraceSourceType.OPENTELEMETRY);
         spanBo.setTransactionId(new PinpointServerTraceId("test", 0, 0));
         // OTel message-only encoding: empty class-name prefix (leading delimiter)
         spanBo.setExceptionInfo(new ExceptionInfo(ExceptionInfo.OTEL_EXCEPTION_ID, ":Connection refused"));
-        Align align = new SpanAlign(spanBo, false, true); // openTelemetry = true
+        Align align = new SpanAlign(spanBo);
 
         Record exceptionRecord = factory.getException(0, 0, align);
 
@@ -126,12 +127,12 @@ public class RecordFactoryTest {
     public void getException_otel_withClassName_usesSimpleName() {
         final RecordFactory factory = newRecordFactory();
 
-        SpanBo spanBo = new SpanBo();
+        SpanBo spanBo = new SpanBo(TraceSourceType.OPENTELEMETRY);
         spanBo.setTransactionId(new PinpointServerTraceId("test", 0, 0));
         spanBo.setExceptionInfo(new ExceptionInfo(ExceptionInfo.OTEL_EXCEPTION_ID, "java.io.IOException:disk full"));
         // exceptionClass is populated by SpanServiceImpl.transitionException from the message prefix
         spanBo.setExceptionClass("java.io.IOException");
-        Align align = new SpanAlign(spanBo, false, true); // openTelemetry = true
+        Align align = new SpanAlign(spanBo);
 
         Record exceptionRecord = factory.getException(0, 0, align);
 
@@ -311,7 +312,7 @@ public class RecordFactoryTest {
                 "express.Function.use(logger)", "express.Function.use(logger):42", 0);
         SpanBo spanBo = newSpanBo(spanEventBo1);
 
-        SpanAlign.Builder rootAlign = new SpanAlign.Builder(spanBo)
+        SpanAlign.Builder rootAlign = SpanAlign.newBuilder(spanBo)
                 .disableMeta()
                 .setId(0)
                 .setGapMillis(0)
@@ -319,7 +320,7 @@ public class RecordFactoryTest {
                 .setExecutionMillis(12);
         CallTreeNode.Builder root = new CallTreeNode.Builder(rootAlign.build());
 
-        SpanEventAlign.Builder childAlign = new SpanEventAlign.Builder(spanBo, spanEventBo1)
+        SpanEventAlign.Builder childAlign = SpanEventAlign.newBuilder(spanBo, spanEventBo1)
                 .setId(0)
                 .setGapMillis(0)
                 .setDepth(1)

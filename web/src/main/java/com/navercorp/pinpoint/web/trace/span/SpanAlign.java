@@ -22,6 +22,7 @@ import com.navercorp.pinpoint.common.server.bo.ExceptionInfo;
 import com.navercorp.pinpoint.common.server.bo.SpanBo;
 import com.navercorp.pinpoint.common.server.bo.SpanChunkBo;
 import com.navercorp.pinpoint.common.server.bo.SpanEventBo;
+import com.navercorp.pinpoint.common.server.bo.TraceSourceType;
 import com.navercorp.pinpoint.common.server.uid.ServiceUid;
 import com.navercorp.pinpoint.common.util.StringUtils;
 import org.apache.commons.collections4.CollectionUtils;
@@ -38,7 +39,6 @@ public class SpanAlign implements Align {
     private final SpanBo spanBo;
     private final boolean hasChild;
     private final boolean meta;
-    private final boolean openTelemetry;
 
     private int id;
     private long gapNanos;
@@ -50,14 +50,9 @@ public class SpanAlign implements Align {
     }
 
     public SpanAlign(SpanBo spanBo, boolean meta) {
-        this(spanBo, meta, false);
-    }
-
-    public SpanAlign(SpanBo spanBo, boolean meta, boolean openTelemetry) {
         this.spanBo = Objects.requireNonNull(spanBo, "spanBo");
         this.hasChild = hasChild0(spanBo);
         this.meta = meta;
-        this.openTelemetry = openTelemetry;
     }
 
     private boolean hasChild0(SpanBo spanBo) {
@@ -315,7 +310,7 @@ public class SpanAlign implements Align {
 
     @Override
     public boolean isOpenTelemetry() {
-        return openTelemetry;
+        return spanBo.getTraceSourceType() == TraceSourceType.OPENTELEMETRY;
     }
 
     @Override
@@ -334,7 +329,7 @@ public class SpanAlign implements Align {
                 "spanBo=" + spanBo.getSpanId() +
                 ", hasChild=" + hasChild +
                 ", meta=" + meta +
-                ", openTelemetry=" + openTelemetry +
+                ", openTelemetry=" + isOpenTelemetry() +
                 ", id=" + id +
                 ", gapNanos=" + gapNanos +
                 ", depth=" + depth +
@@ -342,16 +337,20 @@ public class SpanAlign implements Align {
                 '}';
     }
 
+    public static Builder newBuilder(SpanBo spanBo) {
+        return new Builder(spanBo);
+    }
+
     public static class Builder {
         private final SpanBo spanBo;
         private boolean meta;
         private int id;
-        private long gap;
+        private long gapNanos;
         private int depth;
-        private long executionMillis;
+        private long executionNanos;
 
-        public Builder(SpanBo spanBo) {
-            this.spanBo = spanBo;
+        private Builder(SpanBo spanBo) {
+            this.spanBo = Objects.requireNonNull(spanBo, "spanBo");
         }
 
         public Builder enableMeta() {
@@ -369,8 +368,12 @@ public class SpanAlign implements Align {
             return this;
         }
 
-        public Builder setGapMillis(long gap) {
-            this.gap = gap;
+        public Builder setGapMillis(long gapMillis) {
+            return setGapNanos(TimeUnit.MILLISECONDS.toNanos(gapMillis));
+        }
+
+        public Builder setGapNanos(long gapNanos) {
+            this.gapNanos = gapNanos;
             return this;
         }
 
@@ -380,16 +383,20 @@ public class SpanAlign implements Align {
         }
 
         public Builder setExecutionMillis(long executionMillis) {
-            this.executionMillis = executionMillis;
+            return setExecutionNanos(TimeUnit.MILLISECONDS.toNanos(executionMillis));
+        }
+
+        public Builder setExecutionNanos(long executionNanos) {
+            this.executionNanos = executionNanos;
             return this;
         }
 
         public SpanAlign build() {
             SpanAlign align = new SpanAlign(this.spanBo, meta);
             align.setId(this.id);
-            align.setGapMillis(this.gap);
+            align.setGapNanos(this.gapNanos);
             align.setDepth(this.depth);
-            align.setExecutionMillis(this.executionMillis);
+            align.setExecutionNanos(this.executionNanos);
             return align;
         }
     }

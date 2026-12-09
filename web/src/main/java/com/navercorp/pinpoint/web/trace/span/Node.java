@@ -38,7 +38,6 @@ public class Node {
 
     private final SpanBo span;
     private final SpanCallTree spanCallTree;
-    private final boolean opentelemetry;
     private final List<Align> alignList;
     private final SpanAsyncEventMap asyncSpanEventMap;
 
@@ -48,10 +47,9 @@ public class Node {
 
     public Node(final SpanBo span) {
         this.span = Objects.requireNonNull(span, "span");
-        this.opentelemetry = span.getTraceSourceType() == TraceSourceType.OPENTELEMETRY;
-        this.spanCallTree = new SpanCallTree(new SpanAlign(span, false, opentelemetry));
-        alignList = buildAlignList(span);
-        asyncSpanEventMap = SpanAsyncEventMap.build(span);
+        this.spanCallTree = new SpanCallTree(new SpanAlign(span));
+        this.alignList = buildAlignList(span);
+        this.asyncSpanEventMap = SpanAsyncEventMap.build(span);
     }
 
     public SpanBo getSpanBo() {
@@ -78,8 +76,8 @@ public class Node {
         this.corrupted = corrupted;
     }
 
-    public boolean isOpentelemetry() {
-        return opentelemetry;
+    public boolean isOpenTelemetry() {
+        return span.getTraceSourceType() == TraceSourceType.OPENTELEMETRY;
     }
 
     @Override
@@ -97,13 +95,13 @@ public class Node {
 
     private Align newSpanEventAlign(SpanEventBo spanEventBo) {
         Objects.requireNonNull(spanEventBo, "spanEventBo");
-        return new SpanEventAlign(span, spanEventBo, opentelemetry);
+        return new SpanEventAlign(span, spanEventBo);
     }
 
     private Align newSpanEventAlign(SpanChunkBo spanChunkBo, SpanEventBo spanEventBo) {
         Objects.requireNonNull(spanChunkBo, "spanChunkBo");
         Objects.requireNonNull(spanEventBo, "spanEventBo");
-        return new SpanChunkEventAlign(span, spanChunkBo, spanEventBo, opentelemetry);
+        return new SpanChunkEventAlign(span, spanChunkBo, spanEventBo);
     }
 
     private List<Align> buildAlignList(SpanBo spanBo) {
@@ -133,7 +131,7 @@ public class Node {
 
     private List<Align> mergeAndSort(SpanBo spanBo, List<Align> alignList1, List<Align> alignList2) {
         List<Align> mergedList = ListUtils.union(alignList1, alignList2);
-        if (mergedList.size() > 1 && spanBo.getTraceSourceType() == TraceSourceType.OPENTELEMETRY) {
+        if (mergedList.size() > 1 && isOpenTelemetry()) {
             return findOpenTelemetryChildSpanEvent(spanBo, mergedList, spanBo.getSpanId(), 1, (short) 0);
         }
 
