@@ -41,10 +41,6 @@ import com.navercorp.pinpoint.common.util.LineNumber;
 import com.navercorp.pinpoint.common.util.StringStringValue;
 import com.navercorp.pinpoint.loader.service.ServiceTypeRegistryService;
 import com.navercorp.pinpoint.plugin.mongo.MongoConstants;
-import com.navercorp.pinpoint.web.dao.ApiMetaDataDao;
-import com.navercorp.pinpoint.web.dao.SqlMetaDataDao;
-import com.navercorp.pinpoint.web.dao.SqlUidMetaDataDao;
-import com.navercorp.pinpoint.web.dao.StringMetaDataDao;
 import com.navercorp.pinpoint.web.service.AgentInfoService;
 import com.navercorp.pinpoint.web.service.FetchResult;
 import com.navercorp.pinpoint.web.trace.dao.TraceDao;
@@ -65,12 +61,10 @@ import org.apache.logging.log4j.Logger;
 import org.jspecify.annotations.NonNull;
 import org.springframework.stereotype.Service;
 
-import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HexFormat;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -92,15 +86,9 @@ public class SpanServiceImpl implements SpanService {
 
     private final TraceDao traceDao;
 
-    private final SqlMetaDataDao sqlMetaDataDao;
-
-    private final SqlUidMetaDataDao sqlUidMetaDataDao;
+    private final MetaDataPrefetcher metaDataPrefetcher;
 
     private final MetaDataFilter metaDataFilter;
-
-    private final ApiMetaDataDao apiMetaDataDao;
-
-    private final StringMetaDataDao stringMetaDataDao;
 
     private final ServiceTypeRegistryService serviceTypeRegistryService;
 
@@ -112,19 +100,13 @@ public class SpanServiceImpl implements SpanService {
     private final AnnotationCallbackExecutor annotationCallback;
 
     public SpanServiceImpl(TraceDao traceDao,
-                           SqlMetaDataDao sqlMetaDataDao,
-                           SqlUidMetaDataDao sqlUidMetaDataDao,
+                           MetaDataPrefetcher metaDataPrefetcher,
                            Optional<MetaDataFilter> metaDataFilter,
-                           ApiMetaDataDao apiMetaDataDao,
-                           StringMetaDataDao stringMetaDataDao,
                            ServiceTypeRegistryService serviceTypeRegistryService,
                            AgentInfoService agentInfoService) {
         this.traceDao = Objects.requireNonNull(traceDao, "traceDao");
-        this.sqlMetaDataDao = Objects.requireNonNull(sqlMetaDataDao, "sqlMetaDataDao");
-        this.sqlUidMetaDataDao = Objects.requireNonNull(sqlUidMetaDataDao, "sqlUidMetaDataDao");
+        this.metaDataPrefetcher = Objects.requireNonNull(metaDataPrefetcher, "metaDataPrefetcher");
         this.metaDataFilter = Objects.requireNonNull(metaDataFilter, "metaDataFilter").orElse(null);
-        this.apiMetaDataDao = Objects.requireNonNull(apiMetaDataDao, "apiMetaDataDao");
-        this.stringMetaDataDao = Objects.requireNonNull(stringMetaDataDao, "stringMetaDataDao");
         this.serviceTypeRegistryService = Objects.requireNonNull(serviceTypeRegistryService, "serviceTypeRegistryService");
         this.agentInfoService = Objects.requireNonNull(agentInfoService, "agentInfoService");
 
@@ -167,7 +149,7 @@ public class SpanServiceImpl implements SpanService {
         final CallTreeIterator callTreeIterator = result.callTree();
         final List<Align> values = callTreeIterator.values();
 
-        annotationCallback.replacement(values, prefetchMetaData(values));
+        annotationCallback.replacement(values, metaDataPrefetcher.prefetch(values));
 
         // TODO need to at least show the row data when root span is not found.
         return result;
@@ -214,7 +196,7 @@ public class SpanServiceImpl implements SpanService {
 
         final CallTreeIterator callTreeIterator = mainTree.iterator();
         final List<Align> values = callTreeIterator.values();
-        annotationCallback.replacement(values, prefetchMetaData(values));
+        annotationCallback.replacement(values, metaDataPrefetcher.prefetch(values));
 
         return new SpanResult(matchType, callTreeIterator);
     }
@@ -329,7 +311,7 @@ public class SpanServiceImpl implements SpanService {
             this.callbacks = callbacks;
         }
 
-        public void replacement(List<Align> spans, MetadataAccessor metadataAccessor) {
+        public void replacement(List<Align> spans, MetaDataAccessor metaDataAccessor) {
             for (Align align : spans) {
                 List<AnnotationBo> annotationBoList = align.getAnnotationBoList();
                 if (annotationBoList == null) {
@@ -337,7 +319,7 @@ public class SpanServiceImpl implements SpanService {
                     align.setAnnotationBoList(annotationBoList);
                 }
                 for (AnnotationReplacementCallback callback : callbacks) {
-                    callback.replacement(align, annotationBoList, metadataAccessor);
+                    callback.replacement(align, annotationBoList, metaDataAccessor);
                 }
             }
         }
@@ -387,7 +369,7 @@ public class SpanServiceImpl implements SpanService {
     private AnnotationReplacementCallback transitionSqlId() {
         return new AnnotationReplacementCallback() {
             @Override
-            public void replacement(Align align, List<AnnotationBo> annotationBoList, MetadataAccessor metadataAccessor) {
+            public void replacement(Align align, List<AnnotationBo> annotationBoList, MetaDataAccessor metaDataAccessor) {
                 AnnotationBo sqlIdAnnotation = AnnotationUtils.findAnnotation(annotationBoList, AnnotationKey.SQL_ID.getCode());
                 if (sqlIdAnnotation == null) {
                     return;
@@ -404,7 +386,7 @@ public class SpanServiceImpl implements SpanService {
                 final String sqlParam = sqlValue.getStringValue1();
                 final String bindValue = sqlValue.getStringValue2();
 
-                List<SqlMetaDataBo> sqlMetaDataList = metadataAccessor.getSqlMetaData(align.getServiceUid(), align.getAgentId(), align.getAgentStartTime(), sqlId);
+                List<SqlMetaDataBo> sqlMetaDataList = metaDataAccessor.getSqlMetaData(align.getServiceUid(), align.getAgentId(), align.getAgentStartTime(), sqlId);
 
                 final int size = sqlMetaDataList.size();
                 if (size == 0) {
@@ -454,7 +436,7 @@ public class SpanServiceImpl implements SpanService {
     private AnnotationReplacementCallback transitionSqlUid() {
         return new AnnotationReplacementCallback() {
             @Override
-            public void replacement(Align align, List<AnnotationBo> annotationBoList, MetadataAccessor metadataAccessor) {
+            public void replacement(Align align, List<AnnotationBo> annotationBoList, MetaDataAccessor metaDataAccessor) {
                 AnnotationBo sqlUidAnnotation = AnnotationUtils.findAnnotation(annotationBoList, AnnotationKey.SQL_UID.getCode());
                 if (sqlUidAnnotation == null) {
                     return;
@@ -471,7 +453,7 @@ public class SpanServiceImpl implements SpanService {
                 final String sqlParam = sqlValue.getStringValue1();
                 final String bindValue = sqlValue.getStringValue2();
 
-                List<SqlUidMetaDataBo> sqlUidMetaDataList = metadataAccessor.getSqlUidMetaData(align.getServiceUid(), align.getAgentId(), align.getAgentStartTime(), sqlUid);
+                List<SqlUidMetaDataBo> sqlUidMetaDataList = metaDataAccessor.getSqlUidMetaData(align.getServiceUid(), align.getAgentId(), align.getAgentStartTime(), sqlUid);
 
                 final int size = sqlUidMetaDataList.size();
                 if (size == 0) {
@@ -521,7 +503,7 @@ public class SpanServiceImpl implements SpanService {
     private AnnotationReplacementCallback transitionMongoJson() {
         return new AnnotationReplacementCallback() {
             @Override
-            public void replacement(Align align, List<AnnotationBo> annotationBoList, MetadataAccessor metadataAccessor) {
+            public void replacement(Align align, List<AnnotationBo> annotationBoList, MetaDataAccessor metaDataAccessor) {
 
                 for (int i = 0; i < annotationBoList.size(); i++) {
                     final AnnotationBo annotationBo = annotationBoList.get(i);
@@ -573,7 +555,7 @@ public class SpanServiceImpl implements SpanService {
     private AnnotationReplacementCallback transitionDynamicApiId() {
         return new AnnotationReplacementCallback() {
             @Override
-            public void replacement(Align align, List<AnnotationBo> annotationBoList, MetadataAccessor metadataAccessor) {
+            public void replacement(Align align, List<AnnotationBo> annotationBoList, MetaDataAccessor metaDataAccessor) {
 
                 final int apiId = align.getApiId();
                 if (apiId == 0) {
@@ -605,10 +587,10 @@ public class SpanServiceImpl implements SpanService {
                 }
 
                 // may be able to get a more accurate data using agentIdentifier.
-                // Resolved from the request-scoped batch prefetch (see #prefetchMetaData) to avoid
+                // Resolved from the request-scoped batch prefetch (see MetaDataPrefetcher) to avoid
                 // a per-span HBase round-trip (N+1); falls back to an empty list on a prefetch miss,
                 // matching the single-row DAO's not-found semantics.
-                List<ApiMetaDataBo> apiMetaDataList = metadataAccessor.getApiMetaData(align.getServiceUid(), align.getAgentId(), align.getAgentStartTime(), apiId);
+                List<ApiMetaDataBo> apiMetaDataList = metaDataAccessor.getApiMetaData(align.getServiceUid(), align.getAgentId(), align.getAgentStartTime(), apiId);
                 int size = apiMetaDataList.size();
                 if (size == 0) {
                     String errorMessage = "API-DynamicID not found. api:" + apiId;
@@ -640,7 +622,7 @@ public class SpanServiceImpl implements SpanService {
     private AnnotationReplacementCallback transitionCachedString() {
         return new AnnotationReplacementCallback() {
             @Override
-            public void replacement(Align align, List<AnnotationBo> annotationBoList, MetadataAccessor metadataAccessor) {
+            public void replacement(Align align, List<AnnotationBo> annotationBoList, MetaDataAccessor metaDataAccessor) {
 
                 List<AnnotationBo> cachedStringAnnotation = AnnotationUtils.findAnnotations(annotationBoList,
                         e -> AnnotationKeyUtils.isCachedArgsKey(e.getKey()));
@@ -650,7 +632,7 @@ public class SpanServiceImpl implements SpanService {
                 for (AnnotationBo annotationBo : cachedStringAnnotation) {
                     final int cachedArgsKey = annotationBo.getKey();
                     int stringMetaDataId = (Integer) annotationBo.getValue();
-                    List<StringMetaDataBo> stringMetaList = metadataAccessor.getStringMetaData(align.getServiceUid(), align.getAgentId(), align.getAgentStartTime(), stringMetaDataId);
+                    List<StringMetaDataBo> stringMetaList = metaDataAccessor.getStringMetaData(align.getServiceUid(), align.getAgentId(), align.getAgentStartTime(), stringMetaDataId);
                     int size = stringMetaList.size();
                     if (size == 0) {
                         logger.warn("StringMetaData not Found {}/{}/{}", align.getAgentId(), stringMetaDataId, align.getAgentStartTime());
@@ -677,7 +659,7 @@ public class SpanServiceImpl implements SpanService {
     private AnnotationReplacementCallback transitionException() {
         return new AnnotationReplacementCallback() {
             @Override
-            public void replacement(Align align, List<AnnotationBo> annotationBoList, MetadataAccessor metadataAccessor) {
+            public void replacement(Align align, List<AnnotationBo> annotationBoList, MetaDataAccessor metaDataAccessor) {
                 if (align.hasException()) {
                     ExceptionInfo exceptionInfo = align.getExceptionInfo();
                     if (align.isOpenTelemetry()) {
@@ -688,15 +670,15 @@ public class SpanServiceImpl implements SpanService {
                         align.setExceptionClass(ExceptionInfo.otelClassName(exceptionInfo.message()));
                         return;
                     }
-                    StringMetaDataBo stringMetaData = selectStringMetaData(metadataAccessor, align.getServiceUid(), align.getAgentId(), exceptionInfo.id(), align.getAgentStartTime());
+                    StringMetaDataBo stringMetaData = selectStringMetaData(metaDataAccessor, align.getServiceUid(), align.getAgentId(), exceptionInfo.id(), align.getAgentStartTime());
                     align.setExceptionClass(stringMetaData.getStringValue());
                 }
             }
         };
     }
 
-    private StringMetaDataBo selectStringMetaData(MetadataAccessor metadataAccessor, ServiceUid serviceUid, String agentId, int cacheId, long agentStartTime) {
-        final List<StringMetaDataBo> metaDataList = metadataAccessor.getStringMetaData(serviceUid, agentId, agentStartTime, cacheId);
+    private StringMetaDataBo selectStringMetaData(MetaDataAccessor metaDataAccessor, ServiceUid serviceUid, String agentId, int cacheId, long agentStartTime) {
+        final List<StringMetaDataBo> metaDataList = metaDataAccessor.getStringMetaData(serviceUid, agentId, agentStartTime, cacheId);
         if (CollectionUtils.isEmpty(metaDataList)) {
             logger.warn("StringMetaData not Found serviceUid={}, agentId={}, cacheId={}, agentStartTime={}", serviceUid, agentId, cacheId, agentStartTime);
             return new StringMetaDataBo(serviceUid, agentId, agentStartTime, cacheId, "STRING-META-DATA-NOT-FOUND");
@@ -738,7 +720,7 @@ public class SpanServiceImpl implements SpanService {
     }
 
     public interface AnnotationReplacementCallback {
-        void replacement(Align align, List<AnnotationBo> annotationBoList, MetadataAccessor metadataAccessor);
+        void replacement(Align align, List<AnnotationBo> annotationBoList, MetaDataAccessor metaDataAccessor);
     }
 
     private SpanResult order(List<SpanBo> spans, Predicate<SpanBo> filter, boolean isReachedLimit) {
@@ -765,183 +747,6 @@ public class SpanServiceImpl implements SpanService {
     private record AgentIdStartTimeKey(String agentId, long agentStartTime) {
         private AgentIdStartTimeKey {
             Objects.requireNonNull(agentId, "agentId");
-        }
-    }
-
-    /**
-     * Collects every SQL/SQL-UID/String metadata lookup needed to resolve the given aligns and
-     * loads them in a single batch per metadata type, instead of issuing one HBase Get per align.
-     * The {@link AnnotationReplacementCallback}s then read the resolved metadata from the returned
-     * {@link MetadataAccessor} rather than calling the DAOs one row at a time (N+1).
-     */
-    private MetadataAccessor prefetchMetaData(List<Align> aligns) {
-        // insertion-ordered so the DAO input list stays index-aligned with the lookup keys
-        Map<UidLookupKey, SqlUidMetaDataDao.SqlUidMetaDataKey> sqlUidQueries = new LinkedHashMap<>();
-        Map<IntLookupKey, SqlMetaDataDao.SqlMetaDataKey> sqlQueries = new LinkedHashMap<>();
-        Map<IntLookupKey, StringMetaDataDao.StringMetaDataKey> stringQueries = new LinkedHashMap<>();
-        Map<IntLookupKey, ApiMetaDataDao.ApiMetaDataKey> apiQueries = new LinkedHashMap<>();
-
-        for (Align align : aligns) {
-            final ServiceUid serviceUid = align.getServiceUid();
-            final String agentId = align.getAgentId();
-            final long agentStartTime = align.getAgentStartTime();
-
-            final List<AnnotationBo> annotationBoList = align.getAnnotationBoList();
-            if (annotationBoList != null && !isSqlMetaDataFiltered(align)) {
-                AnnotationBo sqlUidAnnotation = AnnotationUtils.findAnnotation(annotationBoList, AnnotationKey.SQL_UID.getCode());
-                if (sqlUidAnnotation != null) {
-                    final byte[] sqlUid = ((BytesStringStringValue) sqlUidAnnotation.getValue()).getBytesValue();
-                    sqlUidQueries.putIfAbsent(
-                            new UidLookupKey(serviceUid, agentId, agentStartTime, ByteBuffer.wrap(sqlUid)),
-                            new SqlUidMetaDataDao.SqlUidMetaDataKey(serviceUid, agentId, agentStartTime, sqlUid));
-                }
-
-                AnnotationBo sqlIdAnnotation = AnnotationUtils.findAnnotation(annotationBoList, AnnotationKey.SQL_ID.getCode());
-                if (sqlIdAnnotation != null) {
-                    final int sqlId = ((IntStringStringValue) sqlIdAnnotation.getValue()).getIntValue();
-                    sqlQueries.putIfAbsent(
-                            new IntLookupKey(serviceUid, agentId, agentStartTime, sqlId),
-                            new SqlMetaDataDao.SqlMetaDataKey(serviceUid, agentId, agentStartTime, sqlId));
-                }
-            }
-
-            if (annotationBoList != null) {
-                List<AnnotationBo> cachedStringAnnotations = AnnotationUtils.findAnnotations(annotationBoList,
-                        e -> AnnotationKeyUtils.isCachedArgsKey(e.getKey()));
-                for (AnnotationBo annotationBo : cachedStringAnnotations) {
-                    addStringQuery(stringQueries, serviceUid, agentId, agentStartTime, (Integer) annotationBo.getValue());
-                }
-            }
-
-            // exception class name is resolved via StringMetaData (legacy, non-OTel spans only)
-            if (align.hasException() && !align.isOpenTelemetry()) {
-                addStringQuery(stringQueries, serviceUid, agentId, agentStartTime, align.getExceptionInfo().id());
-            }
-
-            // Dynamic API metadata: collect a key whenever transitionDynamicApiId() would hit
-            // the DAO (see #transitionDynamicApiId). Only the annotation-backed apiId==0 case
-            // short-circuits before the lookup, so it is the sole exclusion here.
-            final int apiId = align.getApiId();
-            if (apiId != 0 || annotationBoList == null || AnnotationUtils.findApiAnnotation(annotationBoList) == null) {
-                apiQueries.putIfAbsent(
-                        new IntLookupKey(serviceUid, agentId, agentStartTime, apiId),
-                        new ApiMetaDataDao.ApiMetaDataKey(serviceUid, agentId, agentStartTime, apiId));
-            }
-        }
-
-        return new MetadataAccessor(
-                batchSqlUidMetaData(sqlUidQueries),
-                batchSqlMetaData(sqlQueries),
-                batchStringMetaData(stringQueries),
-                batchApiMetaData(apiQueries));
-    }
-
-    private boolean isSqlMetaDataFiltered(Align align) {
-        return metaDataFilter != null && metaDataFilter.filter(align, MetaData.SQL);
-    }
-
-    private void addStringQuery(Map<IntLookupKey, StringMetaDataDao.StringMetaDataKey> stringQueries,
-                                ServiceUid serviceUid, String agentId, long agentStartTime, int stringId) {
-        stringQueries.putIfAbsent(
-                new IntLookupKey(serviceUid, agentId, agentStartTime, stringId),
-                new StringMetaDataDao.StringMetaDataKey(serviceUid, agentId, agentStartTime, stringId));
-    }
-
-    private Map<UidLookupKey, List<SqlUidMetaDataBo>> batchSqlUidMetaData(Map<UidLookupKey, SqlUidMetaDataDao.SqlUidMetaDataKey> queries) {
-        if (queries.isEmpty()) {
-            return Collections.emptyMap();
-        }
-        List<UidLookupKey> lookupKeys = new ArrayList<>(queries.keySet());
-        List<List<SqlUidMetaDataBo>> results = sqlUidMetaDataDao.getSqlUidMetaData(new ArrayList<>(queries.values()));
-        return zip(lookupKeys, results);
-    }
-
-    private Map<IntLookupKey, List<SqlMetaDataBo>> batchSqlMetaData(Map<IntLookupKey, SqlMetaDataDao.SqlMetaDataKey> queries) {
-        if (queries.isEmpty()) {
-            return Collections.emptyMap();
-        }
-        List<IntLookupKey> lookupKeys = new ArrayList<>(queries.keySet());
-        List<List<SqlMetaDataBo>> results = sqlMetaDataDao.getSqlMetaData(new ArrayList<>(queries.values()));
-        return zip(lookupKeys, results);
-    }
-
-    private Map<IntLookupKey, List<StringMetaDataBo>> batchStringMetaData(Map<IntLookupKey, StringMetaDataDao.StringMetaDataKey> queries) {
-        if (queries.isEmpty()) {
-            return Collections.emptyMap();
-        }
-        List<IntLookupKey> lookupKeys = new ArrayList<>(queries.keySet());
-        List<List<StringMetaDataBo>> results = stringMetaDataDao.getStringMetaData(new ArrayList<>(queries.values()));
-        return zip(lookupKeys, results);
-    }
-
-    private Map<IntLookupKey, List<ApiMetaDataBo>> batchApiMetaData(Map<IntLookupKey, ApiMetaDataDao.ApiMetaDataKey> queries) {
-        if (queries.isEmpty()) {
-            return Collections.emptyMap();
-        }
-        List<IntLookupKey> lookupKeys = new ArrayList<>(queries.keySet());
-        List<List<ApiMetaDataBo>> results = apiMetaDataDao.getApiMetaData(new ArrayList<>(queries.values()));
-        return zip(lookupKeys, results);
-    }
-
-    private static <K, V> Map<K, List<V>> zip(List<K> keys, List<List<V>> values) {
-        if (keys.size() != values.size()) {
-            throw new IllegalStateException("batch metadata result size mismatch keys:" + keys.size() + " values:" + values.size());
-        }
-        Map<K, List<V>> map = new HashMap<>(keys.size());
-        for (int i = 0; i < keys.size(); i++) {
-            map.put(keys.get(i), values.get(i));
-        }
-        return map;
-    }
-
-    private record UidLookupKey(ServiceUid serviceUid, String agentId, long agentStartTime, ByteBuffer sqlUid) {
-    }
-
-    private record IntLookupKey(ServiceUid serviceUid, String agentId, long agentStartTime, int id) {
-    }
-
-    /**
-     * Request-scoped view over metadata prefetched by {@link #prefetchMetaData(List)}.
-     * A missing key resolves to an empty list, matching the single-row DAO semantics.
-     */
-    public static final class MetadataAccessor {
-        private final Map<UidLookupKey, List<SqlUidMetaDataBo>> sqlUidMetaData;
-        private final Map<IntLookupKey, List<SqlMetaDataBo>> sqlMetaData;
-        private final Map<IntLookupKey, List<StringMetaDataBo>> stringMetaData;
-        private final Map<IntLookupKey, List<ApiMetaDataBo>> apiMetaData;
-
-        private MetadataAccessor(Map<UidLookupKey, List<SqlUidMetaDataBo>> sqlUidMetaData,
-                                 Map<IntLookupKey, List<SqlMetaDataBo>> sqlMetaData,
-                                 Map<IntLookupKey, List<StringMetaDataBo>> stringMetaData,
-                                 Map<IntLookupKey, List<ApiMetaDataBo>> apiMetaData) {
-            this.sqlUidMetaData = sqlUidMetaData;
-            this.sqlMetaData = sqlMetaData;
-            this.stringMetaData = stringMetaData;
-            this.apiMetaData = apiMetaData;
-        }
-
-        List<SqlUidMetaDataBo> getSqlUidMetaData(ServiceUid serviceUid, String agentId, long time, byte[] sqlUid) {
-            return sqlUidMetaData.getOrDefault(
-                    new UidLookupKey(serviceUid, agentId, time, ByteBuffer.wrap(sqlUid)),
-                    Collections.emptyList());
-        }
-
-        List<SqlMetaDataBo> getSqlMetaData(ServiceUid serviceUid, String agentId, long time, int sqlId) {
-            return sqlMetaData.getOrDefault(
-                    new IntLookupKey(serviceUid, agentId, time, sqlId),
-                    Collections.emptyList());
-        }
-
-        List<StringMetaDataBo> getStringMetaData(ServiceUid serviceUid, String agentId, long time, int stringId) {
-            return stringMetaData.getOrDefault(
-                    new IntLookupKey(serviceUid, agentId, time, stringId),
-                    Collections.emptyList());
-        }
-
-        List<ApiMetaDataBo> getApiMetaData(ServiceUid serviceUid, String agentId, long time, int apiId) {
-            return apiMetaData.getOrDefault(
-                    new IntLookupKey(serviceUid, agentId, time, apiId),
-                    Collections.emptyList());
         }
     }
 }

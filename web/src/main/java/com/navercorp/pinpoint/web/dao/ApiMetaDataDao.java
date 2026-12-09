@@ -19,6 +19,7 @@ package com.navercorp.pinpoint.web.dao;
 import com.navercorp.pinpoint.common.server.bo.ApiMetaDataBo;
 import com.navercorp.pinpoint.common.server.uid.ServiceUid;
 
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -29,10 +30,10 @@ public interface ApiMetaDataDao {
 
     /**
      * Batch variant of {@link #getApiMetaData(ServiceUid, String, long, int)}.
-     * The returned list is index-aligned with {@code keys}; a key with no matching
-     * row yields an empty list at the same index.
+     * The returned list is in the iteration order of {@code keys}; a key with no matching
+     * row yields an empty list at the same position.
      */
-    List<List<ApiMetaDataBo>> getApiMetaData(List<ApiMetaDataKey> keys);
+    List<List<ApiMetaDataBo>> getApiMetaData(Collection<ApiMetaDataKey> keys);
 
     record ApiMetaDataKey(ServiceUid serviceUid, String agentId, long agentStartTime, int apiId) {
     }
