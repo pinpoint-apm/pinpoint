@@ -65,28 +65,72 @@ export const FlameGraph = <T,>({
     setScrollLeft(0);
   }, [data]);
 
+  // 아직 화면에 반영되지 않은 zoom / scrollLeft 값.
+  // wheel 이벤트가 렌더링보다 빠르게 연달아 들어와도 최신 값을 기준으로 계산하기 위해 ref로 관리한다.
+  const zoomRef = React.useRef(zoom);
+  const pendingScrollLeftRef = React.useRef<number | null>(null);
+
+  // anchorX(컨테이너 기준 x좌표) 아래에 있던 지점이 zoom 이후에도 같은 위치에 남도록 zoom을 변경한다.
+  const zoomAt = React.useCallback(
+    (getNextZoom: (prevZoom: number) => number, anchorX?: number) => {
+      const container = containerRef.current;
+      if (!container) {
+        return;
+      }
+
+      const prevZoom = zoomRef.current;
+      const nextZoom = getNextZoom(prevZoom);
+      if (nextZoom === prevZoom) {
+        return;
+      }
+
+      const viewWidth = container.clientWidth;
+      const { left, right } = flameGraphDefaultConfig.padding;
+      const horizontalPadding = left + right;
+      const prevContentWidth = viewWidth * prevZoom - horizontalPadding;
+      const nextContentWidth = viewWidth * nextZoom - horizontalPadding;
+      const anchor = anchorX ?? viewWidth / 2;
+      const prevScrollLeft = pendingScrollLeftRef.current ?? container.scrollLeft;
+
+      // padding을 제외한 그래프 영역에서 anchor 지점이 차지하는 비율을 유지한다.
+      const ratio = prevContentWidth > 0 ? nextContentWidth / prevContentWidth : 1;
+      const nextScrollLeft = left + (prevScrollLeft + anchor - left) * ratio - anchor;
+
+      zoomRef.current = nextZoom;
+      pendingScrollLeftRef.current = Math.max(0, nextScrollLeft);
+      setZoom(nextZoom);
+    },
+    [],
+  );
+
+  // 늘어난 너비가 DOM에 반영된 직후(paint 전)에 scrollLeft를 적용해야 브라우저가 값을 잘라내지 않는다.
+  React.useLayoutEffect(() => {
+    const container = containerRef.current;
+    const pendingScrollLeft = pendingScrollLeftRef.current;
+    if (!container || pendingScrollLeft === null) {
+      return;
+    }
+
+    pendingScrollLeftRef.current = null;
+    container.scrollLeft = pendingScrollLeft;
+    setScrollLeft(container.scrollLeft);
+  }, [zoom]);
+
   React.useEffect(() => {
     const handleWheel = (event: WheelEvent) => {
       if (event.metaKey) {
         event.preventDefault();
 
         const container = containerRef.current;
-        if (!container) return;
+        if (!container) {
+          return;
+        }
 
         const rect = container.getBoundingClientRect();
         const mouseX = event.clientX - rect.left;
 
-        setZoom((prevZoom) => {
-          const newZoom = Math.max(1, prevZoom - event.deltaY * 0.01);
-
-          // Adjust the scroll position to keep the mouse position centered
-          const scaleChange = newZoom / prevZoom;
-          container.scrollLeft += mouseX * (scaleChange - 1) * prevZoom;
-
-          setScrollLeft(container.scrollLeft);
-
-          return newZoom;
-        });
+        zoomAt((prevZoom) => Math.max(1, prevZoom - event.deltaY * 0.01), mouseX);
+        return;
       }
 
       setScrollLeft(containerRef.current?.scrollLeft || 0);
@@ -99,7 +143,7 @@ export const FlameGraph = <T,>({
     return () => {
       container?.removeEventListener('wheel', handleWheel);
     };
-  }, []);
+  }, [zoomAt]);
 
   React.useEffect(() => {
     if (containerRef.current) {
@@ -252,12 +296,8 @@ export const FlameGraph = <T,>({
   }
 
   function handleZoomClick(type: 'in' | 'out') {
-    setZoom((prevZoom) => {
-      if (type === 'in') {
-        return prevZoom + 1;
-      }
-      return Math.max(1, prevZoom - 1);
-    });
+    // 버튼으로 zoom 할 때는 현재 보이는 영역의 가운데를 기준으로 한다.
+    zoomAt((prevZoom) => (type === 'in' ? prevZoom + 1 : Math.max(1, prevZoom - 1)));
   }
 
   const toolbar = (
