@@ -82,7 +82,7 @@ public class TraceViewerData {
         List<MutableStack<Record>> recordTraces = new ArrayList<>();
 
         for (Record record : recordSet.getRecordList()) {
-            if (record.getElapsed() != 0) {
+            if (isVisible(record)) {
                 boolean isRecordHighlighted = Strings.CS.equals(recordSet.getApplicationName(), record.getApplicationName());
                 boolean isApplicationNameChanged = !previousAppName.equals(record.getApplicationName());
 
@@ -124,6 +124,10 @@ public class TraceViewerData {
             possibleException = record;
         }
     }
+    
+    static boolean isVisible(Record record) {
+        return record.isMethod() || record.getElapsed() != 0;
+    }
 
     private boolean isQueryTitle(String title) {
         return "SQL".equals(title) || "MONGO-JSON".equals(title);
@@ -154,7 +158,7 @@ public class TraceViewerData {
     }
 
     private void addQueryInfo(Record prev, Record record) {
-        if ((prev.getId() == record.getParentId()) && (prev.getElapsed() > 0)) {
+        if ((prev.getId() == record.getParentId()) && isVisible(prev)) {
             TraceEvent parent = traceEvents.get(traceEvents.size()-1);
             parent.changeToDatabaseTrace();
             parent.addArg("Query", record.getArguments());
@@ -162,7 +166,7 @@ public class TraceViewerData {
     }
 
     private void addExceptionInfo(int tid, Record prev, Record possibleException, Record record) {
-        if (possibleException.getElapsed() > 0) {
+        if (isVisible(possibleException)) {
             TraceEvent parent = traceEvents.get(traceEvents.size()-1);
             parent.changeToRed();
             parent.addArg("Exception", record.getTitle());
