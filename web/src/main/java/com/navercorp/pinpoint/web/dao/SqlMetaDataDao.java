@@ -35,8 +35,5 @@ public interface SqlMetaDataDao {
     List<List<SqlMetaDataBo>> getSqlMetaData(List<SqlMetaDataKey> keys);
 
     record SqlMetaDataKey(ServiceUid serviceUid, String agentId, long agentStartTime, int sqlId) {
-        public SqlMetaDataKey(String agentId, long agentStartTime, int sqlId) {
-            this(ServiceUid.DEFAULT, agentId, agentStartTime, sqlId);
-        }
     }
 }

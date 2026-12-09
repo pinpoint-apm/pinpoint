@@ -35,8 +35,5 @@ public interface StringMetaDataDao {
     List<List<StringMetaDataBo>> getStringMetaData(List<StringMetaDataKey> keys);
 
     record StringMetaDataKey(ServiceUid serviceUid, String agentId, long agentStartTime, int stringId) {
-        public StringMetaDataKey(String agentId, long agentStartTime, int stringId) {
-            this(ServiceUid.DEFAULT, agentId, agentStartTime, stringId);
-        }
     }
 }

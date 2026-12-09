@@ -35,8 +35,5 @@ public interface ApiMetaDataDao {
     List<List<ApiMetaDataBo>> getApiMetaData(List<ApiMetaDataKey> keys);
 
     record ApiMetaDataKey(ServiceUid serviceUid, String agentId, long agentStartTime, int apiId) {
-        public ApiMetaDataKey(String agentId, long agentStartTime, int apiId) {
-            this(ServiceUid.DEFAULT, agentId, agentStartTime, apiId);
-        }
     }
 }
