@@ -11,6 +11,7 @@ import { GoZoomIn, GoZoomOut } from 'react-icons/go';
 import { Button } from '../ui';
 import { TraceViewerData } from '@pinpoint-fe/ui/src/constants';
 import { FlameArrow } from './FlameArrow';
+import { layoutFlameNodes } from './flameNodeLayout';
 
 export interface FlameGraphProps<T> extends Pick<
   FlameNodeProps<T>,
@@ -212,22 +213,6 @@ export const FlameGraph = <T,>({
     [nodeFlows],
   );
 
-  const styleNode = (node: FlameNodeType<T>, depth = 0, xOffset = 0, yOffset = 0) => {
-    const children = node.children || [];
-    const { height, padding } = config;
-    const widthPerNode = Math.max(node.duration * widthRatio, config.width.minNode);
-    node.x = (node.start - start) * widthRatio + padding.left;
-    node.y = depth * height.node + yOffset + padding.top;
-    node.width = widthPerNode;
-    node.height = height.node;
-    let currentXOffset = xOffset;
-
-    children.forEach((child) => {
-      styleNode(child, depth + 1, currentXOffset, yOffset);
-      currentXOffset += widthPerNode;
-    });
-  };
-
   const dataForRender = React.useMemo(() => {
     let pd = 0;
     const prevNodes: FlameNodeType<T>[] = [];
@@ -241,13 +226,13 @@ export const FlameGraph = <T,>({
         pd = prevGroupMaxDepth + pd + 1;
       }
 
-      // node별 렌더링
-      return group.map((node) => {
-        const { height, padding, color } = config;
-        const newNode = cloneDeep(node);
-        const yOffset = pd * height.node + padding.group * i;
+      const { height, padding, color } = config;
+      const yOffset = pd * height.node + padding.group * i;
+      const newGroup = cloneDeep(group);
+      layoutFlameNodes(newGroup, { start, widthRatio, yOffset, config });
 
-        styleNode(newNode, 0, 0, yOffset);
+      // node별 렌더링
+      return newGroup.map((newNode) => {
         const temp = styleArrow(newNode);
 
         if (temp?.type === 'selected') {
