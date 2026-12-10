@@ -3,6 +3,11 @@
 server:
   port: 18080
 
+# Arcus admin (ZooKeeper) address and service code
+arcus:
+  admin-address: localhost:2181
+  service-code: test
+
 springdoc:
   swagger-ui:
     path: /

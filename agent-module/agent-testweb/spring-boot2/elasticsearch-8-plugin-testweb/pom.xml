@@ -19,7 +19,33 @@
             ${pinpoint.agent.default.jvmargument}
         </pinpoint.agent.jvmargument>
         <testweb.elasticsearch8.version>8.1.2</testweb.elasticsearch8.version>
+        <testweb.jackson-annotations.version>2.20</testweb.jackson-annotations.version>
+        <testweb.commons-lang3.version>3.18.0</testweb.commons-lang3.version>
+        <testweb.jakarta-json-api.version>2.0.1</testweb.jakarta-json-api.version>
     </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <!-- docker-java of Testcontainers needs a newer jackson-annotations than the one Spring Boot 2.7 manages -->
+            <dependency>
+                <groupId>com.fasterxml.jackson.core</groupId>
+                <artifactId>jackson-annotations</artifactId>
+                <version>${testweb.jackson-annotations.version}</version>
+            </dependency>
+            <!-- commons-compress of Testcontainers needs a newer commons-lang3 than the one Spring Boot 2.7 manages -->
+            <dependency>
+                <groupId>org.apache.commons</groupId>
+                <artifactId>commons-lang3</artifactId>
+                <version>${testweb.commons-lang3.version}</version>
+            </dependency>
+            <!-- elasticsearch-java 8 needs the jakarta.json 2 API, Spring Boot 2.7 manages 1.1 -->
+            <dependency>
+                <groupId>jakarta.json</groupId>
+                <artifactId>jakarta.json-api</artifactId>
+                <version>${testweb.jakarta-json-api.version}</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
 
     <dependencies>
         <dependency>

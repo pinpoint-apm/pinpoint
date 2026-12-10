@@ -19,7 +19,24 @@
             ${pinpoint.agent.default.jvmargument}
         </pinpoint.agent.jvmargument>
         <testweb.httpcomponents5.version>5.4.4</testweb.httpcomponents5.version>
+        <testweb.httpcore5.version>5.3.4</testweb.httpcore5.version>
     </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <!-- HttpClient 5.4 needs a newer HttpCore 5 than the one Spring Boot 2.7 manages -->
+            <dependency>
+                <groupId>org.apache.httpcomponents.core5</groupId>
+                <artifactId>httpcore5</artifactId>
+                <version>${testweb.httpcore5.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.httpcomponents.core5</groupId>
+                <artifactId>httpcore5-h2</artifactId>
+                <version>${testweb.httpcore5.version}</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
 
     <dependencies>
         <dependency>

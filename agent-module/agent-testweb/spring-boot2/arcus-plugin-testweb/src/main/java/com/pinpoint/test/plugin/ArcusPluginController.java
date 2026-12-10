@@ -19,6 +19,7 @@ package com.pinpoint.test.plugin;
 import com.pinpoint.test.common.view.ApiLinkPage;
 import com.pinpoint.test.common.view.HrefTag;
 import net.spy.memcached.ArcusClient;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -42,12 +43,12 @@ public class ArcusPluginController {
 
     private final RequestMappingHandlerMapping handlerMapping;
 
-    @Autowired
-    private ArcusClient arcusClient;
+    private final ObjectProvider<ArcusClient> arcusClientProvider;
 
     @Autowired
-    public ArcusPluginController(RequestMappingHandlerMapping handlerMapping) {
+    public ArcusPluginController(RequestMappingHandlerMapping handlerMapping, ObjectProvider<ArcusClient> arcusClientProvider) {
         this.handlerMapping = handlerMapping;
+        this.arcusClientProvider = arcusClientProvider;
     }
 
     @GetMapping("/")
@@ -60,14 +61,14 @@ public class ArcusPluginController {
             }
         }
         list.sort(Comparator.comparing(HrefTag::getPath));
-        return new ApiLinkPage("redis-lettuce-plugin-testweb")
+        return new ApiLinkPage("arcus-plugin-testweb")
                 .addHrefTag(list)
                 .build();
     }
 
     @GetMapping("/arcus/set")
     public String set() throws Exception {
-        Future<Boolean> future = arcusClient.set(KEY, 600, "Hello, Arcus!");
+        Future<Boolean> future = arcusClientProvider.getObject().set(KEY, 600, "Hello, Arcus!");
 
         future.get(700L, TimeUnit.MILLISECONDS);
         return "OK";
@@ -75,18 +76,19 @@ public class ArcusPluginController {
 
     @GetMapping("/arcus/asyncGet")
     public String asyncGet() throws Exception {
-        Future<Object> future = arcusClient.asyncGet(KEY);
+        Future<Object> future = arcusClientProvider.getObject().asyncGet(KEY);
 
         return (String) future.get(3000L, TimeUnit.MILLISECONDS);
     }
 
     @GetMapping("/arcus/get")
     public String get() {
-        return (String) arcusClient.get(KEY);
+        return (String) arcusClientProvider.getObject().get(KEY);
     }
 
     @GetMapping("/arcus/frontcache")
     public String frontCache() {
+        ArcusClient arcusClient = arcusClientProvider.getObject();
         String value =  (String) arcusClient.get(KEY);
         return arcusClient.getLocalCacheManager().getElement(KEY).toString();
     }

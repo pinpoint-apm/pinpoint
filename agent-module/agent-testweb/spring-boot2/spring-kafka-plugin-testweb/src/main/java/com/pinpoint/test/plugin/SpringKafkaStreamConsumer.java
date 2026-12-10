@@ -21,7 +21,7 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class SpringKafkaStreamConsumer {
-    @KafkaListener(id = "test-streams-id", topics = "streamingTopic2")
+    @KafkaListener(id = "test-streams-listener", topics = "streamingTopic2")
     public void listen(String in) {
         System.out.println("Received: " + in);
     }

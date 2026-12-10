@@ -121,7 +121,8 @@ public class ThriftPluginTestController {
     @RequestMapping(value = "/client/async")
     public String clientAsync() throws Exception {
         // When
-        final SyncEchoTestServer server = SyncEchoTestServer.SyncEchoTestServerFactory.simpleServer(testEnvironment);
+        // The asynchronous client uses the framed transport, which only the non-blocking servers accept
+        final SyncEchoTestServer server = SyncEchoTestServer.SyncEchoTestServerFactory.nonblockingServer(testEnvironment);
         server.start(executor);
 
         final AsyncEchoTestClient client = server.getAsynchronousClient();

@@ -16,6 +16,7 @@
 
 package com.pinpoint.test.plugin;
 
+import io.r2dbc.spi.ColumnMetadata;
 import io.r2dbc.spi.Connection;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -33,6 +34,7 @@ import reactor.core.scheduler.Schedulers;
 
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
@@ -70,7 +72,14 @@ public class SpringDataR2dbcPluginController {
         DatabaseClient databaseClient = new R2dbcEntityTemplate(r2dbcDatabase.getConnectionFactory()).getDatabaseClient();
         return databaseClient
                 .sql("SELECT * FROM persons")
-                .fetch()
+                // fetch() calls RowMetadata.getColumnNames(), which the drivers built on R2DBC SPI 1.0 do not have
+                .map((row, metadata) -> {
+                    Map<String, Object> result = new LinkedHashMap<>();
+                    for (ColumnMetadata column : metadata.getColumnMetadatas()) {
+                        result.put(column.getName(), row.get(column.getName()));
+                    }
+                    return result;
+                })
                 .all()
                 .subscribeOn(Schedulers.parallel());
     }
