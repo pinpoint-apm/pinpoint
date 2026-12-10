@@ -1,22 +1,15 @@
+import { FlamePoint, toFlameArrowPath } from './flameArrowPath';
+
 export interface FlameArrowProps {
-  x1?: number;
-  y1?: number;
-  x2?: number;
-  y2?: number;
+  // 시작 노드의 오른쪽 가운데부터 도착 노드의 왼쪽 가운데까지 이어지는 꺾은선 (routeFlameArrow)
+  points: FlamePoint[];
 }
 
-export const FlameArrow = ({ x1, y1, x2, y2 }: FlameArrowProps) => {
-  if (!x1 || !y1 || !x2 || !y2 || (x1 === x2 && y1 === y2)) {
+export const FlameArrow = ({ points }: FlameArrowProps) => {
+  const d = toFlameArrowPath(points);
+  if (!d) {
     return null;
   }
-
-  const dx = Math.abs(x2 - x1);
-  const dy = Math.abs(y2 - y1);
-
-  const cx1 = x1 + Math.max(dx * 0.2, 50);
-  const cy1 = y2 > y1 ? y1 + dy * 0.5 : y1 - dy * 0.5;
-  const cx2 = x2 - Math.max(dx * 0.3, 50);
-  const cy2 = y2 > y1 ? y2 - dy * 0.5 : y2 + dy * 0.5;
 
   return (
     <>
@@ -31,13 +24,7 @@ export const FlameArrow = ({ x1, y1, x2, y2 }: FlameArrowProps) => {
       >
         <polygon points="0 0, 8 2.8, 0 5.6" fill="black" />
       </marker>
-      <path
-        d={`M ${x1},${y1} C ${cx1},${cy1} ${cx2},${cy2} ${x2},${y2}`}
-        fill="none"
-        stroke="black"
-        strokeWidth="1.25"
-        markerEnd="url(#arrowhead)"
-      />
+      <path d={d} fill="none" stroke="black" strokeWidth="1.25" markerEnd="url(#arrowhead)" />
     </>
   );
 };

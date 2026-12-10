@@ -13,8 +13,12 @@ export const flameGraphDefaultConfig = {
   padding: {
     top: 8,
     bottom: 0,
-    right: 10,
-    left: 10,
+    // 그래프 양 끝의 여백. 맨 끝에 있는 노드로 드나드는 비동기 화살표가 곧게 뻗고 꺾을 자리다.
+    // (flameArrowPath의 LEAD + MARGIN보다 넉넉해야 화살표가 뭉개지지 않는다)
+    right: 30,
+    left: 30,
+    // 노드 안 글자의 좌우 여백
+    text: 10,
     group: 20,
   },
   color: {
