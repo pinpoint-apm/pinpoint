@@ -31,8 +31,10 @@ const SEARCH_PADDINGS: FlamePoint[] = [
   { x: 300, y: 240 },
   { x: Infinity, y: Infinity },
 ];
-// 한 축의 좌표가 이보다 많으면 계산이 너무 무거워지므로 그 영역은 건너뛴다.
+// 한 축의 좌표가 이보다 많으면 계산이 너무 무거워진다. 그때는 노드 가장자리를 바깥쪽으로
+// COARSE_STEPS 칸짜리 눈금에 맞춰 좌표 수를 줄인다. 노드가 조금 커 보일 뿐 피해 가는 것은 같다.
 const MAX_AXIS_COORDS = 500;
+const COARSE_STEPS = 120;
 // 이보다 좁은 틈에는 가운데 길을 만들지 않는다.
 const MIN_LANE_GAP = 4;
 const EPSILON = 1e-6;
@@ -100,6 +102,23 @@ const indexOf = (coords: number[], value: number) => {
     }
   }
   return low;
+};
+
+// 노드 가장자리를 바깥쪽으로(왼쪽/위는 내리고, 오른쪽/아래는 올려) 같은 간격의 눈금에 맞춘다.
+// 노드가 실제보다 작아지지 않으므로, 눈금에 맞춘 노드를 피한 길은 실제 노드도 피한다.
+const coarsenBlocks = (blocks: FlameRect[], low: number, high: number, axis: 'x' | 'y') => {
+  const step = (high - low) / COARSE_STEPS;
+  const snapDown = (value: number) => Math.max(low + Math.floor((value - low) / step) * step, low);
+  const snapUp = (value: number) => Math.min(low + Math.ceil((value - low) / step) * step, high);
+
+  return blocks.map((block) => {
+    if (axis === 'x') {
+      const x = snapDown(block.x);
+      return { ...block, x, width: snapUp(right(block)) - x };
+    }
+    const y = snapDown(block.y);
+    return { ...block, y, height: snapUp(bottom(block)) - y };
+  });
 };
 
 class MinHeap {
@@ -192,35 +211,46 @@ const searchRoute = (
       };
     });
 
-  const xs = withLanes(
-    uniqueSorted([
-      region.left,
-      region.right,
-      from.x,
-      to.x,
-      ...inRegion.flatMap((block) => [block.x, right(block)]),
-    ]),
-  );
-  const ys = withLanes(
-    uniqueSorted([
-      region.top,
-      region.bottom,
-      from.y,
-      to.y,
-      ...inRegion.flatMap((block) => [block.y, bottom(block)]),
-    ]),
-  );
+  const axisCoords = (grid: FlameRect[], axis: 'x' | 'y') =>
+    axis === 'x'
+      ? withLanes(
+          uniqueSorted([
+            region.left,
+            region.right,
+            from.x,
+            to.x,
+            ...grid.flatMap((block) => [block.x, right(block)]),
+          ]),
+        )
+      : withLanes(
+          uniqueSorted([
+            region.top,
+            region.bottom,
+            from.y,
+            to.y,
+            ...grid.flatMap((block) => [block.y, bottom(block)]),
+          ]),
+        );
+
+  let grid: FlameRect[] = inRegion;
+  let xs = axisCoords(grid, 'x');
+  if (xs.length > MAX_AXIS_COORDS) {
+    grid = coarsenBlocks(grid, region.left, region.right, 'x');
+    xs = axisCoords(grid, 'x');
+  }
+  let ys = axisCoords(grid, 'y');
+  if (ys.length > MAX_AXIS_COORDS) {
+    grid = coarsenBlocks(grid, region.top, region.bottom, 'y');
+    ys = axisCoords(grid, 'y');
+  }
   const nx = xs.length;
   const ny = ys.length;
-  if (nx > MAX_AXIS_COORDS || ny > MAX_AXIS_COORDS) {
-    return undefined;
-  }
 
   // 칸(cell)마다 노드가 덮고 있는지 표시한다. 칸 (i, j)는 xs[i]~xs[i+1], ys[j]~ys[j+1] 영역이다.
   const cellCols = nx - 1;
   const cellRows = ny - 1;
   const covered = new Uint8Array(Math.max(cellCols * cellRows, 0));
-  inRegion.forEach((block) => {
+  grid.forEach((block) => {
     const i0 = indexOf(xs, block.x);
     const i1 = indexOf(xs, right(block));
     const j0 = indexOf(ys, block.y);
@@ -378,10 +408,17 @@ export const routeFlameArrow = (
   );
 
   // 같은 행에서 바로 오른쪽에 있고 사이에 아무것도 없으면 곧게 잇는다.
+  // 길 찾기와 같이, 선에서 MARGIN 안쪽에 걸친 노드도 막는 것으로 본다.
   if (
     Math.abs(start.y - end.y) < EPSILON &&
     end.x >= start.x &&
-    !obstacles.some((node) => coversY(node, start.y) && node.x < end.x && right(node) > start.x)
+    !obstacles.some(
+      (node) =>
+        node.y - MARGIN < start.y &&
+        start.y < bottom(node) + MARGIN &&
+        node.x < end.x &&
+        right(node) > start.x,
+    )
   ) {
     return [start, end];
   }
@@ -446,7 +483,7 @@ export const routeFlameArrow = (
   }
 
   if (!best) {
-    // 노드가 너무 많아 길을 계산할 수 없을 때는 가운데에서 한 번 꺾어 잇는다.
+    // 길 찾기는 노드 위를 지나는 길도 비용을 매겨 고르므로 언제나 결과가 있다. 만일을 위한 안전장치다.
     const midX = (from.x + to.x) / 2;
     const midY = (from.y + to.y) / 2;
     const middle =
