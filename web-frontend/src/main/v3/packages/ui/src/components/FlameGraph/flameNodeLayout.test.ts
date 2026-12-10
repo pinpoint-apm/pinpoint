@@ -6,6 +6,7 @@ import { layoutFlameNodes } from './flameNodeLayout';
 const config = flameGraphDefaultConfig;
 const MIN = config.width.minNode;
 const LEFT = config.padding.left;
+const rowY = (row: number) => config.padding.top + row * config.height.node;
 
 const node = (
   id: string,
@@ -38,33 +39,88 @@ describe('layoutFlameNodes', () => {
     expect(zero).toMatchObject({ x: LEFT + 50, width: MIN });
   });
 
-  test('lays out 0ms siblings with the same start side by side so none is hidden', () => {
+  test('stacks 0ms siblings with the same start below one another so none is hidden', () => {
     const a = node('a', 5, 0);
     const b = node('b', 5, 0);
     const c = node('c', 5, 0);
 
-    layout([node('root', 0, 10, [a, b, c])]);
+    const rowCount = layout([node('root', 0, 10, [a, b, c])]);
 
-    expect([a.x, b.x, c.x]).toEqual([LEFT + 50, LEFT + 50 + MIN, LEFT + 50 + MIN * 2]);
+    // 옆으로 밀지 않으므로 모두 실제 시작 시각 위치에 그려진다.
+    expect([a.x, b.x, c.x]).toEqual([LEFT + 50, LEFT + 50, LEFT + 50]);
+    expect([a.y, b.y, c.y]).toEqual([rowY(1), rowY(2), rowY(3)]);
+    expect(rowCount).toBe(4);
   });
 
-  test('moves the children of a pushed node with it', () => {
-    const grandChild = node('grandChild', 5, 0);
-    const a = node('a', 5, 0);
-    const b = node('b', 5, 0, [grandChild]);
+  test('draws the children of a stacked node below it without covering other nodes', () => {
+    const aChild = node('aChild', 5, 0);
+    const a = node('a', 5, 0, [aChild]);
+    const bChild = node('bChild', 5, 0);
+    const b = node('b', 5, 0, [bChild]);
 
     layout([node('root', 0, 10, [a, b])]);
 
-    expect(grandChild.x).toBe(b.x);
+    // a: 1행, aChild: 2행 → b는 1행이 막혀 2행, 그런데 2행의 같은 자리는 aChild가 있으므로 3행
+    expect([a.y, aChild.y]).toEqual([rowY(1), rowY(2)]);
+    expect(b.y).toBe(rowY(3));
+    expect(bChild.y).toBe(rowY(4));
+    expect(bChild.x).toBe(b.x);
   });
 
-  test('does not move siblings that do not overlap', () => {
+  test('keeps siblings that do not overlap on the same row', () => {
     const a = node('a', 0, 2);
     const b = node('b', 2, 3);
 
-    layout([node('root', 0, 10, [a, b])]);
+    const rowCount = layout([node('root', 0, 10, [a, b])]);
 
-    expect(b.x).toBe(LEFT + 20);
+    expect(b).toMatchObject({ x: LEFT + 20, y: rowY(1) });
+    expect(a.y).toBe(rowY(1));
+    expect(rowCount).toBe(2);
+  });
+
+  test('reuses a row once the minimum width no longer overlaps', () => {
+    // 1ms = 1px 이라 4px 최소 폭이 다음 몇 개의 호출과 겹친다.
+    const calls = [0, 1, 2, 3, 4, 5].map((start) => node(`c${start}`, start, 0));
+
+    layoutFlameNodes([node('root', 0, 10, calls)], {
+      start: 0,
+      widthRatio: 1,
+      yOffset: 0,
+      config,
+    });
+
+    expect(calls.map(({ y }) => y)).toEqual([rowY(1), rowY(2), rowY(3), rowY(4), rowY(1), rowY(2)]);
+  });
+
+  test('never moves a node away from its start time, even with many short calls', () => {
+    // 3초 트랜잭션에서 1ms 호출 200개가 1.5ms 간격으로 몰려 있는 경우
+    const widthRatio = 0.4;
+    const calls = Array.from({ length: 200 }, (_, i) => node(`c${i}`, 500 + i * 1.5, 1));
+
+    layoutFlameNodes([node('root', 0, 3000, calls)], { start: 0, widthRatio, yOffset: 0, config });
+
+    calls.forEach((call) => {
+      expect(call.x).toBeCloseTo(call.start * widthRatio + LEFT);
+    });
+  });
+
+  test('keeps the plain tree depth when nothing overlaps', () => {
+    const grandChild = node('grandChild', 3, 1);
+    const child = node('child', 2, 5, [grandChild]);
+    const root = node('root', 0, 10, [child]);
+
+    const rowCount = layout([root]);
+
+    expect([root.y, child.y, grandChild.y]).toEqual([rowY(0), rowY(1), rowY(2)]);
+    expect(rowCount).toBe(3);
+  });
+
+  test('applies the group y offset', () => {
+    const root = node('root', 0, 10);
+
+    layoutFlameNodes([root], { start: 0, widthRatio: 10, yOffset: 100, config });
+
+    expect(root.y).toBe(100 + config.padding.top);
   });
 
   test('lays out by start time without reordering the children', () => {
@@ -77,7 +133,7 @@ describe('layoutFlameNodes', () => {
 
     expect(root.children.map(({ id }) => id)).toEqual(['late', 'first', 'early']);
     expect(first.x).toBe(LEFT + 10);
-    expect(late.x).toBe(LEFT + 50);
-    expect(early.x).toBe(LEFT + 50 + MIN);
+    expect(late).toMatchObject({ x: LEFT + 50, y: rowY(1) });
+    expect(early).toMatchObject({ x: LEFT + 50, y: rowY(2) });
   });
 });

@@ -57,7 +57,6 @@ export const FlameGraph = <T,>({
   const containerRef = React.useRef<HTMLDivElement>(null);
   const svgRef = React.useRef<SVGSVGElement>(null);
   const [width, setWidth] = React.useState(0);
-  const containerHeight = getContainerHeight();
   const containerWidth = width * zoom;
   const widthRatio = (containerWidth - config.padding.left - config.padding.right) / widthOffset;
   const [scrollLeft, setScrollLeft] = React.useState(0);
@@ -213,23 +212,21 @@ export const FlameGraph = <T,>({
     [nodeFlows],
   );
 
-  const dataForRender = React.useMemo(() => {
-    let pd = 0;
+  const { dataForRender, containerHeight } = React.useMemo(() => {
+    const { height, padding, color } = config;
+    // 앞 그룹들이 사용한 행 수의 합. 겹친 노드가 아래 행으로 내려가므로 트리 깊이가 아니라 실제 행 수로 센다.
+    let rowOffset = 0;
+    let groupsHeight = 0;
     const prevNodes: FlameNodeType<T>[] = [];
     const nextNodes: FlameNodeType<T>[] = [];
     let selectedNode;
 
     const returnData = data.map((group, i) => {
-      if (i === 0) pd = 0;
-      else {
-        const prevGroupMaxDepth = Math.max(...data[i - 1].map((node) => getMaxDepth(node)));
-        pd = prevGroupMaxDepth + pd + 1;
-      }
-
-      const { height, padding, color } = config;
-      const yOffset = pd * height.node + padding.group * i;
+      const yOffset = rowOffset * height.node + padding.group * i;
       const newGroup = cloneDeep(group);
-      layoutFlameNodes(newGroup, { start, widthRatio, yOffset, config });
+      const rowCount = layoutFlameNodes(newGroup, { start, widthRatio, yOffset, config });
+      rowOffset += rowCount;
+      groupsHeight += rowCount * height.node + padding.group;
 
       // node별 렌더링
       return newGroup.map((newNode) => {
@@ -258,31 +255,11 @@ export const FlameGraph = <T,>({
       next: nextNodes,
     });
 
-    return returnData;
+    return {
+      dataForRender: returnData,
+      containerHeight: groupsHeight + 2 * padding.bottom,
+    };
   }, [data, config, widthRatio, start]);
-
-  function getContainerHeight() {
-    const { height, padding } = config;
-
-    return data.reduce((acc, group) => {
-      const groupHeights = group.map(
-        (node) => (getMaxDepth(node) + 1) * height.node + padding.group,
-      );
-      return acc + Math.max(...groupHeights);
-    }, 2 * padding.bottom);
-  }
-
-  function getMaxDepth(node: FlameNodeType<T>, depth = 0) {
-    let MaxDepth = depth;
-
-    node.children.forEach((child) => {
-      const childDepth = getMaxDepth(child, depth + 1);
-
-      MaxDepth = Math.max(MaxDepth, childDepth);
-    });
-
-    return MaxDepth;
-  }
 
   function handleZoomClick(type: 'in' | 'out') {
     // 버튼으로 zoom 할 때는 현재 보이는 영역의 가운데를 기준으로 한다.
