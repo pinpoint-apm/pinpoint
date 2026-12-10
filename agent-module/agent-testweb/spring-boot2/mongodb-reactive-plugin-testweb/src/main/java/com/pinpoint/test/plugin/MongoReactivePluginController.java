@@ -18,6 +18,7 @@ package com.pinpoint.test.plugin;
 
 import com.mongodb.MongoTimeoutException;
 import com.mongodb.client.result.InsertOneResult;
+import com.mongodb.reactivestreams.client.MongoClient;
 import com.mongodb.reactivestreams.client.MongoCollection;
 import com.mongodb.reactivestreams.client.MongoDatabase;
 import com.pinpoint.test.common.view.ApiLinkPage;
@@ -58,6 +59,8 @@ public class MongoReactivePluginController {
     MongoTemplate mongo;
     @Autowired
     ReactiveMongoTemplate reactiveMongo;
+    @Autowired
+    MongoClient reactiveMongoClient;
 
     private final RequestMappingHandlerMapping handlerMapping;
 
@@ -83,7 +86,7 @@ public class MongoReactivePluginController {
 
     @GetMapping(value = "/insertOne")
     public String insertOn() throws Throwable {
-        MongoDatabase db = (MongoDatabase) mongo.getDb();
+        MongoDatabase db = reactiveMongoClient.getDatabase("test");
 
         MongoCollection<Document> collection = db.getCollection("test");
         Document canvas = new Document("item", "canvas")

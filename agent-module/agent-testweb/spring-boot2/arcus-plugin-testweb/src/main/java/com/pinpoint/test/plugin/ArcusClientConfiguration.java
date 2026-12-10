@@ -18,12 +18,22 @@ package com.pinpoint.test.plugin;
 
 import net.spy.memcached.ArcusClient;
 import net.spy.memcached.ConnectionFactoryBuilder;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Lazy;
 
 @Configuration
 public class ArcusClientConfiguration {
 
+    @Value("${arcus.admin-address}")
+    private String adminAddress;
+
+    @Value("${arcus.service-code}")
+    private String serviceCode;
+
+    // Created on the first request so that the testweb starts without an Arcus cluster
+    @Lazy
     @Bean
     public ArcusClient arcusClient() {
         System.setProperty("net.spy.log.LoggerImpl", "net.spy.memcached.compat.log.Log4JLogger");
@@ -32,6 +42,6 @@ public class ArcusClientConfiguration {
         ConnectionFactoryBuilder builder = new ConnectionFactoryBuilder();
         builder.setFrontCacheExpireTime(10000);
         builder.setMaxFrontCacheElements(100);
-        return ArcusClient.createArcusClient("", "", builder);
+        return ArcusClient.createArcusClient(adminAddress, serviceCode, builder);
     }
 }

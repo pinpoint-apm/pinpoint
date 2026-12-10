@@ -4,6 +4,11 @@ spring:
       rocketmq:
         binder:
           name-server: localhost:9876
+        bindings:
+          output1:
+            producer:
+              group: binder-group
+              sync: true
       bindings:
         input1:
           destination: test-topic
@@ -12,9 +17,6 @@ spring:
         output1:
           destination: test-topic
           content-type: text/plain
-          producer:
-            group: binder-group
-            sync: true
 
 server:
   port: 18080

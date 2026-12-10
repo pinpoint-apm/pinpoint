@@ -32,6 +32,7 @@ import org.springframework.web.reactive.result.method.RequestMappingInfo;
 import org.springframework.web.reactive.result.method.annotation.RequestMappingHandlerMapping;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Schedulers;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -102,11 +103,10 @@ public class SpringRestClientPluginController {
     }
 
     @GetMapping("/reactor/httpclient")
-    public String reactorHttpClient(ServerWebExchange exchange) {
+    public Mono<String> reactorHttpClient(ServerWebExchange exchange) {
         RestClient restClient = RestClient.builder().requestFactory(new ReactorNettyClientRequestFactory()).build();
-        String result = restClient.get().uri("http://httpbin.org").retrieve().body(String.class);
-
-
-        return result;
+        // ReactorNettyClientRequestFactory blocks, which is not allowed on the event loop of the server
+        return Mono.fromCallable(() -> restClient.get().uri("http://httpbin.org").retrieve().body(String.class))
+                .subscribeOn(Schedulers.boundedElastic());
     }
 }

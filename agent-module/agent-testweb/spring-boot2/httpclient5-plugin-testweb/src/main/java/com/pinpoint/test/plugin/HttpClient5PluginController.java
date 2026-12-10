@@ -225,6 +225,7 @@ public class HttpClient5PluginController {
             @Override
             protected void data(CharBuffer src, boolean endOfStream) throws IOException {
                 while (src.hasRemaining()) {
+                    src.get();
                 }
             }
 
@@ -269,7 +270,7 @@ public class HttpClient5PluginController {
     @GetMapping("/client/cookie")
     public String httpCookie() throws Exception {
         final CloseableHttpClient httpClient = HttpClients.createDefault();
-        final HttpGet httpGet = new HttpGet("http://localhost");
+        final HttpGet httpGet = new HttpGet("http://localhost:18080/");
         httpGet.addHeader("Cookie", "COOKIE");
 
         final HttpClientResponseHandler<String> responseHandler = new HttpClientResponseHandler<String>() {
@@ -290,7 +291,7 @@ public class HttpClient5PluginController {
     @GetMapping("/client/entity")
     public String httpEntity() throws Exception {
         final CloseableHttpClient httpClient = HttpClients.createDefault();
-        final HttpPost httpPost = new HttpPost("http://localhost");
+        final HttpPost httpPost = new HttpPost("http://localhost:18080/");
         httpPost.setEntity(new StringEntity("foo-bar"));
 
         final HttpClientResponseHandler<String> responseHandler = new HttpClientResponseHandler<String>() {
