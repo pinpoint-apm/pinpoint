@@ -22,6 +22,7 @@ import io.r2dbc.spi.ConnectionFactoryOptions;
 import javax.annotation.PostConstruct;
 import javax.annotation.PreDestroy;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import static io.r2dbc.spi.ConnectionFactoryOptions.DATABASE;
@@ -36,12 +37,17 @@ import static io.r2dbc.spi.ConnectionFactoryOptions.USER;
 public class OracleR2dbcDatabase implements R2dbcDatabase {
     private ConnectionFactory connectionFactory;
 
+    @Value("${r2dbc.oracle.host}")
+    private String host;
+    @Value("${r2dbc.oracle.port}")
+    private int port;
+
     @PostConstruct
     public void init() throws Exception {
         connectionFactory = ConnectionFactories.get(ConnectionFactoryOptions.builder()
                 .option(DRIVER, "oracle")
-                .option(HOST, "localhost")
-                .option(PORT, 9902)
+                .option(HOST, host)
+                .option(PORT, port)
                 .option(DATABASE, "xepdb1")
                 .option(USER, "test")
                 .option(PASSWORD, "test")

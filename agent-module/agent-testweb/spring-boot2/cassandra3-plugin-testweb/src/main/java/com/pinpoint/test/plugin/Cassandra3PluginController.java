@@ -22,6 +22,7 @@ import com.datastax.driver.core.PreparedStatement;
 import com.datastax.driver.core.Session;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Mono;
@@ -34,10 +35,13 @@ public class Cassandra3PluginController {
     private static final String TEST_COL_VALUE = "value";
     private static final String CQL_INSERT = String.format("INSERT INTO %s (%s, %s) VALUES (?, ?);", Cassandra3PluginTestConstants.TEST_TABLE, TEST_COL_ID, TEST_COL_VALUE);
 
-    private static final String HOST = "localhost";
-    private static final int PORT = 55923;
 
     private final Logger logger = LogManager.getLogger(this.getClass());
+
+    @Value("${cassandra.host}")
+    private String host;
+    @Value("${cassandra.port}")
+    private int port;
 
     @GetMapping("/init")
     public Mono<String> init() throws Exception {
@@ -46,7 +50,7 @@ public class Cassandra3PluginController {
         String createKeyspace = String.format("CREATE KEYSPACE IF NOT EXISTS %s WITH replication = " +
                 "{'class':'SimpleStrategy','replication_factor':'1'};", Cassandra3PluginTestConstants.TEST_KEYSPACE);
         session.execute(createKeyspace);
-        String createTable = String.format("CREATE TABLE %s.%s (id text, value text, PRIMARY KEY(id))",
+        String createTable = String.format("CREATE TABLE IF NOT EXISTS %s.%s (id text, value text, PRIMARY KEY(id))",
                 Cassandra3PluginTestConstants.TEST_KEYSPACE, Cassandra3PluginTestConstants.TEST_TABLE);
         session.execute(createTable);
         closeSession(session);
@@ -68,8 +72,8 @@ public class Cassandra3PluginController {
 
     private Cluster newCluster() {
         Cluster.Builder builder = Cluster.builder();
-        builder.addContactPoint(HOST);
-        builder.withPort(PORT);
+        builder.addContactPoint(host);
+        builder.withPort(port);
         builder.withoutMetrics();
         return builder.build();
     }

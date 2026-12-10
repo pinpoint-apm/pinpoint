@@ -20,6 +20,9 @@ import io.asyncer.r2dbc.mysql.MySqlConnectionConfiguration;
 import io.asyncer.r2dbc.mysql.MySqlConnectionFactory;
 import io.asyncer.r2dbc.mysql.constant.SslMode;
 import io.r2dbc.spi.ConnectionFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.r2dbc.core.R2dbcEntityTemplate;
+import org.springframework.r2dbc.core.DatabaseClient;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
@@ -28,11 +31,11 @@ import java.time.Duration;
 public class MysqlR2dbcDatabase implements R2dbcDatabase {
     private ConnectionFactory connectionFactory;
 
-    public MysqlR2dbcDatabase() {
+    public MysqlR2dbcDatabase(@Value("${r2dbc.mysql.host}") String host, @Value("${r2dbc.mysql.port}") int port) {
         System.out.println("INIT");
         MySqlConnectionConfiguration connectionConfiguration = MySqlConnectionConfiguration.builder()
-                .host("localhost")
-                .port(32783)
+                .host(host)
+                .port(port)
                 .database("test")
                 .user("root")
                 .password("")
@@ -40,6 +43,13 @@ public class MysqlR2dbcDatabase implements R2dbcDatabase {
                 .sslMode(SslMode.DISABLED)
                 .build();
         connectionFactory = MySqlConnectionFactory.from(connectionConfiguration);
+
+        R2dbcEntityTemplate template = new R2dbcEntityTemplate(connectionFactory);
+        DatabaseClient databaseClient = template.getDatabaseClient();
+        databaseClient.sql("CREATE TABLE IF NOT EXISTS persons (first_name VARCHAR(255), last_name VARCHAR(255), age INTEGER)")
+                .fetch()
+                .rowsUpdated()
+                .subscribe(data -> System.out.println("create=" + data), error -> System.out.println("error=" + error));
     }
 
     @Override

@@ -2,3 +2,7 @@
 
 server:
   port: 18080
+
+cassandra:
+  host: localhost
+  port: 9042

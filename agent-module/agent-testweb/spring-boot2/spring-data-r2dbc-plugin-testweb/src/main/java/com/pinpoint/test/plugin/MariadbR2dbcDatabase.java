@@ -22,6 +22,7 @@ import javax.annotation.PreDestroy;
 import org.mariadb.r2dbc.MariadbConnectionConfiguration;
 import org.mariadb.r2dbc.MariadbConnectionFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -30,11 +31,16 @@ public class MariadbR2dbcDatabase implements R2dbcDatabase {
 
     private MariadbConnectionFactory connectionFactory;
 
+    @Value("${r2dbc.mariadb.host}")
+    private String host;
+    @Value("${r2dbc.mariadb.port}")
+    private int port;
+
     @PostConstruct
     public void init() throws Exception {
         MariadbConnectionConfiguration.Builder builder = MariadbConnectionConfiguration.builder();
-        MariadbConnectionConfiguration connectionConfiguration = builder.host("localhost")
-                .port(9115)
+        MariadbConnectionConfiguration connectionConfiguration = builder.host(host)
+                .port(port)
                 .username("root")
                 .password("")
                 .database("test")

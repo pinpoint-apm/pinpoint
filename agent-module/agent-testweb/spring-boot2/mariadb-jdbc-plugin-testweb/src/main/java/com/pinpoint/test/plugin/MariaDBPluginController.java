@@ -19,6 +19,7 @@ package com.pinpoint.test.plugin;
 import com.pinpoint.test.common.view.ApiLinkPage;
 import com.pinpoint.test.common.view.HrefTag;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -47,6 +48,13 @@ public class MariaDBPluginController {
     static final String CALLABLE_STATEMENT_QUERY = "{ CALL " + PROCEDURE_NAME + "(?, ?) }";
     static final String CALLABLE_STATEMENT_INPUT_PARAM = "TWO";
     static final int CALLABLE_STATEMENT_OUTPUT_PARAM_TYPE = Types.INTEGER;
+
+    @Value("${mariadb.url}")
+    private String url;
+    @Value("${mariadb.username}")
+    private String username;
+    @Value("${mariadb.password}")
+    private String password;
 
     private final RequestMappingHandlerMapping handlerMapping;
 
@@ -134,6 +142,6 @@ public class MariaDBPluginController {
     }
 
     private Connection getConnection() throws SQLException {
-        return DriverManager.getConnection(MariaDBServer.getUri(), "root", "");
+        return DriverManager.getConnection(url, username, password);
     }
 }
