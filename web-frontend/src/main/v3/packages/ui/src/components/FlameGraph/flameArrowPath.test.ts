@@ -194,6 +194,32 @@ describe('routeFlameArrow', () => {
     points.forEach((point) => expect(point.x).toBeGreaterThan(0));
   });
 
+  test('should not draw a straight line that runs within the margin of another node', () => {
+    const source = rect(10, 10, 50);
+    const target = rect(200, 10, 50);
+    // 선(y=20)에서 3px 아래에 걸친 노드
+    const close = rect(100, 23, 40);
+
+    const points = routeFlameArrow(source, target, [source, target, close], bounds);
+
+    expect(points.length).toBeGreaterThan(2);
+    expectWellFormed(points, source, target);
+    expect(totalOverlap(points, [close])).toBe(0);
+  });
+
+  test('should still avoid nodes when there are too many node edges to route on a fine grid', () => {
+    const source = rect(10, 10, 20);
+    const target = rect(1900, 10, 20);
+    // 좌표가 수백 개 생기도록 잘게 나뉜 노드들이 가는 길을 막는다.
+    const tiny = Array.from({ length: 200 }, (_, i) => rect(100 + i * 4.5, 0, 3, 60));
+    const nodes = [source, target, ...tiny];
+
+    const points = routeFlameArrow(source, target, nodes, { width: 2000, height: 300 });
+
+    expectWellFormed(points, source, target);
+    expect(totalOverlap(points, tiny)).toBe(0);
+  });
+
   test('should still return a path ending at the target when the graph is tiny', () => {
     const source = rect(10, 10, 50);
     const target = rect(20, 40, 20);

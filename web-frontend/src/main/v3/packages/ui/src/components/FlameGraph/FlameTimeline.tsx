@@ -21,7 +21,8 @@ export const FlameTimeline = ({ width, start, end, zoom = 1 }: FlameTimelineProp
         return (
           <text
             key={i}
-            x={(actualWidth / actualYAxisCount) * i + 14}
+            // 눈금선(FlameAxis)보다 4px 오른쪽에 글자를 둔다.
+            x={(actualWidth / actualYAxisCount) * i + padding.left + 4}
             y={12}
             fontSize={'0.625rem'}
             letterSpacing={-0.5}
