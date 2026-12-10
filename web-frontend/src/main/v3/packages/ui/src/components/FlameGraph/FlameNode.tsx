@@ -51,15 +51,15 @@ const FlameNodeComponent = <T,>({
   const color = colorMap.current[name]?.color || getRandomColor();
   const hoverColor = colorMap.current[name]?.hoverColor || getDarkenHexColor(color);
   const isFullyVisible =
-    scrollLeft + config?.padding?.left <= x || scrollLeft + config?.padding?.left >= x + width;
+    scrollLeft + config?.padding?.text <= x || scrollLeft + config?.padding?.text >= x + width;
 
   const ellipsizedText = React.useMemo(
     () =>
       getEllipsizedText(
         name,
         isFullyVisible
-          ? width - config?.padding?.right - config?.padding?.left
-          : Math.max(x + width - scrollLeft - config?.padding?.left - config?.padding?.right, 0),
+          ? width - config?.padding?.text - config?.padding?.text
+          : Math.max(x + width - scrollLeft - config?.padding?.text - config?.padding?.text, 0),
         svgRef,
       ),
     [name, width, svgRef, scrollLeft],
@@ -100,8 +100,8 @@ const FlameNodeComponent = <T,>({
         <text
           x={
             isFullyVisible
-              ? x + config?.padding?.left
-              : Math.max(config?.padding?.left + scrollLeft, 0)
+              ? x + config?.padding?.text
+              : Math.max(config?.padding?.text + scrollLeft, 0)
           }
           y={y + height / 2}
           dy=".35em"

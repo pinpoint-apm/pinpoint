@@ -12,6 +12,7 @@ import { Button } from '../ui';
 import { FlameArrow } from './FlameArrow';
 import { layoutFlameNodes } from './flameNodeLayout';
 import { findFlameArrowNodes, FlameNodeFlows } from './flameArrowNodes';
+import { FlamePoint, FlameRect, routeFlameArrow } from './flameArrowPath';
 
 export interface FlameGraphProps<T> extends Pick<
   FlameNodeProps<T>,
@@ -195,6 +196,39 @@ export const FlameGraph = <T,>({
     [dataForRender, nodeFlows],
   );
 
+  // 화살표가 다른 노드를 피해 가도록, 그려진 모든 노드의 위치를 보고 길을 정한다.
+  const arrowRoutes = React.useMemo(() => {
+    const { selected } = arrows;
+    if (!selected || containerWidth <= 0) {
+      return [];
+    }
+
+    const rects = new Map<FlameNodeType<T>, FlameRect>();
+    const collect = (node: FlameNodeType<T>) => {
+      rects.set(node, {
+        x: node.x || 0,
+        y: node.y || 0,
+        width: node.width || 0,
+        height: node.height || 0,
+      });
+      (node.children || []).forEach(collect);
+    };
+    dataForRender.forEach((group) => group.forEach(collect));
+
+    const nodes = [...rects.values()];
+    const bounds = { width: containerWidth, height: containerHeight };
+    const route = (source: FlameNodeType<T>, target: FlameNodeType<T>): FlamePoint[] => {
+      const sourceRect = rects.get(source);
+      const targetRect = rects.get(target);
+      return sourceRect && targetRect ? routeFlameArrow(sourceRect, targetRect, nodes, bounds) : [];
+    };
+
+    return [
+      ...arrows.next.map((nextNode) => route(selected, nextNode)),
+      ...arrows.prev.map((prevNode) => route(prevNode, selected)),
+    ];
+  }, [arrows, dataForRender, containerWidth, containerHeight]);
+
   function handleZoomClick(type: 'in' | 'out') {
     // 버튼으로 zoom 할 때는 현재 보이는 영역의 가운데를 기준으로 한다.
     zoomAt((prevZoom) => (type === 'in' ? prevZoom + 1 : Math.max(1, prevZoom - 1)));
@@ -272,28 +306,9 @@ export const FlameGraph = <T,>({
                   );
                 });
               })}
-            {arrows.next.map((nextNode, i) => {
-              return (
-                <FlameArrow
-                  key={i}
-                  x1={(arrows?.selected?.x || 0) + (arrows?.selected?.width || 0)}
-                  y1={(arrows?.selected?.y || 0) + (arrows?.selected?.height || 0) / 2}
-                  x2={nextNode?.x}
-                  y2={(nextNode?.y || 0) + (nextNode?.height || 0) / 2}
-                />
-              );
-            })}
-            {arrows.prev.map((prevNode, i) => {
-              return (
-                <FlameArrow
-                  key={i}
-                  x1={(prevNode?.x || 0) + (prevNode?.width || 0)}
-                  y1={(prevNode?.y || 0) + (prevNode?.height || 0) / 2}
-                  x2={arrows?.selected?.x}
-                  y2={(arrows?.selected?.y || 0) + (arrows?.selected?.height || 0) / 2}
-                />
-              );
-            })}
+            {arrowRoutes.map((points, i) => (
+              <FlameArrow key={i} points={points} />
+            ))}
           </svg>
         </div>
       </div>
