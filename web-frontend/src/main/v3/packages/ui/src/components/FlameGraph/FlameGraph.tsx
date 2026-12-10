@@ -9,9 +9,9 @@ import { FlameTimeline } from './FlameTimeline';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../ui';
 import { GoZoomIn, GoZoomOut } from 'react-icons/go';
 import { Button } from '../ui';
-import { TraceViewerData } from '@pinpoint-fe/ui/src/constants';
 import { FlameArrow } from './FlameArrow';
 import { layoutFlameNodes } from './flameNodeLayout';
+import { findFlameArrowNodes, FlameNodeFlows } from './flameArrowNodes';
 
 export interface FlameGraphProps<T> extends Pick<
   FlameNodeProps<T>,
@@ -20,11 +20,7 @@ export interface FlameGraphProps<T> extends Pick<
   data: FlameNodeType<T>[][];
   start?: number;
   end?: number;
-  nodeFlows?: {
-    prev: string[];
-    selected?: string;
-    next: string[];
-  };
+  nodeFlows?: FlameNodeFlows;
   // Optional DOM node to portal the graph controls into, so they share one row with the host's
   // own toolbar instead of floating above the graph and overlapping it.
   toolbarSlot?: HTMLElement | null;
@@ -48,11 +44,6 @@ export const FlameGraph = <T,>({
   const widthOffset = end - start || 1;
   const [config] = React.useState(flameGraphDefaultConfig);
   const [zoom, setZoom] = React.useState(1);
-  const [arrows, setArrows] = React.useState({
-    prev: [] as FlameNodeType<T>[],
-    selected: undefined as FlameNodeType<T> | undefined,
-    next: [] as FlameNodeType<T>[],
-  });
 
   const containerRef = React.useRef<HTMLDivElement>(null);
   const svgRef = React.useRef<SVGSVGElement>(null);
@@ -167,59 +158,11 @@ export const FlameGraph = <T,>({
     }
   }, []);
 
-  React.useEffect(() => {
-    if (!nodeFlows?.selected || (nodeFlows?.prev?.length === 0 && nodeFlows?.next?.length === 0)) {
-      setArrows({
-        prev: [],
-        selected: undefined,
-        next: [],
-      });
-      return;
-    }
-  }, [nodeFlows]);
-
-  const styleArrow = React.useCallback(
-    (node: FlameNodeType<T>) => {
-      const detail = node?.detail as TraceViewerData.TraceEvent | undefined;
-
-      if (nodeFlows?.selected && nodeFlows?.selected === detail?.args?.id) {
-        return {
-          type: 'selected',
-          node,
-        };
-      }
-
-      if (detail?.args?.id && nodeFlows?.prev?.includes(detail?.args?.id)) {
-        return {
-          type: 'prev',
-          node,
-        };
-      }
-
-      if (detail?.args?.id && nodeFlows?.next?.includes(detail?.args?.id)) {
-        return {
-          type: 'next',
-          node,
-        };
-      }
-
-      for (const child of node.children || []) {
-        return styleArrow(child);
-      }
-
-      return;
-    },
-    [nodeFlows],
-  );
-
   const { dataForRender, containerHeight } = React.useMemo(() => {
     const { height, padding, color } = config;
     // 앞 그룹들이 사용한 행 수의 합. 겹친 노드가 아래 행으로 내려가므로 트리 깊이가 아니라 실제 행 수로 센다.
     let rowOffset = 0;
     let groupsHeight = 0;
-    const prevNodes: FlameNodeType<T>[] = [];
-    const nextNodes: FlameNodeType<T>[] = [];
-    let selectedNode;
 
     const returnData = data.map((group, i) => {
       const yOffset = rowOffset * height.node + padding.group * i;
@@ -230,16 +173,6 @@ export const FlameGraph = <T,>({
 
       // node별 렌더링
       return newGroup.map((newNode) => {
-        const temp = styleArrow(newNode);
-
-        if (temp?.type === 'selected') {
-          selectedNode = temp.node;
-        } else if (temp?.type === 'prev') {
-          prevNodes.push(temp.node);
-        } else if (temp?.type === 'next') {
-          nextNodes.push(temp.node);
-        }
-
         return {
           ...newNode,
           yOffset,
@@ -249,17 +182,18 @@ export const FlameGraph = <T,>({
       });
     });
 
-    setArrows({
-      prev: prevNodes,
-      selected: selectedNode,
-      next: nextNodes,
-    });
-
     return {
       dataForRender: returnData,
       containerHeight: groupsHeight + 2 * padding.bottom,
     };
   }, [data, config, widthRatio, start]);
+
+  // 화살표는 노드 위치와 따로 계산한다. 위치 계산에 묶어 두면 노드를 클릭해도(nodeFlows가 바뀌어도)
+  // 다시 계산되지 않아, 화면 폭이 바뀌는 첫 클릭에서만 우연히 화살표가 그려졌다.
+  const arrows = React.useMemo(
+    () => findFlameArrowNodes(dataForRender, nodeFlows),
+    [dataForRender, nodeFlows],
+  );
 
   function handleZoomClick(type: 'in' | 'out') {
     // 버튼으로 zoom 할 때는 현재 보이는 영역의 가운데를 기준으로 한다.
