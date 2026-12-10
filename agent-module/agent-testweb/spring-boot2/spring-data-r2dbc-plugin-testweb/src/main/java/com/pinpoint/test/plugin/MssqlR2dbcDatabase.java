@@ -22,6 +22,7 @@ import io.r2dbc.spi.ConnectionFactory;
 import javax.annotation.PostConstruct;
 import javax.annotation.PreDestroy;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -30,11 +31,16 @@ public class MssqlR2dbcDatabase implements R2dbcDatabase {
 
     private MssqlConnectionFactory connectionFactory;
 
+    @Value("${r2dbc.mssql.host}")
+    private String host;
+    @Value("${r2dbc.mssql.port}")
+    private int port;
+
     @PostConstruct
     public void init() throws Exception {
         MssqlConnectionConfiguration connectionConfiguration = MssqlConnectionConfiguration.builder()
-                .host("localhost")
-                .port(14363)
+                .host(host)
+                .port(port)
                 .username("sa")
                 .password("A_Str0ng_Required_Password")
                 .build();

@@ -18,19 +18,20 @@ package com.pinpoint.test.plugin;
 
 import com.mongodb.reactivestreams.client.MongoClient;
 import com.mongodb.reactivestreams.client.MongoClients;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.mongodb.core.ReactiveMongoTemplate;
 
-import static com.pinpoint.test.plugin.MongoServer.HOST;
-import static com.pinpoint.test.plugin.MongoServer.PORT;
-
 @Configuration
 public class ReactiveMongoConfig {
 
+    @Value("${mongodb.uri}")
+    private String uri;
+
     @Bean
     public MongoClient reactiveMongo() {
-        MongoClient mongoClient = MongoClients.create("mongodb://" + HOST + ":" + PORT);
+        MongoClient mongoClient = MongoClients.create(uri);
         return mongoClient;
     }
 

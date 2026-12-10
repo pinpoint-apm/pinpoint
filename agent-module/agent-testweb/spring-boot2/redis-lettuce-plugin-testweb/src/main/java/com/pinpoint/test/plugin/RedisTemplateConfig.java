@@ -16,6 +16,7 @@
 
 package com.pinpoint.test.plugin;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.connection.ReactiveRedisConnectionFactory;
@@ -26,14 +27,10 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 
 @Configuration
 public class RedisTemplateConfig {
-    private static final String HOST1 = "localhost";
-    private static final String HOST2 = "localhost";
-    private static final String HOST3 = "localhost";
-    private static final int PORT1 = 18001;
-    private static final int PORT2 = 18002;
-    private static final int PORT3 = 18003;
-    private static final String HOST = "localhost";
-    private static final int PORT = 32912;
+    @Value("${spring.redis.host}")
+    private String host;
+    @Value("${spring.redis.port}")
+    private int port;
 
 
     @Bean
@@ -45,7 +42,7 @@ public class RedisTemplateConfig {
 
     @Bean
     public RedisConnectionFactory redisConnectionFactory() {
-        return new LettuceConnectionFactory(HOST, PORT);
+        return new LettuceConnectionFactory(host, port);
     }
 
     @Bean
@@ -56,6 +53,6 @@ public class RedisTemplateConfig {
 
     @Bean
     public ReactiveRedisConnectionFactory reactiveRedisConnectionFactory() {
-        return new LettuceConnectionFactory(HOST, PORT);
+        return new LettuceConnectionFactory(host, port);
     }
 }

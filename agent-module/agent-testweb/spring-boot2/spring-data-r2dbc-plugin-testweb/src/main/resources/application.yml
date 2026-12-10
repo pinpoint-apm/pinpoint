@@ -10,3 +10,23 @@ logging:
 springdoc:
   swagger-ui:
     path: /
+
+r2dbc:
+  mysql:
+    host: localhost
+    port: 3306
+  jasync-mysql:
+    host: localhost
+    port: 3306
+  mariadb:
+    host: localhost
+    port: 3307
+  mssql:
+    host: localhost
+    port: 1433
+  oracle:
+    host: localhost
+    port: 1521
+  postgresql:
+    host: localhost
+    port: 5432

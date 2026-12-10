@@ -10,3 +10,7 @@ logging:
 springdoc:
   swagger-ui:
     path: /
+
+cassandra:
+  host: localhost
+  port: 9042

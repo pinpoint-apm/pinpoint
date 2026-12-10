@@ -24,6 +24,7 @@ import com.mysql.cj.xdevapi.SessionFactory;
 import com.pinpoint.test.common.view.ApiLinkPage;
 import com.pinpoint.test.common.view.HrefTag;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -46,6 +47,16 @@ import java.util.Map;
 
 @RestController
 public class MysqlDBPluginController {
+
+    @Value("${mysql.url}")
+    private String url;
+    @Value("${mysql.username}")
+    private String username;
+    @Value("${mysql.password}")
+    private String password;
+
+    @Value("${mysql.xdev-url}")
+    private String xdevUrl;
 
     private final RequestMappingHandlerMapping handlerMapping;
 
@@ -177,10 +188,10 @@ public class MysqlDBPluginController {
     }
 
     void xdev() {
-        try (Session session = new SessionFactory().getSession("mysqlx://localhost:32772/test?user=root&password=")) {
+        try (Session session = new SessionFactory().getSession(xdevUrl)) {
             Schema schema = session.getSchema("test");
 
-            Collection collection = schema.getCollection("name");
+            Collection collection = schema.createCollection("name", true);
             DocResult docResult = collection.find("name like :param").limit(1).bind("param", "L%").execute();
             System.out.println(docResult.fetchOne());
         }
@@ -188,6 +199,6 @@ public class MysqlDBPluginController {
 
 
     public Connection getConnection() throws SQLException {
-        return DriverManager.getConnection(MysqlDBServer.getUri(), "root", "");
+        return DriverManager.getConnection(url, username, password);
     }
 }

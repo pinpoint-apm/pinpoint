@@ -23,6 +23,7 @@ import com.datastax.oss.driver.api.core.cql.ResultSet;
 import com.datastax.oss.driver.api.core.cql.SimpleStatement;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Mono;
@@ -38,11 +39,14 @@ public class Cassandra4PluginController {
     private static final String CQL_INSERT = String.format("INSERT INTO %s (%s, %s) VALUES (?, ?);", Cassandra4PluginTestConstants.TEST_TABLE, TEST_COL_ID, TEST_COL_VALUE);
     private static final String CQL_SELECT = String.format("SELECT * FROM %s", TEST_TABLE);
 
-    private static final String HOST = "localhost";
-    private static final int PORT = 61306;
     private static final String LOCAL_DATACENTER = "datacenter1";
 
     private final Logger logger = LogManager.getLogger(this.getClass());
+
+    @Value("${cassandra.host}")
+    private String host;
+    @Value("${cassandra.port}")
+    private int port;
 
     @GetMapping("/init")
     public Mono<String> init() throws Exception {
@@ -50,7 +54,7 @@ public class Cassandra4PluginController {
         String createKeyspace = String.format("CREATE KEYSPACE IF NOT EXISTS %s WITH replication = " +
                 "{'class':'SimpleStrategy','replication_factor':'1'};", Cassandra4PluginTestConstants.TEST_KEYSPACE);
         session.execute(createKeyspace);
-        String createTable = String.format("CREATE TABLE %s.%s (id text, value text, PRIMARY KEY(id))",
+        String createTable = String.format("CREATE TABLE IF NOT EXISTS %s.%s (id text, value text, PRIMARY KEY(id))",
                 Cassandra4PluginTestConstants.TEST_KEYSPACE, Cassandra4PluginTestConstants.TEST_TABLE);
         session.execute(createTable);
 
@@ -61,7 +65,7 @@ public class Cassandra4PluginController {
 
     @GetMapping("/insert")
     public Mono<String> insert() throws Exception {
-        CqlSession session = CqlSession.builder().addContactPoint(new InetSocketAddress(HOST, PORT)).withLocalDatacenter(LOCAL_DATACENTER).withKeyspace(Cassandra4PluginTestConstants.TEST_KEYSPACE).build();
+        CqlSession session = CqlSession.builder().addContactPoint(new InetSocketAddress(host, port)).withLocalDatacenter(LOCAL_DATACENTER).withKeyspace(Cassandra4PluginTestConstants.TEST_KEYSPACE).build();
 
         // SimpleStatement
         SimpleStatement statement = SimpleStatement.builder(CQL_INSERT).addPositionalValue("simple").addPositionalValue("statement").build();
@@ -83,7 +87,7 @@ public class Cassandra4PluginController {
 
     @GetMapping("/select")
     public Mono<String> select() throws Exception {
-        CqlSession session = CqlSession.builder().addContactPoint(new InetSocketAddress(HOST, PORT)).withLocalDatacenter(LOCAL_DATACENTER).withKeyspace(Cassandra4PluginTestConstants.TEST_KEYSPACE).build();
+        CqlSession session = CqlSession.builder().addContactPoint(new InetSocketAddress(host, port)).withLocalDatacenter(LOCAL_DATACENTER).withKeyspace(Cassandra4PluginTestConstants.TEST_KEYSPACE).build();
         ResultSet resultSet = session.execute(CQL_SELECT);
 
         closeSession(session);
@@ -92,7 +96,7 @@ public class Cassandra4PluginController {
     }
 
     private CqlSession getSession() {
-        return CqlSession.builder().addContactPoint(new InetSocketAddress(HOST, PORT)).withLocalDatacenter(LOCAL_DATACENTER).build();
+        return CqlSession.builder().addContactPoint(new InetSocketAddress(host, port)).withLocalDatacenter(LOCAL_DATACENTER).build();
     }
 
     private void closeSession(CqlSession session) {

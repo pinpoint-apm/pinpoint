@@ -10,3 +10,8 @@ logging:
 springdoc:
   swagger-ui:
     path: /
+
+db2:
+  url: jdbc:db2://localhost:50000/test
+  username: db2inst1
+  password: db2password

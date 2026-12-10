@@ -16,6 +16,7 @@
 
 package com.pinpoint.test.plugin;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -31,8 +32,6 @@ import java.sql.Types;
 @RestController
 public class Db2PluginController {
 
-    public static final String DB_NAME = "test";
-    public static final String URL = "jdbc:db2://localhost:32771/test";
 
     static final String PREPARED_STATEMENT_QUERY = "SELECT * FROM EMPLS WHERE Dept_ID = ?";
     static final String PROCEDURE_NAME = "getEmployeeByName";
@@ -46,6 +45,13 @@ public class Db2PluginController {
     static final String CALLABLE_STATEMENT_QUERY = "{ CALL " + PROCEDURE_NAME + "(?, ?) }";
     static final String CALLABLE_STATEMENT_INPUT_PARAM = "Tom";
     static final int CALLABLE_STATEMENT_OUTPUT_PARAM_TYPE = Types.INTEGER;
+
+    @Value("${db2.url}")
+    private String url;
+    @Value("${db2.username}")
+    private String username;
+    @Value("${db2.password}")
+    private String password;
 
     @RequestMapping(value = "/db2/execute1")
     public String execute1() throws Exception {
@@ -109,6 +115,6 @@ public class Db2PluginController {
 
     public Connection getConnection() throws SQLException, ClassNotFoundException {
         Class.forName("com.ibm.db2.jcc.DB2Driver");
-        return DriverManager.getConnection(URL, Db2PluginConstants.USERNAME, Db2PluginConstants.PASSWORD);
+        return DriverManager.getConnection(url, username, password);
     }
 }

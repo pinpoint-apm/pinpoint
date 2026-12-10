@@ -10,3 +10,10 @@ logging:
 springdoc:
   swagger-ui:
     path: /
+
+mysql:
+  url: jdbc:mysql://localhost:3306/test?serverTimezone=UTC&useSSL=false
+  username: root
+  password: ""
+  # X DevAPI uses the X protocol port
+  xdev-url: mysqlx://localhost:33060/test?user=root&password=
