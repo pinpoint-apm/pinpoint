@@ -241,8 +241,8 @@ public class TransactionController {
         final CallTreeIterator callTreeIterator = spanResult.callTree();
 
         final RecordSet recordSet = this.transactionInfoService.createRecordSet(callTreeIterator, spanMatchFilter);
-        TraceViewerData traceViewerData = new TraceViewerData(recordSet);
-        return new TraceViewerDataView(traceViewerData.getTraceEvents());
+        List<TraceViewerData.TraceEvent> traceEvents = new TraceViewerData(recordSet).build();
+        return new TraceViewerDataView(traceEvents);
     }
 
     @GetMapping(value = "/transaction/traceServerMap")

@@ -28,50 +28,34 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.UnaryOperator;
 
+/**
+ * Builds the trace events of a {@link RecordSet}.
+ * An instance holds the working state of a single build, so it must not be reused.
+ */
 public class TraceViewerData {
-    private static final int START_TIME_INDEX = 0;
-    private static final int END_TIME_INDEX = 1;
-
     private static final int ID_NOT_EXIST = -1;
 
     private static final int NOT_FOUND = -1;
 
     private final RecordSet recordSet;
     private final List<TraceEvent> traceEvents;
-    private final List<Long[]> occupiedRange;
+    private final List<OccupiedRange> occupiedRanges;
     private final MutableIntIntMap invisibleRecords;
     private final long minBlank;
     private int maxTid;
 
     public TraceViewerData(RecordSet recordSet) {
-        this.recordSet = recordSet;
+        this.recordSet = Objects.requireNonNull(recordSet, "recordSet");
         this.maxTid = 0;
         this.traceEvents = new ArrayList<>();
-        this.occupiedRange = new ArrayList<>();
+        this.occupiedRanges = new ArrayList<>();
         this.invisibleRecords = IntIntMaps.mutable.of();
         this.minBlank = (recordSet.getEndTime() - recordSet.getStartTime()) / 100;
-        initialize();
     }
 
-    public List<TraceEvent> getTraceEvents() {
-        return traceEvents;
-    }
-
-    private int getNewTid(Record record, int tid) {
-        long startTime = record.getBegin();
-        long endTime = record.getBegin() + record.getElapsed();
-
-        for (int i = tid; i <= maxTid; i++) {
-            if ((endTime + minBlank < occupiedRange.get(i)[START_TIME_INDEX]) || (occupiedRange.get(i)[END_TIME_INDEX]) + minBlank < startTime) {
-                return i;
-            }
-        }
-        maxTid++;
-        return maxTid;
-    }
-
-    public void initialize() {
+    public List<TraceEvent> build() {
         int tid = 0;
         int arrowId = 0;
         String previousAppName = "";
@@ -91,7 +75,7 @@ public class TraceViewerData {
                     recordTrace.push(record);
 
                     recordTraces.add(recordTrace);
-                    occupiedRange.add(new Long[]{record.getBegin(), record.getBegin() + record.getElapsed()});
+                    occupiedRanges.add(OccupiedRange.of(record));
                 } else if (record.getApiType().equals("ASYNC")) {
                     tid = newAsyncStack(tid, recordTraces, arrowId, record);
                     arrowId++;
@@ -123,8 +107,21 @@ public class TraceViewerData {
             }
             possibleException = record;
         }
+        return traceEvents;
     }
-    
+
+    private int getNewTid(Record record, int tid) {
+        final OccupiedRange range = OccupiedRange.of(record);
+
+        for (int i = tid; i <= maxTid; i++) {
+            if (occupiedRanges.get(i).isApart(range, minBlank)) {
+                return i;
+            }
+        }
+        maxTid++;
+        return maxTid;
+    }
+
     static boolean isVisible(Record record) {
         return record.isMethod() || record.getElapsed() != 0;
     }
@@ -195,21 +192,20 @@ public class TraceViewerData {
 
         recordTraces.add(recordTrace);
 
-        long recordEndTime = record.getBegin() + record.getElapsed();
-
-        if (occupiedRange.size() <= tid) {
-            occupiedRange.add(new Long[]{record.getBegin(), recordEndTime});
+        final OccupiedRange range = OccupiedRange.of(record);
+        if (occupiedRanges.size() <= tid) {
+            occupiedRanges.add(range);
         } else {
-            Long[] currentOccupiedRange = occupiedRange.get(tid);
-            if (currentOccupiedRange[START_TIME_INDEX] >  record.getBegin()) {
-                currentOccupiedRange[START_TIME_INDEX] = record.getBegin();
-            }
-            if (currentOccupiedRange[END_TIME_INDEX] < recordEndTime) {
-                currentOccupiedRange[END_TIME_INDEX] = recordEndTime;
-            }
+            update(occupiedRanges, tid, current -> current.expand(range));
         }
 
         return tid;
+    }
+
+    private static <T> void update(List<T> list, int index, UnaryOperator<T> operator) {
+        final T current = list.get(index);
+        T apply = operator.apply(current);
+        list.set(index, apply);
     }
 
     private boolean isContinuingParentStack(List<MutableStack<Record>> recordTraces, int tid, Record record) {
@@ -264,6 +260,26 @@ public class TraceViewerData {
         return getParentId(record, searchingFor);
     }
 
+    /**
+     * The time range occupied by the records of a tid.
+     */
+    private record OccupiedRange(long begin, long end) {
+
+        static OccupiedRange of(Record record) {
+            return new OccupiedRange(record.getBegin(), record.getBegin() + record.getElapsed());
+        }
+
+        boolean isApart(OccupiedRange other, long blank) {
+            return other.end + blank < this.begin || this.end + blank < other.begin;
+        }
+
+        OccupiedRange expand(OccupiedRange other) {
+            long begin = Math.min(this.begin, other.begin);
+            long end = Math.max(this.end, other.end);
+            return new OccupiedRange(begin, end);
+        }
+    }
+
     public enum RecordType {
         TRACE("X"),
         EXCEPTION("I"),
@@ -284,15 +300,15 @@ public class TraceViewerData {
     public static class TraceEvent {
         private static final String PID = "";                  /* process id (not used in timeline, but necessary for trace_viewer spec. */
         private String cat;                             /* category name (Exception, Database, Trace) */
-        private int tid;                               /* thread id (used to separate async call stacks) */
+        private final int tid;                               /* thread id (used to separate async call stacks) */
         private String id;                               /* thread id (used to separate async call stacks) */
         private long ts;                                /* start time (us) */
-        private RecordType ph;                              /* trace viewer record type (I = Exception, X = Trace, s = Arrow start, f = Arrow end) */
-        private long dur;                               /* process duration (us) */
-        private String s = "p";                         /* scope (only uses "p" = process in timeline ) */
+        private final RecordType ph;                              /* trace viewer record type (I = Exception, X = Trace, s = Arrow start, f = Arrow end) */
+        private final long dur;                               /* process duration (us) */
+        private final String s = "p";                         /* scope (only uses "p" = process in timeline ) */
         private String name;                            /* trace name */
         private String cname;                           /* color */
-        private Map<String, String> args;               /* other arguments */
+        private final Map<String, String> args;               /* other arguments */
 
 
         public TraceEvent(String cat, int tid, RecordType ph, String cname, final Record record, boolean showApplicationName) {

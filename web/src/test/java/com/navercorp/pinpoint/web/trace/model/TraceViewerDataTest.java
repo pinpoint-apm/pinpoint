@@ -104,7 +104,7 @@ class TraceViewerDataTest {
         Record root = methodRecord(1, 0, 0, 10);
         Record child = methodRecord(2, 1, 5, 0);
 
-        List<TraceViewerData.TraceEvent> events = newTraceViewerData(root, child).getTraceEvents();
+        List<TraceViewerData.TraceEvent> events = newTraceViewerData(root, child);
 
         Assertions.assertEquals(2, events.size(), "a 0ms method call is still drawn in the flame graph");
         Assertions.assertEquals("2", events.get(1).getArgs().get("id"));
@@ -118,7 +118,7 @@ class TraceViewerDataTest {
         Record sql = infoRecord(3, 2, "SQL", "SELECT 1");
         Record args = infoRecord(4, 2, "args", "foo");
 
-        List<TraceViewerData.TraceEvent> events = newTraceViewerData(root, child, sql, args).getTraceEvents();
+        List<TraceViewerData.TraceEvent> events = newTraceViewerData(root, child, sql, args);
 
         Assertions.assertEquals(2, events.size(), "SQL and args records are not drawn");
         TraceViewerData.TraceEvent childEvent = events.get(1);
@@ -133,7 +133,7 @@ class TraceViewerDataTest {
         Record exception = infoRecord(3, 2, "IOException", "connection reset");
         when(exception.getHasException()).thenReturn(true);
 
-        List<TraceViewerData.TraceEvent> events = newTraceViewerData(root, child, exception).getTraceEvents();
+        List<TraceViewerData.TraceEvent> events = newTraceViewerData(root, child, exception);
 
         Assertions.assertEquals(2, events.size(), "the exception is shown on its parent instead of a separate event");
         TraceViewerData.TraceEvent childEvent = events.get(1);
@@ -141,12 +141,12 @@ class TraceViewerDataTest {
         Assertions.assertEquals("IOException", childEvent.getArgs().get("Exception"));
     }
 
-    private TraceViewerData newTraceViewerData(Record... records) {
+    private List<TraceViewerData.TraceEvent> newTraceViewerData(Record... records) {
         RecordSet recordSet = new RecordSet();
         recordSet.setStartTime(0);
         recordSet.setEndTime(10);
         recordSet.setRecordList(List.of(records));
-        return new TraceViewerData(recordSet);
+        return new TraceViewerData(recordSet).build();
     }
 
     private Record methodRecord(int id, int parentId, long begin, long elapsed) {
