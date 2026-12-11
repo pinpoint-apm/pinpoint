@@ -35,10 +35,10 @@ import com.navercorp.pinpoint.bootstrap.plugin.ProfilerPluginSetupContext;
 import com.navercorp.pinpoint.plugin.rabbitmq.client.field.accessor.LocalAddressAccessor;
 import com.navercorp.pinpoint.plugin.rabbitmq.client.field.accessor.RemoteAddressAccessor;
 import com.navercorp.pinpoint.plugin.rabbitmq.client.field.getter.ChannelGetter;
-import com.navercorp.pinpoint.plugin.rabbitmq.client.field.setter.HeadersFieldSetter;
-import com.navercorp.pinpoint.plugin.rabbitmq.client.interceptor.AMQCommandConstructInterceptor;
+import com.navercorp.pinpoint.plugin.rabbitmq.client.field.setter.ContentHeaderSetter;
 import com.navercorp.pinpoint.plugin.rabbitmq.client.interceptor.ChannelBasicGetInterceptor;
 import com.navercorp.pinpoint.plugin.rabbitmq.client.interceptor.ChannelBasicPublishInterceptor;
+import com.navercorp.pinpoint.plugin.rabbitmq.client.interceptor.CommandAssemblerConstructInterceptor;
 import com.navercorp.pinpoint.plugin.rabbitmq.client.interceptor.DeliveryConstructInterceptor;
 import com.navercorp.pinpoint.plugin.rabbitmq.client.interceptor.QueueingConsumerHandleInterceptor;
 import com.navercorp.pinpoint.plugin.rabbitmq.client.interceptor.QueueingConsumerOnNextInterceptor;
@@ -73,9 +73,6 @@ public class RabbitMQClientPlugin implements ProfilerPlugin, TransformTemplateAw
         logger.info("{} config:{}", this.getClass().getSimpleName(), config);
 
         addCommonEditors(config.isTraceRabbitMQClientProducer(), config.isTraceRabbitMQClientConsumer());
-        if (config.isTraceRabbitMQClientProducer()) {
-            addAmqpBasicPropertiesEditor();
-        }
         if (config.isTraceRabbitMQClientConsumer()) {
             addAMQChannelEditor();
             addConsumerDispatchEditor();
@@ -84,19 +81,6 @@ public class RabbitMQClientPlugin implements ProfilerPlugin, TransformTemplateAw
         }
 
         addSpringAmqpSupport(config.isTraceRabbitMQClientProducer(), config.isTraceRabbitMQClientConsumer());
-    }
-
-    private void addAmqpBasicPropertiesEditor() {
-        transformTemplate.transform("com.rabbitmq.client.AMQP$BasicProperties", BasicPropertiesTransform.class);
-    }
-
-    public static class BasicPropertiesTransform implements TransformCallback {
-        @Override
-        public byte[] doInTransform(Instrumentor instrumentor, ClassLoader loader, String className, Class<?> classBeingRedefined, ProtectionDomain protectionDomain, byte[] classfileBuffer) throws InstrumentException {
-            InstrumentClass target = instrumentor.getInstrumentClass(loader, className, classfileBuffer);
-            target.addSetter(HeadersFieldSetter.class, "headers");
-            return target.toBytecode();
-        }
     }
 
     public static class ChannelTransform implements TransformCallback {
@@ -112,9 +96,6 @@ public class RabbitMQClientPlugin implements ProfilerPlugin, TransformTemplateAw
 
             InstrumentClass target = instrumentor.getInstrumentClass(loader, className, classfileBuffer);
             if (traceProducer) {
-                // copy AMQP.BasicProperties
-                target.weave("com.navercorp.pinpoint.plugin.rabbitmq.client.aspect.ChannelAspect");
-
                 final InstrumentMethod basicPublish = target.getDeclaredMethod("basicPublish", "java.lang.String", "java.lang.String", "boolean", "boolean", "com.rabbitmq.client.AMQP$BasicProperties", "byte[]");
                 if (basicPublish != null) {
                     basicPublish.addScopedInterceptor(ChannelBasicPublishInterceptor.class, RabbitMQClientConstants.RABBITMQ_PRODUCER_SCOPE, ExecutionPolicy.BOUNDARY);
@@ -142,8 +123,10 @@ public class RabbitMQClientPlugin implements ProfilerPlugin, TransformTemplateAw
         transformTemplate.transform("com.rabbitmq.client.impl.nio.SocketChannelFrameHandler", SocketChannelFrameHandlerTransform.class);
         // Envelope - for asynchrnous trace propagation for consumers
         transformTemplate.transform("com.rabbitmq.client.Envelope", EnvelopeTransform.class);
-        // AMQCommand - for pinpoint header propagation
-        transformTemplate.transform("com.rabbitmq.client.impl.AMQCommand", AMQCommandTransform.class);
+        // CommandAssembler - for pinpoint header propagation
+        if (traceProducer) {
+            transformTemplate.transform("com.rabbitmq.client.impl.CommandAssembler", CommandAssemblerTransform.class);
+        }
     }
 
     public static class SocketFrameHandlerTransform implements TransformCallback {
@@ -192,22 +175,21 @@ public class RabbitMQClientPlugin implements ProfilerPlugin, TransformTemplateAw
         }
     }
 
-    public static class AMQCommandTransform implements TransformCallback {
+    public static class CommandAssemblerTransform implements TransformCallback {
         @Override
         public byte[] doInTransform(Instrumentor instrumentor, ClassLoader loader, String className, Class<?> classBeingRedefined, ProtectionDomain protectionDomain, byte[] classfileBuffer) throws InstrumentException {
             InstrumentClass target = instrumentor.getInstrumentClass(loader, className, classfileBuffer);
-            // The public constructors delegate inwards, so only the innermost one is intercepted.
-            // 5.38.0+ (Method, AMQContentHeader, ByteBuffer, WriteListener, Runnable)
-            InstrumentMethod constructor = target.getConstructor("com.rabbitmq.client.Method", "com.rabbitmq.client.impl.AMQContentHeader", "java.nio.ByteBuffer", "com.rabbitmq.client.WriteListener", "java.lang.Runnable");
-            if (constructor == null) {
-                // 5.31.0+ (the body became a ByteBuffer)
-                constructor = target.getConstructor("com.rabbitmq.client.Method", "com.rabbitmq.client.impl.AMQContentHeader", "java.nio.ByteBuffer", "com.rabbitmq.client.WriteListener");
-            }
-            if (constructor == null) {
-                constructor = target.getConstructor("com.rabbitmq.client.Method", "com.rabbitmq.client.impl.AMQContentHeader", "byte[]");
-            }
-            if (constructor != null) {
-                constructor.addScopedInterceptor(AMQCommandConstructInterceptor.class, RabbitMQClientConstants.RABBITMQ_PRODUCER_SCOPE, ExecutionPolicy.INTERNAL);
+            target.addSetter(ContentHeaderSetter.class, "contentHeader");
+            // (Method, AMQContentHeader, byte[])
+            // 5.14.3, 5.16.1, 5.17.1 ~ 5.30.x (Method, AMQContentHeader, byte[], int)
+            // 5.31.0+ (Method, AMQContentHeader, ByteBuffer)
+            // (Method, AMQContentHeader, int) is skipped. It is used only for the commands that are received.
+            for (InstrumentMethod constructor : target.getDeclaredConstructors()) {
+                final String[] parameterTypes = constructor.getParameterTypes();
+                if (parameterTypes.length >= 3 && "com.rabbitmq.client.impl.AMQContentHeader".equals(parameterTypes[1])
+                        && ("byte[]".equals(parameterTypes[2]) || "java.nio.ByteBuffer".equals(parameterTypes[2]))) {
+                    constructor.addScopedInterceptor(CommandAssemblerConstructInterceptor.class, RabbitMQClientConstants.RABBITMQ_PRODUCER_SCOPE, ExecutionPolicy.INTERNAL);
+                }
             }
             return target.toBytecode();
         }
