@@ -20,7 +20,6 @@ import com.navercorp.pinpoint.alarm.core.uristat.vo.UriStatLine;
 import com.navercorp.pinpoint.alarm.core.uristat.vo.UriStatLineQuery;
 import com.navercorp.pinpoint.alarm.core.uristat.vo.UriStatTotals;
 import org.mybatis.spring.SqlSessionTemplate;
-import org.springframework.resilience.annotation.Retryable;
 
 import java.util.List;
 import java.util.Objects;
@@ -29,7 +28,6 @@ import java.util.Objects;
  * Reads the URI stats the collector writes to pinot. The statements are in the same mapper
  * directory as the agent stat ones, so the session factory that loads those loads these.
  */
-@Retryable(maxRetries = 2, includes = Exception.class)
 public class PinotUriStatAlarmDao {
 
     private static final String NAMESPACE = PinotUriStatAlarmDao.class.getName() + ".";

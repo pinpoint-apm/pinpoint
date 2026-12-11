@@ -72,8 +72,6 @@
             <groupId>com.navercorp.pinpoint</groupId>
             <artifactId>pinpoint-commons-mybatis</artifactId>
         </dependency>
-        <!-- The dao retries a failed pinot read. Reached transitively until the shared alarm
-             module stopped declaring what only its endpoints use. -->
         <dependency>
             <groupId>org.mybatis</groupId>
             <artifactId>mybatis-spring</artifactId>
