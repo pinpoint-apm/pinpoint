@@ -15,18 +15,14 @@
  */
 package com.navercorp.pinpoint.alarm.batch.config;
 
-import com.navercorp.pinpoint.alarm.batch.dao.UserGroupEmailDao;
 import com.navercorp.pinpoint.alarm.batch.sender.DefaultEmailDispatcher;
 import com.navercorp.pinpoint.alarm.sender.AlarmMessageFormatter;
 import com.navercorp.pinpoint.alarm.sender.EmailAlarmSender;
-import com.navercorp.pinpoint.alarm.sender.UserGroupEmailResolver;
 import com.navercorp.pinpoint.alarm.sender.WebhookAlarmSender;
 import com.navercorp.pinpoint.alarm.service.AlarmDataSourceRegistry;
 import com.navercorp.pinpoint.common.server.webhook.WebhookDnsResolver;
 import com.navercorp.pinpoint.common.server.webhook.WebhookHostPolicy;
 import com.navercorp.pinpoint.user.service.UserGroupService;
-import com.navercorp.pinpoint.user.util.DefaultUserInfoDecoder;
-import com.navercorp.pinpoint.user.util.UserInfoDecoder;
 import org.apache.hc.client5.http.SystemDefaultDnsResolver;
 import org.apache.hc.client5.http.classic.ExecChainHandler;
 import org.apache.hc.client5.http.config.ConnectionConfig;
@@ -38,7 +34,6 @@ import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuil
 import org.apache.hc.core5.util.Timeout;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
@@ -222,13 +217,9 @@ public class AlarmNotificationConfiguration {
      * logged and recorded against the alarm's history where its owner can see it, while
      * webhook channels on the same rule are unaffected.
      *
-     * <p>The recipients are the members of the rule's user group, which this process reads from
-     * the user tables without the user module that usually serves them; see
-     * {@link #emailResolver(UserGroupService, UserGroupEmailDao, UserInfoDecoder)}. Both lookups
-     * arrive as providers, so a deployment that has neither is the only case that fails here,
-     * and it fails with a message naming the setting that asked for the sender. The decoder
-     * arrives the same way: an installation that stores addresses encoded contributes one, and
-     * without it the addresses are used as they are stored.
+     * <p>The context that imports this configuration supplies the {@code UserGroupService} the
+     * recipients are read through; the alarm batch application gets it from
+     * {@code AlarmBatchUserConfiguration}.
      */
     @Bean
     // Blank counts as unset: @ConditionalOnProperty would take an empty value as present and
@@ -236,55 +227,14 @@ public class AlarmNotificationConfiguration {
     // out ends up failing startup on a missing JavaMailSender instead of just having no email.
     @ConditionalOnExpression("!'${alarm.email.sender:}'.isBlank()")
     public EmailAlarmSender emailAlarmSender(
-            ObjectProvider<UserGroupService> userGroupService,
-            ObjectProvider<UserGroupEmailDao> userGroupEmailDao,
-            ObjectProvider<UserInfoDecoder> userInfoDecoder,
+            UserGroupService userGroupService,
             JavaMailSender javaMailSender,
             @Value("${alarm.email.sender}") String senderAddress,
             AlarmMessageFormatter alarmMessageFormatter) {
         return new EmailAlarmSender(
-                emailResolver(userGroupService.getIfAvailable(),
-                        userGroupEmailDao.getIfAvailable(),
-                        userInfoDecoder.getIfAvailable(() -> DefaultUserInfoDecoder.EMPTY_USER_INFO_DECODER)),
+                userGroupService::selectEmailOfMember,
                 new DefaultEmailDispatcher(javaMailSender, senderAddress),
                 alarmMessageFormatter);
-    }
-
-    /**
-     * The user module's service when the context has one, the query beside this class when it
-     * does not.
-     *
-     * <p>A deployment that includes the user module gets the web's own view of a group, and
-     * should not acquire a second path to the same rows just because it also sends email. This
-     * process is the other case: it boots without that module, which is what the query covers,
-     * and it is the case the service alone could not serve -- a missing bean there stopped the
-     * whole batch from starting once {@code alarm.email.sender} was set.
-     *
-     * <p>The service hands back addresses it has already decoded, so the query's results go
-     * through {@code userInfoDecoder} to make both paths send what the same web installation
-     * would send. That decoder is the empty one unless the context installs a real one, and the
-     * empty one answers with the list it was given.
-     */
-    static UserGroupEmailResolver emailResolver(UserGroupService userGroupService,
-                                                UserGroupEmailDao userGroupEmailDao,
-                                                UserInfoDecoder userInfoDecoder) {
-        if (userGroupService != null) {
-            logger.info("Resolve alarm email recipients through {}", UserGroupService.class.getSimpleName());
-            return userGroupService::selectEmailOfMember;
-        }
-        if (userGroupEmailDao != null) {
-            logger.info("Resolve alarm email recipients through {}", UserGroupEmailDao.class.getSimpleName());
-            return userGroupId -> decodeEmails(userInfoDecoder, userGroupEmailDao.selectEmailOfMember(userGroupId));
-        }
-        throw new IllegalStateException("alarm.email.sender is set, but no user lookup is installed:"
-                + " this context has neither a UserGroupService nor a " + UserGroupEmailDao.class.getSimpleName());
-    }
-
-    private static List<String> decodeEmails(UserInfoDecoder userInfoDecoder, List<String> emails) {
-        if (DefaultUserInfoDecoder.EMPTY_USER_INFO_DECODER.equals(userInfoDecoder)) {
-            return emails;
-        }
-        return userInfoDecoder.decodeEmailList(emails);
     }
 
 }

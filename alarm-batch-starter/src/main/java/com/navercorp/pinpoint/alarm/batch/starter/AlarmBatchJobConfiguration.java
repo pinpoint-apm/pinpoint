@@ -30,14 +30,14 @@ import org.springframework.context.annotation.Import;
  * Everything the alarm job needs that is not a place to read numbers from.
  *
  * <p>Separate from the data sources because it can be stood up on its own: the rules, the
- * schedules, the outbox and the senders all live in the alarm database, so this half boots
- * against a database and nothing else. What a rule may measure is added on top of it.
+ * schedules, the outbox and the senders all live in the alarm database, so this class boots
+ * against that database alone. What a rule may measure is added on top of it.
  *
  * <p>Autoconfiguration is declared by the application class, not here. Boot unions the
  * exclusions of every {@code @EnableAutoConfiguration} it finds, so carrying them on a class
  * meant to be imported would switch them off in whatever context imported it -- and the
- * modules of the other deployables ({@code BatchModule}, {@code WebModule},
- * {@code CollectorModule}) carry none for that reason. A context that boots this half alone
+ * modules of the other deployables ({@code BatchModule}, {@code PinpointWebModule},
+ * {@code CollectorModule}) carry none for that reason. A context that boots this class alone
  * declares its own, the way this module's test does.
  */
 @Configuration(proxyBeanMethods = false)

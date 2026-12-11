@@ -51,6 +51,11 @@
             <groupId>com.navercorp.pinpoint</groupId>
             <artifactId>pinpoint-datasource</artifactId>
         </dependency>
+        <!-- The email sender reads the addresses of a user group through it. -->
+        <dependency>
+            <groupId>com.navercorp.pinpoint</groupId>
+            <artifactId>pinpoint-user</artifactId>
+        </dependency>
         <!-- What a rule can measure about an application this installation already collects,
              and the stores those numbers are read from. -->
         <dependency>

@@ -53,9 +53,9 @@ import static org.junit.jupiter.api.Assertions.assertNull;
  * fails when the context is built. Both happened while this module's dependencies were being
  * moved, and neither was visible to the rest of the suite.
  *
- * <p>It boots the job half rather than the whole process, because the other half opens a
- * connection to hbase while it builds its beans and would make this a test of whether a
- * cluster is reachable. That half is covered by
+ * <p>It boots {@link AlarmBatchJobConfiguration} rather than the whole process, because the
+ * hbase configuration opens a connection while it builds its beans and would make this a test
+ * of whether a cluster is reachable. The data source configurations are covered by
  * {@link AlarmBatchCoreDataSourceConfigurationTest}, which stands it up against stubs.
  */
 @SpringBootTest(classes = {MainDataSourcePropertySource.class, AlarmBatchJobConfiguration.class,
@@ -102,13 +102,13 @@ class AlarmBatchAppContextTest {
     }
 
     // Boot unions the exclusions of every @EnableAutoConfiguration it finds, so putting one
-    // back on the job half would switch these off in whatever imported it -- and nothing
+    // back on AlarmBatchJobConfiguration would switch these off in whatever imported it -- and nothing
     // about this context would fail to say so.
     @Test
-    void theJobHalfDeclaresNoAutoConfigurationOfItsOwn() {
+    void theJobConfigurationDeclaresNoAutoConfigurationOfItsOwn() {
         assertNull(AnnotationUtils.findAnnotation(
                         AlarmBatchJobConfiguration.class, EnableAutoConfiguration.class),
-                "the application class declares the exclusions; an imported half must not");
+                "the application class declares the exclusions; an imported configuration must not");
     }
 
     @Test

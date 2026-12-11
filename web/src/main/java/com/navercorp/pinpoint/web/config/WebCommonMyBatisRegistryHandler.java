@@ -18,12 +18,9 @@
 package com.navercorp.pinpoint.web.config;
 
 import com.navercorp.pinpoint.common.timeseries.time.Range;
+import com.navercorp.pinpoint.user.dao.mysql.UserMyBatisTypeAliases;
 import com.navercorp.pinpoint.web.alarm.vo.Rule;
 import com.navercorp.pinpoint.web.vo.AgentCountStatistics;
-import com.navercorp.pinpoint.user.vo.User;
-import com.navercorp.pinpoint.user.vo.UserGroup;
-import com.navercorp.pinpoint.user.vo.UserGroupMember;
-import com.navercorp.pinpoint.user.vo.UserPhoneInfo;
 import com.navercorp.pinpoint.web.webhook.model.Webhook;
 import com.navercorp.pinpoint.web.webhook.model.WebhookSendInfo;
 import org.apache.ibatis.type.TypeAliasRegistry;
@@ -32,10 +29,7 @@ import org.apache.ibatis.type.TypeHandlerRegistry;
 public class WebCommonMyBatisRegistryHandler implements WebMyBatisRegistryHandler {
     @Override
     public void registerTypeAlias(TypeAliasRegistry typeAliasRegistry) {
-        typeAliasRegistry.registerAlias(UserGroup.class);
-        typeAliasRegistry.registerAlias(UserGroupMember.class);
-        typeAliasRegistry.registerAlias(User.class);
-        typeAliasRegistry.registerAlias(UserPhoneInfo.class);
+        UserMyBatisTypeAliases.register(typeAliasRegistry);
 
         typeAliasRegistry.registerAlias(Rule.class);
         typeAliasRegistry.registerAlias(Webhook.class);
