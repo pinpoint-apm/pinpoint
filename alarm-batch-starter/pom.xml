@@ -97,7 +97,7 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-log4j2</artifactId>
         </dependency>
-        <!-- The service registry and the alarm dao both retry, and spring's retry proxies
+        <!-- The service registry retries, and spring's retry proxies
              need the aspectj annotations on the classpath to be created at all. -->
         <dependency>
             <groupId>org.aspectj</groupId>
