@@ -34,7 +34,7 @@ public class WebServerConfig {
     @Bean
     public Filter rewriteFilter(@Value("${pinpoint.web.version-prefix.main-path:/index.html}") String mainPath,
                                 @Value("${pinpoint.web.version-prefix.special-paths:}") List<String> specialPaths,
-                                @Value("${pinpoint.web.version-prefix.resource-paths:/assets,/fronts,/img}") List<String> resourcePaths) {
+                                @Value("${pinpoint.web.version-prefix.resource-paths:/assets,/fonts,/img,/favicon.ico}") List<String> resourcePaths) {
         final SpaFallbackRewriter rewriter = new SpaFallbackRewriter(mainPath, specialPaths, resourcePaths);
         return new HttpIntentRoutingFilter(rewriter::rewrite);
     }
