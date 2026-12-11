@@ -32,7 +32,6 @@ public abstract class BaseRecord implements Record {
     protected boolean method;
     protected String title;
     protected String arguments;
-    protected long begin;
     protected long beginTimeNanos;
     protected long endTimeNanos;
     protected long elapsedNanos;
@@ -86,7 +85,7 @@ public abstract class BaseRecord implements Record {
     }
 
     public long getBegin() {
-        return begin;
+        return TimeUnit.NANOSECONDS.toMillis(beginTimeNanos);
     }
 
     public long getBeginTimeNanos() {
@@ -228,7 +227,6 @@ public abstract class BaseRecord implements Record {
                 ", method=" + method +
                 ", title='" + title + '\'' +
                 ", arguments='" + arguments + '\'' +
-                ", begin=" + begin +
                 ", beginTimeNanos=" + beginTimeNanos +
                 ", endTimeNanos=" + endTimeNanos +
                 ", elapsedNanos=" + elapsedNanos +

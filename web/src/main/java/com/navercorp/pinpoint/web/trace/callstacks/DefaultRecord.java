@@ -24,7 +24,7 @@ import com.navercorp.pinpoint.common.trace.ServiceType;
  */
 public class DefaultRecord extends BaseRecord {
     public DefaultRecord(int tab, int id, int parentId, boolean method, String title, String arguments,
-                         long begin, long beginTimeNanos, long endTimeNanos,
+                         long beginTimeNanos, long endTimeNanos,
                          long elapsedNanos, long gapNanos,
                          String agentId, String agentName, String applicationName, String serviceName,
                          ServiceType serviceType,
@@ -37,7 +37,6 @@ public class DefaultRecord extends BaseRecord {
 
         this.title = title;
         this.arguments = arguments;
-        this.begin = begin;
         this.beginTimeNanos = beginTimeNanos;
         this.endTimeNanos = endTimeNanos;
         this.elapsedNanos = elapsedNanos;
@@ -83,8 +82,6 @@ public class DefaultRecord extends BaseRecord {
                 fullApiDescription +
                 ", arguments=" +
                 arguments +
-                ", begin=" +
-                begin +
                 ", beginTimeNanos=" +
                 beginTimeNanos +
                 ", endTimeNanos=" +
