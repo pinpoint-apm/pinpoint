@@ -10,3 +10,8 @@ logging:
 springdoc:
   swagger-ui:
     path: /
+
+mariadb:
+  url: jdbc:mariadb://localhost:3306/test
+  username: root
+  password: ""

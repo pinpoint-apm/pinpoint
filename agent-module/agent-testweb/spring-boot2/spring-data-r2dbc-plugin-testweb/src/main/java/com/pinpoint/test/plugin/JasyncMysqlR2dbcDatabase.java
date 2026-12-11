@@ -26,6 +26,7 @@ import io.r2dbc.spi.ConnectionFactory;
 import javax.annotation.PostConstruct;
 import javax.annotation.PreDestroy;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -33,13 +34,18 @@ import org.springframework.stereotype.Component;
 public class JasyncMysqlR2dbcDatabase implements R2dbcDatabase {
     private JasyncConnectionFactory cf;
 
+    @Value("${r2dbc.jasync-mysql.host}")
+    private String host;
+    @Value("${r2dbc.jasync-mysql.port}")
+    private int port;
+
     public ConnectionFactory getConnectionFactory() {
         return cf;
     }
 
     @PostConstruct
     public void init() throws Exception {
-        MySQLConnectionFactory connectionFactory = new MySQLConnectionFactory(new Configuration("test", "localhost", 12722, "test", "test", new SSLConfiguration(), CharsetUtil.UTF_8, 65530, PooledByteBufAllocator.DEFAULT, 5 * 60 * 1000));
+        MySQLConnectionFactory connectionFactory = new MySQLConnectionFactory(new Configuration("test", host, port, "test", "test", new SSLConfiguration(), CharsetUtil.UTF_8, 65530, PooledByteBufAllocator.DEFAULT, 5 * 60 * 1000));
         cf = new JasyncConnectionFactory(connectionFactory);
     }
 

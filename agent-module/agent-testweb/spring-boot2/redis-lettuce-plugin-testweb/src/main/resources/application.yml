@@ -14,6 +14,8 @@ logging:
 
 spring:
   redis:
+    host: localhost
+    port: 6379
     cluster:
       nodes:
         - localhost:18001

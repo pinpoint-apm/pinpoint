@@ -10,3 +10,6 @@ logging:
 springdoc:
   swagger-ui:
     path: /
+
+mongodb:
+  uri: mongodb://localhost:27017
