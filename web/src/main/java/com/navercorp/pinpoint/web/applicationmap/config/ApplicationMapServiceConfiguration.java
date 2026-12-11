@@ -17,7 +17,6 @@
 package com.navercorp.pinpoint.web.applicationmap.config;
 
 import com.navercorp.pinpoint.applicationmap.config.MapDaoConfiguration;
-import com.navercorp.pinpoint.common.server.executor.ExecutorCustomizer;
 import com.navercorp.pinpoint.common.server.executor.ExecutorProperties;
 import com.navercorp.pinpoint.common.server.util.CallerUtils;
 import com.navercorp.pinpoint.web.applicationmap.ApplicationMapBuilderFactory;
@@ -35,6 +34,7 @@ import com.navercorp.pinpoint.web.task.SecurityContextPropagatingTaskDecorator;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.task.ThreadPoolTaskExecutorCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
@@ -111,14 +111,8 @@ public class ApplicationMapServiceConfiguration {
 
     @Bean
     public Executor applicationsMapCreateExecutor(@Qualifier("creatorExecutorProperties") ExecutorProperties executorProperties) {
-        ExecutorCustomizer<ThreadPoolTaskExecutor> customizer = executorCustomizer();
-
-        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
-        customizer.customize(executor, executorProperties);
-
         String beanName = CallerUtils.getCallerMethodName();
-        executor.setThreadNamePrefix(beanName);
-        return executor;
+        return newExecutor(executorProperties, beanName);
     }
 
     @Bean
@@ -130,39 +124,29 @@ public class ApplicationMapServiceConfiguration {
 
     @Bean
     public Executor nodeHistogramAppendExecutor(@Qualifier("appenderExecutorProperties") ExecutorProperties executorProperties) {
-        ExecutorCustomizer<ThreadPoolTaskExecutor> customizer = executorCustomizer();
-
-        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
-        customizer.customize(executor, executorProperties);
-
         String beanName = CallerUtils.getCallerMethodName();
-        executor.setThreadNamePrefix(beanName);
-        return executor;
+        return newExecutor(executorProperties, beanName);
     }
 
     @Bean
     public Executor serverInfoAppendExecutor(@Qualifier("appenderExecutorProperties") ExecutorProperties executorProperties) {
-        ExecutorCustomizer<ThreadPoolTaskExecutor> customizer = executorCustomizer();
+        String beanName = CallerUtils.getCallerMethodName();
+        return newExecutor(executorProperties, beanName);
+    }
+
+    private ThreadPoolTaskExecutor newExecutor(ExecutorProperties executorProperties, String threadNamePrefix) {
+        ThreadPoolTaskExecutorCustomizer customizer = new TaskExecutorCustomizer(executorProperties, contextPropagatingTaskDecorator());
 
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
-        customizer.customize(executor, executorProperties);
-
-        String beanName = CallerUtils.getCallerMethodName();
-        executor.setThreadNamePrefix(beanName);
+        customizer.customize(executor);
+        executor.setThreadNamePrefix(threadNamePrefix);
         return executor;
     }
 
-
-    public TaskDecorator contextPropagatingTaskDecorator() {
+    private TaskDecorator contextPropagatingTaskDecorator() {
         TaskDecorator requestDecorator = new RequestContextPropagatingTaskDecorator();
         TaskDecorator securityDecorator = new SecurityContextPropagatingTaskDecorator();
         return new CompositeTaskDecorator(List.of(requestDecorator, securityDecorator));
-    }
-
-    @Bean
-    public ExecutorCustomizer<ThreadPoolTaskExecutor> executorCustomizer() {
-        TaskDecorator taskDecorator = contextPropagatingTaskDecorator();
-        return new TaskExecutorCustomizer(taskDecorator);
     }
 
 }

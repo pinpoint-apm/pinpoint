@@ -17,26 +17,26 @@
 
 package com.navercorp.pinpoint.web.applicationmap.config;
 
-import com.navercorp.pinpoint.common.server.executor.ExecutorCustomizer;
 import com.navercorp.pinpoint.common.server.executor.ExecutorProperties;
+import org.springframework.boot.task.ThreadPoolTaskExecutorCustomizer;
 import org.springframework.core.task.TaskDecorator;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
-public class TaskExecutorCustomizer implements ExecutorCustomizer<ThreadPoolTaskExecutor> {
+import java.util.Objects;
 
+public class TaskExecutorCustomizer implements ThreadPoolTaskExecutorCustomizer {
+
+    private final ExecutorProperties properties;
     private final TaskDecorator taskDecorator;
 
-    public TaskExecutorCustomizer(TaskDecorator taskDecorator) {
-        this.taskDecorator = taskDecorator;
+    public TaskExecutorCustomizer(ExecutorProperties properties, TaskDecorator taskDecorator) {
+        this.properties = Objects.requireNonNull(properties, "properties");
+        this.taskDecorator = Objects.requireNonNull(taskDecorator, "taskDecorator");
     }
 
-
     @Override
-    public void customize(ThreadPoolTaskExecutor executor, ExecutorProperties properties) {
-
-        if (taskDecorator != null) {
-            executor.setTaskDecorator(taskDecorator);
-        }
+    public void customize(ThreadPoolTaskExecutor executor) {
+        executor.setTaskDecorator(taskDecorator);
 
         executor.setCorePoolSize(properties.getCorePoolSize());
         executor.setMaxPoolSize(properties.getMaxPoolSize());
@@ -44,12 +44,10 @@ public class TaskExecutorCustomizer implements ExecutorCustomizer<ThreadPoolTask
 
         executor.setPrestartAllCoreThreads(properties.isPrestartAllCoreThreads());
         executor.setThreadNamePrefix(properties.getThreadNamePrefix());
-        executor.setPrestartAllCoreThreads(properties.isPrestartAllCoreThreads());
         executor.setDaemon(properties.isDaemon());
 
         executor.setKeepAliveSeconds(properties.getKeepAliveSeconds());
         executor.setWaitForTasksToCompleteOnShutdown(properties.isWaitForTasksToCompleteOnShutdown());
         executor.setAwaitTerminationSeconds(properties.getAwaitTerminationSeconds());
-
     }
 }
