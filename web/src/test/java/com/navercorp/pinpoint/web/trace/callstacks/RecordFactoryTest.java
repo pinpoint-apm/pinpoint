@@ -91,6 +91,43 @@ public class RecordFactoryTest {
 
 
     @Test
+    public void getFilteredRecord_time() {
+        final RecordFactory factory = newRecordFactory();
+
+        Align align = mock(Align.class);
+        when(align.isSpan()).thenReturn(true);
+        when(align.getElapsedNanos()).thenReturn(1_234_567L);
+        when(align.getGapNanos()).thenReturn(2_345_678L);
+        when(align.getExecutionNanos()).thenReturn(3_456_789L);
+
+        com.navercorp.pinpoint.web.trace.callstacks.Record record = factory.getFilteredRecord(new CallTreeNode(null, align), "title");
+
+        // the milliseconds are derived from the nanoseconds
+        assertThat(record.getElapsedNanos()).isEqualTo(1_234_567L);
+        assertThat(record.getElapsed()).isEqualTo(1);
+        assertThat(record.getGapNanos()).isEqualTo(2_345_678L);
+        assertThat(record.getGap()).isEqualTo(2);
+        assertThat(record.getExecutionNanos()).isEqualTo(3_456_789L);
+        assertThat(record.getExecutionMilliseconds()).isEqualTo(3);
+    }
+
+    @Test
+    public void getException_elapsed() {
+        final RecordFactory factory = newRecordFactory();
+
+        Align align = mock(Align.class);
+        when(align.hasException()).thenReturn(true);
+        when(align.getExceptionInfo()).thenReturn(new ExceptionInfo(1, null));
+        when(align.getElapsedNanos()).thenReturn(12_345_678L);
+
+        com.navercorp.pinpoint.web.trace.callstacks.Record exceptionRecord = factory.getException(0, 0, align);
+
+        // the milliseconds are derived from the nanoseconds
+        assertThat(exceptionRecord.getElapsedNanos()).isEqualTo(12_345_678L);
+        assertThat(exceptionRecord.getElapsed()).isEqualTo(12);
+    }
+
+    @Test
     public void getException_check_argument() {
         final RecordFactory factory = newRecordFactory();
 

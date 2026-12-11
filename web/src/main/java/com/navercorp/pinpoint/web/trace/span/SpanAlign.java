@@ -346,9 +346,9 @@ public class SpanAlign implements Align {
         private final SpanBo spanBo;
         private boolean meta;
         private int id;
-        private long gap;
+        private long gapNanos;
         private int depth;
-        private long executionMillis;
+        private long executionNanos;
 
         public Builder(SpanBo spanBo) {
             this.spanBo = spanBo;
@@ -369,8 +369,12 @@ public class SpanAlign implements Align {
             return this;
         }
 
-        public Builder setGapMillis(long gap) {
-            this.gap = gap;
+        public Builder setGapMillis(long gapMillis) {
+            return setGapNanos(TimeUnit.MILLISECONDS.toNanos(gapMillis));
+        }
+
+        public Builder setGapNanos(long gapNanos) {
+            this.gapNanos = gapNanos;
             return this;
         }
 
@@ -380,16 +384,20 @@ public class SpanAlign implements Align {
         }
 
         public Builder setExecutionMillis(long executionMillis) {
-            this.executionMillis = executionMillis;
+            return setExecutionNanos(TimeUnit.MILLISECONDS.toNanos(executionMillis));
+        }
+
+        public Builder setExecutionNanos(long executionNanos) {
+            this.executionNanos = executionNanos;
             return this;
         }
 
         public SpanAlign build() {
             SpanAlign align = new SpanAlign(this.spanBo, meta);
             align.setId(this.id);
-            align.setGapMillis(this.gap);
+            align.setGapNanos(this.gapNanos);
             align.setDepth(this.depth);
-            align.setExecutionMillis(this.executionMillis);
+            align.setExecutionNanos(this.executionNanos);
             return align;
         }
     }
