@@ -16,6 +16,7 @@
 
 package com.navercorp.pinpoint.web.trace.callstacks;
 
+import com.navercorp.pinpoint.common.server.annotation.LongAnnotationBo;
 import com.navercorp.pinpoint.common.server.bo.AnnotationBo;
 import com.navercorp.pinpoint.common.server.bo.ExceptionInfo;
 import com.navercorp.pinpoint.common.trace.AnnotationKey;
@@ -46,10 +47,7 @@ public class ExceptionRecord extends BaseRecord {
         this.tab = tab;
         this.id = id;
         this.parentId = parentId;
-        final String simpleName = toSimpleExceptionName(align.getExceptionClass());
-        this.title = (align.isOpenTelemetry() && simpleName.isEmpty())
-                ? OTEL_UNKNOWN_EXCEPTION_TITLE
-                : simpleName;
+        this.title = buildExceptionTitle(align);
         this.arguments = buildArgument(align);
         this.isAuthorized = true;
         this.hasException = !align.isSpan();
@@ -60,6 +58,14 @@ public class ExceptionRecord extends BaseRecord {
         this.transactionId = align.getTransactionId();
         this.spanId = align.getSpanId();
         this.errorKey = toErrorKey(align);
+    }
+
+    private String buildExceptionTitle(Align align) {
+        final String simpleName = toSimpleExceptionName(align.getExceptionClass());
+        if (simpleName.isEmpty() && align.isOpenTelemetry()) {
+            return OTEL_UNKNOWN_EXCEPTION_TITLE;
+        }
+        return simpleName;
     }
 
     String toSimpleExceptionName(String exceptionClass) {
@@ -90,14 +96,14 @@ public class ExceptionRecord extends BaseRecord {
     static ErrorKey toErrorKey(Align align) {
         for (AnnotationBo annotationBo : align.getAnnotationBoList()) {
             if (annotationBo.getKey() == AnnotationKey.EXCEPTION_CHAIN_ID.getCode()
-                    && annotationBo.getValue() instanceof Long exceptionId) {
+                    && annotationBo instanceof LongAnnotationBo longAnnotationBo) {
                 return new ErrorKey(
                         align.getServiceName(),
                         align.getApplicationName(),
                         align.getAgentId(),
                         align.getTransactionId(),
                         align.getSpanId(),
-                        exceptionId
+                        longAnnotationBo.getLongValue()
                 );
             }
         }
