@@ -135,7 +135,6 @@
                 <configuration>
                     <mainClass>com.navercorp.pinpoint.alarm.batch.starter.AlarmBatchApp</mainClass>
                     <outputDirectory>${project.build.directory}/deploy</outputDirectory>
-                    <executable>true</executable>
                     <attach>true</attach>
                     <classifier>exec</classifier>
                 </configuration>

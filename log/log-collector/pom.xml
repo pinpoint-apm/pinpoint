@@ -100,7 +100,6 @@
                 <configuration>
                     <mainClass>com.navercorp.pinpoint.log.collector.LogCollectorApp</mainClass>
                     <outputDirectory>${project.build.directory}/deploy</outputDirectory>
-                    <executable>true</executable>
                     <attach>true</attach>
                     <classifier>exec</classifier>
                 </configuration>
