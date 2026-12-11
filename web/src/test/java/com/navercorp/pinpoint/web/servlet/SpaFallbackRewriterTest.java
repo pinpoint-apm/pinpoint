@@ -71,6 +71,12 @@ class SpaFallbackRewriterTest {
     }
 
     @Test
+    public void dispatch_favicon() {
+        String rewrite = rewriter.rewrite("/favicon.ico");
+        Assertions.assertNull(rewrite);
+    }
+
+    @Test
     public void version_resource() {
         String rewrite = rewriter.rewrite("/assets");
         Assertions.assertNull(rewrite);

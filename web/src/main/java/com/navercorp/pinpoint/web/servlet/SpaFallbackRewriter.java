@@ -23,7 +23,7 @@ import java.util.Objects;
 
 public class SpaFallbackRewriter {
     static final String DEFAULT_MAIN_PATH = "/index.html";
-    static final List<String> DEFAULT_RESOURCE_PATHS = List.of("/assets", "/fonts", "/img");
+    static final List<String> DEFAULT_RESOURCE_PATHS = List.of("/assets", "/fonts", "/img", "/favicon.ico");
 
     private static final String API_PREFIX = "/api";
 
