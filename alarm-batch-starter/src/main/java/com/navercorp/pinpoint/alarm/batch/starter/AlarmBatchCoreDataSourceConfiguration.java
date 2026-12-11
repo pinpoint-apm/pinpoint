@@ -48,7 +48,7 @@ import org.springframework.context.annotation.Configuration;
  * <p>Adding a data source is a bean here and a module on the classpath -- nothing in the job
  * or the evaluation changes.
  *
- * <p>The stores are taken as parameters rather than imported, so this half can be stood up
+ * <p>The stores are taken as parameters rather than imported, so this configuration can be stood up
  * against stubs: what is worth checking without a cluster is that every data source has a
  * service and that no two claim the same one.
  */

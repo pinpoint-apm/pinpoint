@@ -31,8 +31,8 @@ import org.springframework.context.annotation.Import;
  *
  * <p>What a rule may measure is not decided by the job; see
  * {@link com.navercorp.pinpoint.alarm.batch.config.AlarmJobConfiguration} for how a rule is
- * routed and what the sweep does and does not read. The core data sources and the stores
- * they read are the other half of this process; the job half boots without them.
+ * routed and what the sweep does and does not read. {@link AlarmBatchJobConfiguration} boots
+ * without the core data sources and their stores; the configurations below add them.
  */
 @SpringBootConfiguration
 // Paired with @SpringBootConfiguration above, which is what marks a class as the entry point
@@ -41,16 +41,17 @@ import org.springframework.context.annotation.Import;
 // whatever context did the importing.
 @EnableAutoConfiguration
 @Import({
-        // Named here rather than inside the job configuration: it resolves the profile
-        // directory it reads the jdbc properties from against the classpath, so a deployable
-        // reusing the job half names the source itself rather than inheriting this one's.
+        // Named here rather than in AlarmBatchJobConfiguration: it resolves the profile
+        // directory of the jdbc properties against the classpath, so a deployable that reuses
+        // AlarmBatchJobConfiguration names its own source.
         MainDataSourcePropertySource.class,
 
         AlarmBatchJobConfiguration.class,
 
         AlarmBatchHbaseConfiguration.class,
         AlarmBatchPinotConfiguration.class,
-        AlarmBatchCoreDataSourceConfiguration.class
+        AlarmBatchCoreDataSourceConfiguration.class,
+        AlarmBatchUserConfiguration.class
 })
 public class AlarmBatchApp {
 

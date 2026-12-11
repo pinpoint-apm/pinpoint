@@ -15,7 +15,6 @@
  */
 package com.navercorp.pinpoint.alarm.batch.starter;
 
-import com.navercorp.pinpoint.alarm.batch.dao.UserGroupEmailDao;
 import com.navercorp.pinpoint.alarm.batch.sender.DefaultEmailDispatcher;
 import com.navercorp.pinpoint.alarm.evaluation.MetricQueryResult;
 import com.navercorp.pinpoint.alarm.evaluation.MetricQueryService;
@@ -38,8 +37,9 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.core.annotation.AnnotationUtils;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
@@ -48,6 +48,7 @@ import javax.sql.DataSource;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.Arrays;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -63,17 +64,15 @@ import static org.mockito.Mockito.when;
 /**
  * That the email sender is wired in the process that actually runs it.
  *
- * <p>{@code alarm.email.sender} used to be the one setting this deployable could not start
- * with: the sender asked the context for a {@code UserGroupService}, which belongs to the user
- * module the web loads, and this process does not. Boot failed with a missing bean before it
- * reached the setting's own effect, so no installation could send alarm email at all.
+ * <p>The sender reads a group's addresses through the user module, which
+ * {@link AlarmBatchUserConfiguration} brings in.
  *
  * <p>The context is booted the way {@link AlarmBatchAppContextTest} boots it, with the mail
  * transport pointed at an address nothing listens on: nothing is sent here, and a context that
  * needed a relay to build its beans would make this a test of one.
  */
 @SpringBootTest(classes = {MainDataSourcePropertySource.class, AlarmBatchJobConfiguration.class,
-        AlarmBatchEmailContextTest.OneDataSource.class})
+        AlarmBatchUserConfiguration.class, AlarmBatchEmailContextTest.OneDataSource.class})
 @ActiveProfiles("local")
 @TestPropertySource(properties = {
         "pinpoint.profiles.active=local",
@@ -96,24 +95,24 @@ class AlarmBatchEmailContextTest {
     private EmailAlarmSender emailAlarmSender;
 
     @Autowired
-    private UserGroupEmailDao userGroupEmailDao;
-
-    @Autowired
-    private ApplicationContext context;
+    private UserGroupService userGroupService;
 
     @Autowired
     @Qualifier("dataSource")
     private DataSource dataSource;
 
-    // The deployable ships no user module; a group is read through the query in alarm-batch
-    // instead. Asserted rather than assumed, because adding the module would quietly move
-    // email recipients onto a different code path than the one this test covers.
+    // The tests here import the user configuration themselves, so only this one notices if the
+    // application stops importing it.
     @Test
-    void noUserGroupServiceIsInstalledAndTheEmailSenderIsStillBuilt() {
-        assertEquals(0, context.getBeanNamesForType(UserGroupService.class).length,
-                "this deployable is expected to run without the user module");
+    void theApplicationImportsTheUserConfiguration() {
+        Import imports = AnnotationUtils.findAnnotation(AlarmBatchApp.class, Import.class);
+        assertNotNull(imports);
+        assertTrue(Arrays.asList(imports.value()).contains(AlarmBatchUserConfiguration.class));
+    }
+
+    @Test
+    void theEmailSenderIsBuilt() {
         assertNotNull(emailAlarmSender);
-        assertNotNull(userGroupEmailDao);
     }
 
     @Test
@@ -124,12 +123,12 @@ class AlarmBatchEmailContextTest {
                 "INSERT INTO user_group_member (user_group_id, member_id) VALUES ('group-a', 'member-1')",
                 "INSERT INTO user_group_member (user_group_id, member_id) VALUES ('group-a', 'member-2')");
 
-        List<String> emails = userGroupEmailDao.selectEmailOfMember("group-a");
+        List<String> emails = userGroupService.selectEmailOfMember("group-a");
 
         assertEquals(List.of("one@pinpoint.example", "two@pinpoint.example"), emails.stream().sorted().toList());
         // A group nobody belongs to is not an error here: the sender logs the delivery with no
         // recipient and records it against the alarm, so an empty list is what it must see.
-        assertFalse(userGroupEmailDao.selectEmailOfMember("group-b").iterator().hasNext());
+        assertFalse(userGroupService.selectEmailOfMember("group-b").iterator().hasNext());
     }
 
     // puser.email is nullable and the user form treats it as optional, so a group can hold a
@@ -142,7 +141,7 @@ class AlarmBatchEmailContextTest {
                 "INSERT INTO user_group_member (user_group_id, member_id) VALUES ('group-a', 'member-1')",
                 "INSERT INTO user_group_member (user_group_id, member_id) VALUES ('group-a', 'member-2')");
 
-        List<String> emails = userGroupEmailDao.selectEmailOfMember("group-a");
+        List<String> emails = userGroupService.selectEmailOfMember("group-a");
         assertTrue(emails.stream().anyMatch(email -> email == null),
                 "the member without an address is expected to come back as null: " + emails);
 

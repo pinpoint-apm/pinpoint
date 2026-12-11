@@ -51,10 +51,7 @@ class AlarmBatchDaoConfigurationTest {
             "AlarmRuleV2Mapper.xml",
             "AlarmStateMapper.xml",
             "AlarmTemplateItemMapper.xml",
-            "AlarmTemplateMapper.xml",
-            // Read by the email sender rather than the sweep, and it is the one this deployable
-            // reads a user table through: the web serves the same lookup from its user module.
-            "UserGroupEmailMapper.xml");
+            "AlarmTemplateMapper.xml");
 
     // The list below is satisfied by a narrower pattern too -- every mapper there happens to
     // start with Alarm -- so the pattern itself is pinned as well, or narrowing it back would

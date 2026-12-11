@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package com.navercorp.pinpoint.web.dao.mysql;
+package com.navercorp.pinpoint.user.dao.mysql;
 
 import java.util.List;
 import java.util.Objects;

@@ -15,11 +15,9 @@
  */
 package com.navercorp.pinpoint.alarm.batch.starter;
 
-import com.navercorp.pinpoint.alarm.batch.dao.UserGroupEmailDao;
 import com.navercorp.pinpoint.alarm.config.AlarmDaoConfigurationSupport;
 import com.navercorp.pinpoint.mybatis.MyBatisConfigurationCustomizer;
 import org.apache.ibatis.session.SqlSessionFactory;
-import org.mybatis.spring.mapper.MapperFactoryBean;
 import org.springframework.beans.factory.FactoryBean;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
@@ -51,23 +49,5 @@ public class AlarmBatchDaoConfiguration extends AlarmDaoConfigurationSupport {
             @Qualifier("dataSource") DataSource dataSource,
             @Value(MAPPER_LOCATION) Resource[] mappers) {
         return newAlarmSqlSessionFactory(customizer, dataSource, mappers);
-    }
-
-    /**
-     * The user lookup an email notification needs.
-     *
-     * <p>The web reads the same rows through its UserGroupService, whose beans the user module
-     * contributes and this deployable does not load; the module itself is a compile dependency
-     * of alarm-batch, so the class is on the classpath without anything to inject. Declared here
-     * rather than in the shared alarm DAO configuration because only this process runs without
-     * those beans, and because the mapper is owned by the alarm-batch module that no other
-     * deployable loads.
-     */
-    @Bean
-    public MapperFactoryBean<UserGroupEmailDao> userGroupEmailDao(
-            @Qualifier("alarmSqlSessionFactory") SqlSessionFactory sessionFactory) {
-        MapperFactoryBean<UserGroupEmailDao> factory = new MapperFactoryBean<>(UserGroupEmailDao.class);
-        factory.setSqlSessionFactory(sessionFactory);
-        return factory;
     }
 }

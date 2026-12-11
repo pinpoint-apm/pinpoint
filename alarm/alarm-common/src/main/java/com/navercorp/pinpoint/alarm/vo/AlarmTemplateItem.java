@@ -29,9 +29,8 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * One rule definition inside an alarm template bundle ({@link AlarmTemplate}).
- * Successor of the pre-bundle {@code AlarmRuleTemplate}: the identity fields
- * (serviceName, channel bindings) moved to the bundle header.
+ * One rule definition inside an alarm template bundle ({@link AlarmTemplate}). The service name
+ * and the channel bindings live on the bundle header.
  */
 public class AlarmTemplateItem {
 
