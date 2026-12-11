@@ -31,12 +31,14 @@ class LinkDataDuplexMapTest {
 
     @Test
     void merge() {
-        LinkDataDuplexMap first = new LinkDataDuplexMap();
-        first.addOutLinkData(newLinkData(APP_A, APP_B, 1));
-        first.addInLinkData(newLinkData(APP_A, APP_B, 2));
-        LinkDataDuplexMap second = new LinkDataDuplexMap();
-        second.addOutLinkData(newLinkData(APP_A, APP_B, 10));
-        second.addInLinkData(newLinkData(APP_B, APP_C, 20));
+        LinkDataDuplexMap first = LinkDataDuplexMap.newBuilder()
+                .addOutLinkData(newLinkData(APP_A, APP_B, 1))
+                .addInLinkData(newLinkData(APP_A, APP_B, 2))
+                .build();
+        LinkDataDuplexMap second = LinkDataDuplexMap.newBuilder()
+                .addOutLinkData(newLinkData(APP_A, APP_B, 10))
+                .addInLinkData(newLinkData(APP_B, APP_C, 20))
+                .build();
 
         LinkDataDuplexMap merged = LinkDataDuplexMap.merge(first, second);
 
@@ -52,11 +54,13 @@ class LinkDataDuplexMapTest {
 
     @Test
     void merge_doesNotModifyArguments() {
-        LinkDataDuplexMap first = new LinkDataDuplexMap();
-        first.addOutLinkData(newLinkData(APP_A, APP_B, 1));
-        LinkDataDuplexMap second = new LinkDataDuplexMap();
-        second.addOutLinkData(newLinkData(APP_A, APP_B, 10));
-        second.addInLinkData(newLinkData(APP_B, APP_C, 20));
+        LinkDataDuplexMap first = LinkDataDuplexMap.newBuilder()
+                .addOutLinkData(newLinkData(APP_A, APP_B, 1))
+                .build();
+        LinkDataDuplexMap second = LinkDataDuplexMap.newBuilder()
+                .addOutLinkData(newLinkData(APP_A, APP_B, 10))
+                .addInLinkData(newLinkData(APP_B, APP_C, 20))
+                .build();
 
         LinkDataDuplexMap.merge(first, second);
 
