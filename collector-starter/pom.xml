@@ -76,7 +76,6 @@
                 <configuration>
                     <mainClass>com.navercorp.pinpoint.collector.starter.multi.application.PinpointCollectorStarter</mainClass>
                     <outputDirectory>target/deploy</outputDirectory>
-                    <executable>true</executable>
                     <attach>true</attach>
                     <classifier>exec</classifier>
                 </configuration>
