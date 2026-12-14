@@ -71,6 +71,21 @@
                             <attach>true</attach>
                         </configuration>
                     </execution>
+                    <execution>
+                        <id>build-img-source</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>single</goal>
+                        </goals>
+                        <configuration>
+                            <outputDirectory>${project.build.directory}</outputDirectory>
+                            <appendAssemblyId>true</appendAssemblyId>
+                            <descriptors>
+                                <descriptor>src/assembly/img.xml</descriptor>
+                            </descriptors>
+                            <attach>true</attach>
+                        </configuration>
+                    </execution>
                 </executions>
             </plugin>
             <plugin>
