@@ -50,7 +50,7 @@ import java.util.Properties;
 @PinpointAgent(AgentPath.PATH)
 @ImportPlugin({"com.navercorp.pinpoint:pinpoint-clickhouse-jdbc-plugin"})
 @Dependency({
-        "com.clickhouse:clickhouse-jdbc:[0.9,]",
+        "com.clickhouse:clickhouse-jdbc:[0.8.6,]",
         "com.clickhouse:clickhouse-http-client:0.9.0",
         "net.jpountz.lz4:lz4:1.3.0",
         "org.apache.httpcomponents.client5:httpclient5:5.2.3",
@@ -107,5 +107,50 @@ public class ClickHouse_0_9_x_IT extends ClickHouse_0_9_x_ITBase{
     @Test
     public void testPreparedStatement() throws SQLException {
         super.testPreparedStatements();
+    }
+
+    @Test
+    public void testDriverConnect() throws Exception {
+        new ClickHouseConnectionITHelper(driverProperties, jdbcApi).testDriverConnect();
+    }
+
+    @Test
+    public void testDataSource() throws Exception {
+        new ClickHouseConnectionITHelper(driverProperties, jdbcApi).testDataSource();
+    }
+
+    @Test
+    public void testDataSourceWithUser() throws Exception {
+        new ClickHouseConnectionITHelper(driverProperties, jdbcApi).testDataSourceWithUser();
+    }
+
+    @Test
+    public void testPreparedStatementExecuteUpdate() throws Exception {
+        new ClickHouseStatementITHelper(driverProperties, jdbcApi).testPreparedStatementExecuteUpdate();
+    }
+
+    @Test
+    public void testPreparedStatementExecuteBatch() throws Exception {
+        new ClickHouseStatementITHelper(driverProperties, jdbcApi).testPreparedStatementExecuteBatch();
+    }
+
+    @Test
+    public void testStatementExecuteBatch() throws Exception {
+        new ClickHouseStatementITHelper(driverProperties, jdbcApi).testStatementExecuteBatch();
+    }
+
+    @Test
+    public void testWriterStatementExecuteBatch() throws Exception {
+        new ClickHouseStatementITHelper(driverProperties, jdbcApi).testWriterStatementExecuteBatch();
+    }
+
+    @Test
+    public void testPreparedStatementExecuteLargeUpdate() throws Exception {
+        new ClickHouseStatementITHelper(driverProperties, jdbcApi).testPreparedStatementExecuteLargeUpdate();
+    }
+
+    @Test
+    public void testStatementExecuteLargeUpdate() throws Exception {
+        new ClickHouseStatementITHelper(driverProperties, jdbcApi).testStatementExecuteLargeUpdate();
     }
 }
