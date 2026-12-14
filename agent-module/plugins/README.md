@@ -3,7 +3,7 @@
 This document lists the plugins bundled with the Pinpoint agent and the range of
 library/framework versions each one supports.
 
-_Last updated: 2026-10-27_
+_Last updated: 2026-12-15_
 
 > **Note:** Version compatibility for the plugins below is still being reviewed.
 > Some ranges may be outdated or incomplete and are subject to change.
@@ -73,6 +73,7 @@ _Last updated: 2026-10-27_
 | [informix-jdbc](informix-jdbc) | `com.ibm.informix:jdbc` | `[4.10, 4.50]` | 1.5.0 |
 | [cubrid-jdbc](cubrid-jdbc) | `cubrid:cubrid-jdbc` | `[8.2.0, 11.1.1]` | 1.6.0 |
 | [dameng-jdbc](dameng-jdbc) | `com.dameng:DmJdbcDriver18` | `[8.1.1.193, 8.max)` | 3.1.0 |
+| [clickhouse-jdbc](clickhouse-jdbc) | `com.clickhouse:clickhouse-jdbc` | `[0.4.0, 0.11]` | 4.1.0 |
 | [jtds](jtds) | `net.sourceforge.jtds:jtds` | `[1.2, 1.3]` | 1.5.0 |
 | [spring-data-r2dbc](spring-data-r2dbc) | `org.springframework.data:spring-data-r2dbc` (+ R2DBC drivers) | `[1.0, 1.5]` | 2.5.0 |
 
@@ -181,6 +182,6 @@ _Last updated: 2026-10-27_
   version-bound to a specific release line.
 - `—` in the *Since* column means the plugin README does not declare a `Since`
   version.
-- A few bundled plugins (e.g. `netty`, `resttemplate`, `clickhouse-jdbc`,
-  `jetty12`, `spring-stub`) are not listed here because they have no `README.md`
+- A few bundled plugins (e.g. `netty`, `resttemplate`, `jetty12`,
+  `spring-stub`) are not listed here because they have no `README.md`
   yet. Contributions to document them are welcome.

@@ -17,6 +17,8 @@ package com.navercorp.pinpoint.plugin.jdbc.clickhouse;
 import com.navercorp.pinpoint.bootstrap.instrument.InstrumentClass;
 import com.navercorp.pinpoint.bootstrap.instrument.InstrumentException;
 import com.navercorp.pinpoint.bootstrap.instrument.InstrumentMethod;
+import com.navercorp.pinpoint.bootstrap.instrument.MethodFilter;
+import com.navercorp.pinpoint.bootstrap.instrument.MethodFilters;
 import com.navercorp.pinpoint.bootstrap.instrument.Instrumentor;
 import com.navercorp.pinpoint.bootstrap.instrument.transformer.TransformCallback;
 import com.navercorp.pinpoint.bootstrap.instrument.transformer.TransformCallbackParameters;
@@ -36,18 +38,21 @@ import com.navercorp.pinpoint.bootstrap.plugin.jdbc.JdbcUrlParserV2;
 import com.navercorp.pinpoint.bootstrap.plugin.jdbc.ParsingResultAccessor;
 import com.navercorp.pinpoint.bootstrap.plugin.jdbc.PreparedStatementBindingMethodFilter;
 import com.navercorp.pinpoint.bootstrap.plugin.jdbc.interceptor.ConnectionCloseInterceptor;
-import com.navercorp.pinpoint.bootstrap.plugin.jdbc.interceptor.DriverConnectInterceptorV2;
 import com.navercorp.pinpoint.bootstrap.plugin.jdbc.interceptor.PreparedStatementBindVariableInterceptor;
-import com.navercorp.pinpoint.bootstrap.plugin.jdbc.interceptor.PreparedStatementCreateInterceptor;
-import com.navercorp.pinpoint.bootstrap.plugin.jdbc.interceptor.PreparedStatementExecuteQueryInterceptor;
 import com.navercorp.pinpoint.bootstrap.plugin.jdbc.interceptor.StatementCreateInterceptor;
-import com.navercorp.pinpoint.bootstrap.plugin.jdbc.interceptor.StatementExecuteQueryInterceptor;
-import com.navercorp.pinpoint.bootstrap.plugin.jdbc.interceptor.StatementExecuteUpdateInterceptor;
 import com.navercorp.pinpoint.bootstrap.plugin.jdbc.interceptor.TransactionCommitInterceptor;
 import com.navercorp.pinpoint.bootstrap.plugin.jdbc.interceptor.TransactionRollbackInterceptor;
 import com.navercorp.pinpoint.bootstrap.plugin.jdbc.interceptor.TransactionSetAutoCommitInterceptor;
 import com.navercorp.pinpoint.bootstrap.plugin.util.InstrumentUtils;
-import com.navercorp.pinpoint.plugin.jdbc.clickhouse.interceptor.ClickHouseConnectionCreateInterceptor;
+import com.navercorp.pinpoint.plugin.jdbc.clickhouse.field.getter.UrlGetter;
+import com.navercorp.pinpoint.plugin.jdbc.clickhouse.interceptor.ClickHouseDataSourceGetConnectionInterceptor;
+import com.navercorp.pinpoint.plugin.jdbc.clickhouse.interceptor.ClickHouseDestinationScopeInterceptor;
+import com.navercorp.pinpoint.plugin.jdbc.clickhouse.interceptor.ClickHouseDriverConnectInterceptor;
+import com.navercorp.pinpoint.plugin.jdbc.clickhouse.interceptor.ClickHousePreparedStatementCreateInterceptor;
+import com.navercorp.pinpoint.plugin.jdbc.clickhouse.interceptor.ClickHousePreparedStatementExecuteQueryInterceptor;
+import com.navercorp.pinpoint.plugin.jdbc.clickhouse.interceptor.ClickHouseStatementExecuteBatchInterceptor;
+import com.navercorp.pinpoint.plugin.jdbc.clickhouse.interceptor.ClickHouseStatementExecuteQueryInterceptor;
+import com.navercorp.pinpoint.plugin.jdbc.clickhouse.interceptor.ClickHouseStatementExecuteUpdateInterceptor;
 
 import java.security.ProtectionDomain;
 import java.util.List;
@@ -80,6 +85,7 @@ public class ClickHousePlugin implements ProfilerPlugin, TransformTemplateAware 
 
         addConnectionTransformer(config);
         addDriverTransformer();
+        addDataSourceTransformer();
         addStatementTransformer();
         addPreparedStatementTransformer(config);
 
@@ -89,10 +95,7 @@ public class ClickHousePlugin implements ProfilerPlugin, TransformTemplateAware 
         TransformCallbackParameters parameters = TransformCallbackParametersBuilder.newBuilder()
                 .addJdbcConfig(config)
                 .build();
-        // before 0.3.2-patch11
-        transformTemplate.transform("ru.yandex.clickhouse.ClickHouseConnectionImpl", ConnectionTransform.class, parameters);
-
-        // after 0.3.2
+        // 0.4.0 ~ 0.7.x
         transformTemplate.transform("com.clickhouse.jdbc.internal.ClickHouseConnectionImpl", ConnectionTransform.class, parameters);
         // 0.8.0
         transformTemplate.transform("com.clickhouse.jdbc.ConnectionImpl", ConnectionTransform.class, parameters);
@@ -116,19 +119,6 @@ public class ClickHousePlugin implements ProfilerPlugin, TransformTemplateAware 
 
             target.addField(DatabaseInfoAccessor.class);
 
-            InstrumentMethod constructor1 = target.getConstructor("java.lang.String");
-            if (constructor1 != null) {
-                constructor1.addInterceptor(ClickHouseConnectionCreateInterceptor.class);
-            }
-            InstrumentMethod constructor2 = target.getConstructor("java.lang.String", "java.util.Properties");
-            if (constructor2 != null) {
-                constructor2.addInterceptor(ClickHouseConnectionCreateInterceptor.class);
-            }
-            InstrumentMethod constructor3 = target.getConstructor("com.clickhouse.jdbc.internal.ClickHouseJdbcUrlParser.ConnectionInfo");
-            if (constructor3 != null) {
-                constructor3.addInterceptor(ClickHouseConnectionCreateInterceptor.class);
-            }
-
             // close
             InstrumentUtils.findMethod(target, "close")
                     .addScopedInterceptor(ConnectionCloseInterceptor.class, CLICK_HOUSE_SCOPE);
@@ -138,9 +128,17 @@ public class ClickHousePlugin implements ProfilerPlugin, TransformTemplateAware 
             InstrumentUtils.findMethod(target, "createStatement", "int", "int", "int")
                     .addScopedInterceptor(statementCreate, CLICK_HOUSE_SCOPE);
             // preparedStatement
-            final Class<? extends Interceptor> preparedStatementCreate = PreparedStatementCreateInterceptor.class;
+            final Class<? extends Interceptor> preparedStatementCreate = ClickHousePreparedStatementCreateInterceptor.class;
             InstrumentUtils.findMethod(target, "prepareStatement", "java.lang.String", "int", "int", "int")
                     .addScopedInterceptor(preparedStatementCreate, CLICK_HOUSE_SCOPE);
+
+            // The methods that call the server without a JDBC event
+            // getServerVersion(): 0.9.0 or later, DatabaseMetaData reads the version with it
+            for (String methodName : new String[]{"isValid", "getServerVersion"}) {
+                for (InstrumentMethod method : target.getDeclaredMethods(MethodFilters.name(methodName))) {
+                    method.addScopedInterceptor(ClickHouseDestinationScopeInterceptor.class, CLICK_HOUSE_SCOPE);
+                }
+            }
 
             // prepareCall not implemented in ClickHouse
 
@@ -164,10 +162,10 @@ public class ClickHousePlugin implements ProfilerPlugin, TransformTemplateAware 
 
     private void addDriverTransformer() {
 
-        // before 0.3.2-patch11
-        transformTemplate.transform("ru.yandex.clickhouse.ClickHouseDriver", DriverTransform.class);
-        // after 0.3.2
+        // 0.4.0 ~ 0.7.1: the driver, 0.7.2+: delegates to DriverV1 or Driver
         transformTemplate.transform("com.clickhouse.jdbc.ClickHouseDriver", DriverTransform.class);
+        // 0.7.2+
+        transformTemplate.transform("com.clickhouse.jdbc.DriverV1", DriverTransform.class);
         // 0.8.0
         transformTemplate.transform("com.clickhouse.jdbc.Driver", DriverTransform.class);
     }
@@ -179,7 +177,40 @@ public class ClickHousePlugin implements ProfilerPlugin, TransformTemplateAware 
             InstrumentClass target = instrumentor.getInstrumentClass(loader, className, classfileBuffer);
 
             InstrumentUtils.findMethod(target, "connect", "java.lang.String", "java.util.Properties")
-                    .addScopedInterceptor(DriverConnectInterceptorV2.class, va(ClickHouseConstants.CLICK_HOUSE, true), CLICK_HOUSE_SCOPE, ExecutionPolicy.ALWAYS);
+                    // BOUNDARY: ClickHouseDriver delegates to DriverV1 or Driver since 0.7.2, only the outermost connect() is recorded
+                    .addScopedInterceptor(ClickHouseDriverConnectInterceptor.class, va(ClickHouseConstants.CLICK_HOUSE, true), CLICK_HOUSE_SCOPE, ExecutionPolicy.BOUNDARY);
+
+            return target.toBytecode();
+        }
+    }
+
+    private void addDataSourceTransformer() {
+        // 0.4.0 ~ 0.7.1: the data source, 0.7.2+: delegates to DataSourceV1 or DataSourceImpl
+        transformTemplate.transform("com.clickhouse.jdbc.ClickHouseDataSource", DataSourceTransform.class);
+        // 0.7.2+
+        transformTemplate.transform("com.clickhouse.jdbc.DataSourceV1", DataSourceTransform.class);
+    }
+
+    public static class DataSourceTransform implements TransformCallback {
+
+        private static final String URL_FIELD = "url";
+
+        @Override
+        public byte[] doInTransform(Instrumentor instrumentor, ClassLoader loader, String className, Class<?> classBeingRedefined, ProtectionDomain protectionDomain, byte[] classfileBuffer) throws InstrumentException {
+            InstrumentClass target = instrumentor.getInstrumentClass(loader, className, classfileBuffer);
+
+            // These data sources create the connection without Driver.connect().
+            // ClickHouseDataSource of 0.7.2+ has no url, it delegates to a data source that is recorded by itself.
+            if (!target.hasField(URL_FIELD, "java.lang.String")) {
+                return null;
+            }
+            target.addGetter(UrlGetter.class, URL_FIELD);
+
+            // skips the bridge getConnection():java.sql.Connection the compiler adds next to getConnection():ClickHouseConnection
+            final MethodFilter getConnection = MethodFilters.chain(MethodFilters.name("getConnection"), MethodFilters.modifierNot(MethodFilters.SYNTHETIC));
+            for (InstrumentMethod method : target.getDeclaredMethods(getConnection)) {
+                method.addScopedInterceptor(ClickHouseDataSourceGetConnectionInterceptor.class, CLICK_HOUSE_SCOPE, ExecutionPolicy.BOUNDARY);
+            }
 
             return target.toBytecode();
         }
@@ -189,19 +220,18 @@ public class ClickHousePlugin implements ProfilerPlugin, TransformTemplateAware 
         TransformCallbackParameters parameters = TransformCallbackParametersBuilder.newBuilder()
                 .addJdbcConfig(config)
                 .build();
-        // before 0.3.2-patch11
-        transformTemplate.transform("ru.yandex.clickhouse.ClickHousePreparedStatementImpl", PreparedStatementTransform.class, parameters);
-
-        // after 0.3.2
-        // added after 0.3.2-test1
+        // 0.4.0 ~ 0.7.x
+        transformTemplate.transform("com.clickhouse.jdbc.internal.AbstractPreparedStatement", AbstractPreparedStatementTransform.class, parameters);
         transformTemplate.transform("com.clickhouse.jdbc.internal.SqlBasedPreparedStatement", PreparedStatementTransform.class, parameters);
 
-        // added after 0.3.2-test3
         transformTemplate.transform("com.clickhouse.jdbc.internal.InputBasedPreparedStatement", PreparedStatementTransform.class, parameters);
         transformTemplate.transform("com.clickhouse.jdbc.internal.TableBasedPreparedStatement", PreparedStatementTransform.class, parameters);
+        transformTemplate.transform("com.clickhouse.jdbc.internal.StreamBasedPreparedStatement", PreparedStatementTransform.class, parameters);
 
         // 0.8.0
         transformTemplate.transform("com.clickhouse.jdbc.PreparedStatementImpl", PreparedStatementTransform.class, parameters);
+        // 0.9.0, beta.row_binary_for_simple_insert
+        transformTemplate.transform("com.clickhouse.jdbc.WriterStatementImpl", PreparedStatementTransform.class, parameters);
     }
 
     public static class PreparedStatementTransform implements TransformCallback {
@@ -221,7 +251,7 @@ public class ClickHousePlugin implements ProfilerPlugin, TransformTemplateAware 
 
             int maxBindValueSize = config.getMaxSqlBindValueSize();
 
-            final Class<? extends Interceptor> preparedStatementInterceptor = PreparedStatementExecuteQueryInterceptor.class;
+            final Class<? extends Interceptor> preparedStatementInterceptor = ClickHousePreparedStatementExecuteQueryInterceptor.class;
             InstrumentMethod executeMethod = target.getDeclaredMethod("execute");
             if (executeMethod != null) {
                 executeMethod.addScopedInterceptor(preparedStatementInterceptor, va(maxBindValueSize), CLICK_HOUSE_SCOPE);
@@ -234,6 +264,12 @@ public class ClickHousePlugin implements ProfilerPlugin, TransformTemplateAware 
             if (executeUpdateMethod != null) {
                 executeUpdateMethod.addScopedInterceptor(preparedStatementInterceptor, va(maxBindValueSize), CLICK_HOUSE_SCOPE);
             }
+            InstrumentMethod executeLargeUpdateMethod = target.getDeclaredMethod("executeLargeUpdate");
+            if (executeLargeUpdateMethod != null) {
+                executeLargeUpdateMethod.addScopedInterceptor(preparedStatementInterceptor, va(maxBindValueSize), CLICK_HOUSE_SCOPE);
+            }
+            // 0.8.0: 0.4.0 ~ 0.7.x declare them in the super classes
+            addExecuteBatchInterceptor(target);
 
             if (config.isTraceSqlBindValue()) {
                 final PreparedStatementBindingMethodFilter excludes = PreparedStatementBindingMethodFilter.excludes("setRowId", "setNClob", "setSQLXML");
@@ -248,12 +284,35 @@ public class ClickHousePlugin implements ProfilerPlugin, TransformTemplateAware 
     }
 
 
+    // 0.4.0 ~ 0.7.x: executeUpdate() is the final method of AbstractPreparedStatement, the sub classes do not declare it.
+    // executeLargeBatch() of the prepared statements is declared in it too.
+    // The fields are added to the sub classes by PreparedStatementTransform.
+    public static class AbstractPreparedStatementTransform implements TransformCallback {
+
+        private final JdbcAutoCommitConfig config;
+
+        public AbstractPreparedStatementTransform(JdbcAutoCommitConfig config) {
+            this.config = Objects.requireNonNull(config, "config");
+        }
+
+        @Override
+        public byte[] doInTransform(Instrumentor instrumentor, ClassLoader loader, String className, Class<?> classBeingRedefined, ProtectionDomain protectionDomain, byte[] classfileBuffer) throws InstrumentException {
+            InstrumentClass target = instrumentor.getInstrumentClass(loader, className, classfileBuffer);
+
+            InstrumentMethod executeUpdateMethod = target.getDeclaredMethod("executeUpdate");
+            if (executeUpdateMethod != null) {
+                executeUpdateMethod.addScopedInterceptor(ClickHousePreparedStatementExecuteQueryInterceptor.class, va(config.getMaxSqlBindValueSize()), CLICK_HOUSE_SCOPE);
+            }
+            // executeLargeBatch(), executeBatch() is declared in ClickHouseStatementImpl
+            addExecuteBatchInterceptor(target);
+
+            return target.toBytecode();
+        }
+    }
+
     private void addStatementTransformer() {
 
-        // before 0.3.2-patch11
-        transformTemplate.transform("ru.yandex.clickhouse.ClickHouseStatementImpl", StatementTransformer.class);
-
-        // after 0.3.2
+        // 0.4.0 ~ 0.7.x
         transformTemplate.transform("com.clickhouse.jdbc.internal.ClickHouseStatementImpl", StatementTransformer.class);
         // 0.8.0
         transformTemplate.transform("com.clickhouse.jdbc.StatementImpl", StatementTransformer.class);
@@ -271,11 +330,11 @@ public class ClickHousePlugin implements ProfilerPlugin, TransformTemplateAware 
 
             target.addField(DatabaseInfoAccessor.class);
 
-            final Class<? extends Interceptor> executeQueryInterceptor = StatementExecuteQueryInterceptor.class;
+            final Class<? extends Interceptor> executeQueryInterceptor = ClickHouseStatementExecuteQueryInterceptor.class;
             InstrumentUtils.findMethod(target, "executeQuery", "java.lang.String")
                     .addScopedInterceptor(executeQueryInterceptor, CLICK_HOUSE_SCOPE);
 
-            final Class<? extends Interceptor> executeUpdateInterceptor = StatementExecuteUpdateInterceptor.class;
+            final Class<? extends Interceptor> executeUpdateInterceptor = ClickHouseStatementExecuteUpdateInterceptor.class;
             InstrumentUtils.findMethod(target, "executeUpdate", "java.lang.String")
                     .addScopedInterceptor(executeUpdateInterceptor, CLICK_HOUSE_SCOPE);
             InstrumentUtils.findMethod(target, "executeUpdate", "java.lang.String", "int")
@@ -284,8 +343,29 @@ public class ClickHousePlugin implements ProfilerPlugin, TransformTemplateAware 
                     .addScopedInterceptor(executeUpdateInterceptor, CLICK_HOUSE_SCOPE);
             InstrumentUtils.findMethod(target, "execute", "java.lang.String", "int")
                     .addScopedInterceptor(executeUpdateInterceptor, CLICK_HOUSE_SCOPE);
+            InstrumentMethod executeLargeUpdateMethod = target.getDeclaredMethod("executeLargeUpdate", "java.lang.String");
+            if (executeLargeUpdateMethod != null) {
+                executeLargeUpdateMethod.addScopedInterceptor(executeUpdateInterceptor, CLICK_HOUSE_SCOPE);
+            }
+            InstrumentMethod executeLargeUpdateMethod2 = target.getDeclaredMethod("executeLargeUpdate", "java.lang.String", "int");
+            if (executeLargeUpdateMethod2 != null) {
+                executeLargeUpdateMethod2.addScopedInterceptor(executeUpdateInterceptor, CLICK_HOUSE_SCOPE);
+            }
+            addExecuteBatchInterceptor(target);
 
             return target.toBytecode();
+        }
+    }
+
+    // One event for the batch: the statements that the driver executes in the batch are in the same scope
+    private static void addExecuteBatchInterceptor(InstrumentClass target) throws InstrumentException {
+        InstrumentMethod executeBatchMethod = target.getDeclaredMethod("executeBatch");
+        if (executeBatchMethod != null) {
+            executeBatchMethod.addScopedInterceptor(ClickHouseStatementExecuteBatchInterceptor.class, CLICK_HOUSE_SCOPE);
+        }
+        InstrumentMethod executeLargeBatchMethod = target.getDeclaredMethod("executeLargeBatch");
+        if (executeLargeBatchMethod != null) {
+            executeLargeBatchMethod.addScopedInterceptor(ClickHouseStatementExecuteBatchInterceptor.class, CLICK_HOUSE_SCOPE);
         }
     }
 

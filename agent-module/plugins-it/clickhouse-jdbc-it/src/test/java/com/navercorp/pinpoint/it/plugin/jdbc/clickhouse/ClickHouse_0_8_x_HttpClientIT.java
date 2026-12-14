@@ -1,5 +1,5 @@
 /*
- * Copyright 2023 NAVER Corp.
+ * Copyright 2026 NAVER Corp.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,90 +15,64 @@
  */
 package com.navercorp.pinpoint.it.plugin.jdbc.clickhouse;
 
-import com.navercorp.pinpoint.bootstrap.plugin.jdbc.JdbcUrlParserV2;
 import com.navercorp.pinpoint.it.plugin.utils.AgentPath;
 import com.navercorp.pinpoint.it.plugin.utils.PluginITConstants;
 import com.navercorp.pinpoint.it.plugin.utils.TestcontainersOption;
 import com.navercorp.pinpoint.it.plugin.utils.jdbc.DriverProperties;
-import com.navercorp.pinpoint.it.plugin.utils.jdbc.JDBCApi;
-import com.navercorp.pinpoint.it.plugin.utils.jdbc.JDBCDriverClass;
 import com.navercorp.pinpoint.it.plugin.utils.jdbc.JDBCTestConstants;
 import com.navercorp.pinpoint.it.plugin.utils.jdbc.testcontainers.DatabaseContainers;
-import com.navercorp.pinpoint.plugin.jdbc.clickhouse.ClickHouseJdbcUrlParser;
 import com.navercorp.pinpoint.test.plugin.api.Dependency;
 import com.navercorp.pinpoint.test.plugin.api.ImportPlugin;
 import com.navercorp.pinpoint.test.plugin.api.PinpointAgent;
 import com.navercorp.pinpoint.test.plugin.api.PinpointConfig;
-import com.navercorp.pinpoint.test.plugin.api.PluginTest;
+import com.navercorp.pinpoint.test.plugin.api.PluginForkedTest;
 import com.navercorp.pinpoint.test.plugin.api.SharedDependency;
 import com.navercorp.pinpoint.test.plugin.api.SharedTestBeforeAllResult;
 import com.navercorp.pinpoint.test.plugin.api.SharedTestLifeCycleClass;
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import java.sql.SQLException;
 import java.util.Properties;
 
 /**
- * @author intr3p1d
+ * 0.8.0+: the driver of the new implementation (client-v2), httpclient5 is its HTTP client.
  */
-@PluginTest
+@PluginForkedTest
 @PinpointAgent(AgentPath.PATH)
-@ImportPlugin({"com.navercorp.pinpoint:pinpoint-clickhouse-jdbc-plugin"})
+@ImportPlugin({"com.navercorp.pinpoint:pinpoint-clickhouse-jdbc-driver-plugin", "com.navercorp.pinpoint:pinpoint-httpclient5-plugin"})
 @Dependency({
-        "com.clickhouse:clickhouse-jdbc:[0.3.2-patch11]",
+        PluginITConstants.VERSION, JDBCTestConstants.VERSION,
+        TestcontainersOption.TEST_CONTAINER,
+        "com.clickhouse:clickhouse-jdbc:[0.8.0,]",
+        "com.clickhouse:clickhouse-http-client:0.9.0",
+        "net.jpountz.lz4:lz4:1.3.0",
+        "org.apache.httpcomponents.client5:httpclient5:5.2.3",
 })
 @PinpointConfig("pinpoint-clickhouse.config")
 @SharedDependency({
         PluginITConstants.VERSION, JDBCTestConstants.VERSION,
         TestcontainersOption.TEST_CONTAINER,
         ClickHouseOption.CLICKHOUSE,
-        "com.clickhouse:clickhouse-jdbc:[0.3.2-patch11]",
+        "com.clickhouse:clickhouse-jdbc:0.9.0",
+        "com.clickhouse:clickhouse-http-client:0.9.0",
+        "net.jpountz.lz4:lz4:1.3.0",
+        "org.apache.httpcomponents.client5:httpclient5:5.2.3",
 })
 @SharedTestLifeCycleClass(ClickHouseServer.class)
-public class ClickHouse_0_3_2_IT extends ClickHouseITBase {
+public class ClickHouse_0_8_x_HttpClientIT {
 
-    private final Logger logger = LogManager.getLogger(getClass());
-    protected static DriverProperties driverProperties = DatabaseContainers.readSystemProperties();
-
-    private static JDBCDriverClass driverClass;
-    private static JDBCApi jdbcApi;
-
-    private static JdbcUrlParserV2 jdbcUrlParser;
-
-    public static DriverProperties getDriverProperties() {
-        return driverProperties;
-    }
+    private static final DriverProperties driverProperties = DatabaseContainers.readSystemProperties();
 
     @SharedTestBeforeAllResult
     public static void setBeforeAllResult(Properties beforeAllResult) {
     }
 
-    @BeforeAll
-    public static void setUpBeforeClass() throws Exception {
-        DriverProperties driverProperties = getDriverProperties();
-        driverClass = new ClickHouseJDBCDriverClass();
-        jdbcApi = new ClickHouseJDBCApi(driverClass);
-
-        jdbcUrlParser = new ClickHouseJdbcUrlParser();
-    }
-
-    @BeforeEach
-    public void before() {
-        logger.info("before");
-        setup(driverProperties, jdbcUrlParser, driverClass, jdbcApi);
+    @Test
+    public void testStatement() throws Exception {
+        new ClickHouseHttpClientITHelper(driverProperties).testStatement();
     }
 
     @Test
-    public void testStatement() throws SQLException {
-        super.testStatements();
-    }
-
-    @Test
-    public void testPreparedStatement() throws SQLException {
-        super.testPreparedStatements();
+    public void testConnectionMethod() throws Exception {
+        new ClickHouseHttpClientITHelper(driverProperties).testConnectionMethod();
     }
 }

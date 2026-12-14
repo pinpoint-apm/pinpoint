@@ -21,12 +21,10 @@ import com.navercorp.pinpoint.bootstrap.logging.PluginLogManager;
 import com.navercorp.pinpoint.bootstrap.logging.PluginLogger;
 import com.navercorp.pinpoint.bootstrap.plugin.jdbc.DefaultDatabaseInfo;
 import com.navercorp.pinpoint.bootstrap.plugin.jdbc.JdbcUrlParserV2;
-import com.navercorp.pinpoint.bootstrap.plugin.jdbc.StringMaker;
 import com.navercorp.pinpoint.bootstrap.plugin.jdbc.UnKnownDatabaseInfo;
 import com.navercorp.pinpoint.common.trace.ServiceType;
 
-import java.util.Arrays;
-import java.util.Collections;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -34,10 +32,11 @@ import java.util.List;
  */
 public class ClickHouseJdbcUrlParser implements JdbcUrlParserV2 {
 
-    // >=0.3.2
+    // 0.4.0 or later
     // jdbc:(ch|clickhouse)[:protocol]://endpoint[,endpoint][/database][?parameters][#tags]
     static final String URL_PREFIX = "jdbc:clickhouse:";
     static final String URL_SHORT_PREFIX = "jdbc:ch:";
+    private static final String ENDPOINT_SEPARATOR = "//";
 
     private final PluginLogger logger = PluginLogManager.getLogger(this.getClass());
 
@@ -54,7 +53,6 @@ public class ClickHouseJdbcUrlParser implements JdbcUrlParserV2 {
 
         DatabaseInfo result = null;
         try {
-            logger.info("jdbcUrl={}",jdbcUrl);
             result = parse0(jdbcUrl);
         } catch (Exception e) {
             logger.info("ClickHouseJdbcUrl parse error. url: {}, Caused: {}", jdbcUrl, e.getMessage(), e);
@@ -65,30 +63,118 @@ public class ClickHouseJdbcUrlParser implements JdbcUrlParserV2 {
 
     private DatabaseInfo parse0(String jdbcUrl) {
         // jdbc:(ch|clickhouse)[:protocol]://endpoint[,endpoint][/database][?parameters][#tags]
-        StringMaker maker = new StringMaker(jdbcUrl);
-        maker.after(URL_PREFIX);
-        maker.after(URL_SHORT_PREFIX);
-
-        // [:protocol]://endpoint[,endpoint][/database][?parameters][#tags]
         // endpoint: [protocol://]host[:port][/database][?parameters][#tags]
         // protocol: (grpc|grpcs|http|https|tcp|tcps)
+        final int separator = jdbcUrl.indexOf(ENDPOINT_SEPARATOR);
+        if (separator == -1) {
+            throw new IllegalArgumentException("'//' not found");
+        }
+        final int endpointBegin = separator + ENDPOINT_SEPARATOR.length();
+        final int endpointEnd = indexOfEndpointEnd(jdbcUrl, endpointBegin);
+
         // 1.2.3.4:5678 In case of replication driver could have multiple values
-        // We have to consider mm db too.
-        String host = maker.after("//").beforeLast('/').value();
-        List<String> hostList = parseHost(host);
-        String databaseId = maker.next().after('/').before('?').value();
-        String normalizedUrl = maker.clear().before('?').value();
-        return new DefaultDatabaseInfo(ClickHouseConstants.CLICK_HOUSE, ClickHouseConstants.CLICK_HOUSE_EXECUTE_QUERY, jdbcUrl, normalizedUrl, hostList, databaseId);
+        final List<String> hostList = parseHost(jdbcUrl.substring(endpointBegin, endpointEnd));
+        if (hostList.isEmpty()) {
+            throw new IllegalArgumentException("host not found");
+        }
+        final String databaseId = parseDatabase(jdbcUrl, endpointEnd);
+
+        // Only the hosts and the database, the credentials and the parameters must not be recorded
+        final StringBuilder normalizedUrl = new StringBuilder(jdbcUrl.length());
+        normalizedUrl.append(jdbcUrl, 0, endpointBegin);
+        for (int i = 0; i < hostList.size(); i++) {
+            if (i > 0) {
+                normalizedUrl.append(',');
+            }
+            normalizedUrl.append(hostList.get(i));
+        }
+        if (!databaseId.isEmpty()) {
+            normalizedUrl.append('/').append(databaseId);
+        }
+        return new DefaultDatabaseInfo(ClickHouseConstants.CLICK_HOUSE, ClickHouseConstants.CLICK_HOUSE_EXECUTE_QUERY, jdbcUrl, normalizedUrl.toString(), hostList, databaseId);
     }
 
-    private List<String> parseHost(String host) {
-        final int multiHost = host.indexOf(',');
-        if (multiHost == -1) {
-            return Collections.singletonList(host);
+    // The endpoints end at the first '/', '?' or '#' that is not in the parentheses
+    private int indexOfEndpointEnd(String jdbcUrl, int begin) {
+        int depth = 0;
+        for (int i = begin; i < jdbcUrl.length(); i++) {
+            final char ch = jdbcUrl.charAt(i);
+            if (ch == '(') {
+                depth++;
+            } else if (ch == ')') {
+                depth--;
+            } else if (depth <= 0 && isEndpointEnd(ch)) {
+                return i;
+            }
         }
-        // Decided not to cache regex. This is not invoked often so don't waste memory.
-        String[] parsedHost = host.split(",");
-        return Arrays.asList(parsedHost);
+        return jdbcUrl.length();
+    }
+
+    private boolean isEndpointEnd(char ch) {
+        return ch == '/' || ch == '?' || ch == '#';
+    }
+
+    private List<String> parseHost(String endpoints) {
+        final List<String> hostList = new ArrayList<>(2);
+        int depth = 0;
+        int begin = 0;
+        for (int i = 0; i < endpoints.length(); i++) {
+            final char ch = endpoints.charAt(i);
+            if (ch == '(') {
+                depth++;
+            } else if (ch == ')') {
+                depth--;
+            } else if (depth <= 0 && ch == ',') {
+                addHost(hostList, endpoints.substring(begin, i));
+                begin = i + 1;
+            }
+        }
+        addHost(hostList, endpoints.substring(begin));
+        return hostList;
+    }
+
+    private void addHost(List<String> hostList, String endpoint) {
+        final String host = toHost(endpoint);
+        if (!host.isEmpty()) {
+            hostList.add(host);
+        }
+    }
+
+    // [(][protocol://][user[:password]@]host[:port][/database][?parameters][#tags][)]
+    private String toHost(String endpoint) {
+        String host = endpoint.trim();
+        if (host.startsWith("(") && host.endsWith(")")) {
+            host = host.substring(1, host.length() - 1);
+        }
+        final int protocol = host.indexOf("://");
+        if (protocol != -1) {
+            host = host.substring(protocol + 3);
+        }
+        for (int i = 0; i < host.length(); i++) {
+            if (isEndpointEnd(host.charAt(i))) {
+                host = host.substring(0, i);
+                break;
+            }
+        }
+        final int credentials = host.lastIndexOf('@');
+        if (credentials != -1) {
+            host = host.substring(credentials + 1);
+        }
+        return host;
+    }
+
+    private String parseDatabase(String jdbcUrl, int endpointEnd) {
+        if (endpointEnd >= jdbcUrl.length() || jdbcUrl.charAt(endpointEnd) != '/') {
+            return "";
+        }
+        final int begin = endpointEnd + 1;
+        for (int i = begin; i < jdbcUrl.length(); i++) {
+            final char ch = jdbcUrl.charAt(i);
+            if (ch == '?' || ch == '#') {
+                return jdbcUrl.substring(begin, i);
+            }
+        }
+        return jdbcUrl.substring(begin);
     }
 
     @Override

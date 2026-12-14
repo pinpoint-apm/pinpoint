@@ -108,4 +108,49 @@ public class ClickHouse_0_5_x_IT extends ClickHouseITBase{
     public void testPreparedStatement() throws SQLException {
         super.testPreparedStatements();
     }
+
+    @Test
+    public void testDriverConnect() throws Exception {
+        new ClickHouseConnectionITHelper(driverProperties, jdbcApi).testDriverConnect();
+    }
+
+    @Test
+    public void testDataSource() throws Exception {
+        new ClickHouseConnectionITHelper(driverProperties, jdbcApi).testDataSource();
+    }
+
+    @Test
+    public void testDataSourceWithUser() throws Exception {
+        new ClickHouseConnectionITHelper(driverProperties, jdbcApi).testDataSourceWithUser();
+    }
+
+    @Test
+    public void testPreparedStatementExecuteUpdate() throws Exception {
+        new ClickHouseStatementITHelper(driverProperties, jdbcApi).testPreparedStatementExecuteUpdate();
+    }
+
+    @Test
+    public void testPreparedStatementExecuteBatch() throws Exception {
+        new ClickHouseStatementITHelper(driverProperties, jdbcApi).testPreparedStatementExecuteBatch();
+    }
+
+    @Test
+    public void testStatementExecuteBatch() throws Exception {
+        new ClickHouseStatementITHelper(driverProperties, jdbcApi).testStatementExecuteBatch();
+    }
+
+    @Test
+    public void testPreparedStatementExecuteLargeUpdate() throws Exception {
+        new ClickHouseStatementITHelper(driverProperties, jdbcApi).testPreparedStatementExecuteLargeUpdate();
+    }
+
+    @Test
+    public void testStatementExecuteLargeUpdate() throws Exception {
+        new ClickHouseStatementITHelper(driverProperties, jdbcApi).testStatementExecuteLargeUpdate();
+    }
+
+    @Test
+    public void testStreamBasedPreparedStatement() throws Exception {
+        new ClickHouseStatementITHelper(driverProperties, jdbcApi).testStreamBasedPreparedStatement();
+    }
 }
