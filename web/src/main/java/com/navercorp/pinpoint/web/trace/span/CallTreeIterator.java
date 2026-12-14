@@ -17,6 +17,7 @@
 package com.navercorp.pinpoint.web.trace.span;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Iterator;
 import java.util.List;
 
@@ -209,19 +210,20 @@ public class CallTreeIterator implements Iterator<CallTreeNode> {
             return 0;
         }
 
-        ranges.sort((range1, range2) -> Long.compare(range1.startTimeNanos, range2.startTimeNanos));
+        ranges.sort(TimeRange.START_TIME_ORDER);
 
+        final TimeRange first = ranges.get(0);
         long totalElapsed = 0;
-        long startTimeNanos = ranges.get(0).startTimeNanos;
-        long endTimeNanos = ranges.get(0).endTimeNanos;
+        long startTimeNanos = first.startTimeNanos();
+        long endTimeNanos = first.endTimeNanos();
         for (int i = 1; i < ranges.size(); i++) {
             final TimeRange range = ranges.get(i);
-            if (range.startTimeNanos <= endTimeNanos) {
-                endTimeNanos = Math.max(endTimeNanos, range.endTimeNanos);
+            if (range.startTimeNanos() <= endTimeNanos) {
+                endTimeNanos = Math.max(endTimeNanos, range.endTimeNanos());
             } else {
                 totalElapsed += endTimeNanos - startTimeNanos;
-                startTimeNanos = range.startTimeNanos;
-                endTimeNanos = range.endTimeNanos;
+                startTimeNanos = range.startTimeNanos();
+                endTimeNanos = range.endTimeNanos();
             }
         }
 
@@ -240,14 +242,8 @@ public class CallTreeIterator implements Iterator<CallTreeNode> {
         return align.getElapsedNanos();
     }
 
-    private static class TimeRange {
-        private final long startTimeNanos;
-        private final long endTimeNanos;
-
-        private TimeRange(long startTimeNanos, long endTimeNanos) {
-            this.startTimeNanos = startTimeNanos;
-            this.endTimeNanos = endTimeNanos;
-        }
+    private record TimeRange(long startTimeNanos, long endTimeNanos) {
+        private static final Comparator<TimeRange> START_TIME_ORDER = Comparator.comparingLong(TimeRange::startTimeNanos);
     }
 
     @Override
