@@ -26,13 +26,11 @@ public final class CallerUtils {
     }
 
     public static final long DEFAULT_SKIP_FRAME = 1;
-    public static final Function<Stream<StackWalker.StackFrame>, StackWalker.StackFrame> DEFAULT_CALLER_METHOD_NAME = new StackFrameFunction(DEFAULT_SKIP_FRAME);
 
     private static final StackWalker WALKER = StackWalker.getInstance();
     public static String getCallerMethodName() {
-        // log4j
-        // StackLocatorUtil.getStackTraceElement(1).getMethodName();
-        StackWalker.StackFrame stackFrame = WALKER.walk(DEFAULT_CALLER_METHOD_NAME);
+        StackFrameFunction function = new StackFrameFunction(1);
+        StackWalker.StackFrame stackFrame = WALKER.walk(function);
         return defaultMethodName(stackFrame);
     }
 
