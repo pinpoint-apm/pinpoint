@@ -28,8 +28,9 @@ public final class CallerUtils {
     public static final long DEFAULT_SKIP_FRAME = 1;
 
     private static final StackWalker WALKER = StackWalker.getInstance();
+
     public static String getCallerMethodName() {
-        StackFrameFunction function = new StackFrameFunction(1);
+        StackFrameFunction function = new StackFrameFunction(DEFAULT_SKIP_FRAME);
         StackWalker.StackFrame stackFrame = WALKER.walk(function);
         return defaultMethodName(stackFrame);
     }
