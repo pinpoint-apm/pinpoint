@@ -43,9 +43,14 @@ export const DatePicker = ({
   const now = toZonedTime(Date.now(), timeZone);
   const min = minDate || subMonths(now, 1);
   const max = maxDate || addDays(now, 1);
+  // 콜백 ref는 참조가 바뀌면 매 렌더 null로 다시 호출되므로 고정하고, onUnmount는 최신 참조를 ref로 읽는다.
+  const onUnmountRef = React.useRef(onUnmount);
+  React.useEffect(() => {
+    onUnmountRef.current = onUnmount;
+  });
   const datePickerRef = React.useCallback((ref: ReactDatePicker) => {
     if (!ref) {
-      onUnmount?.();
+      onUnmountRef.current?.();
     }
   }, []);
   const to = getZonedCalendarDate(endDate, timeZone) || null;

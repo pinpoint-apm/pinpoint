@@ -15,7 +15,7 @@ export const ChartTypeButtons = () => {
     if (configuration && !configuration?.showHeatmap) {
       setChartType('scatter');
     }
-  }, [configuration]);
+  }, [configuration, setChartType]);
 
   if (configuration && !configuration?.showHeatmap) {
     return null;

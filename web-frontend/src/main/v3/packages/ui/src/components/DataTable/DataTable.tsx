@@ -75,8 +75,12 @@ export function DataTable<TData, TValue>({
   });
   const resizableMaxHeight = useHeightToBottom({ ref: containerRef, disabled: !autoResize });
 
-  React.useEffect(() => {
+  // rowSelectionInfo는 기본값({})이 렌더마다 새 객체라 effect event로 읽는다. data가 바뀔 때만 다시 맞춘다.
+  const resetRowSelection = React.useEffectEvent(() => {
     setRowSelection(rowSelectionInfo);
+  });
+  React.useEffect(() => {
+    resetRowSelection();
   }, [data]);
 
   useUpdateEffect(() => {
@@ -101,7 +105,7 @@ export function DataTable<TData, TValue>({
         setGlobalFilter(query);
       }
     }
-  }, [rowFilterInfo]);
+  }, [rowFilterInfo, table]);
 
   return (
     <div

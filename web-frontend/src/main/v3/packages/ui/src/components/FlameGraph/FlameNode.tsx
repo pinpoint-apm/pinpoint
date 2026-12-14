@@ -62,7 +62,7 @@ const FlameNodeComponent = <T,>({
           : Math.max(x + width - scrollLeft - config?.padding?.text - config?.padding?.text, 0),
         svgRef,
       ),
-    [name, width, svgRef, scrollLeft],
+    [name, width, svgRef, scrollLeft, x, isFullyVisible, config?.padding?.text],
   );
 
   const [isHover, setHover] = React.useState(false);

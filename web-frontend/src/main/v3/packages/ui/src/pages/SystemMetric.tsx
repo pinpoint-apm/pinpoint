@@ -44,7 +44,7 @@ export const SystemMetricPage = () => {
         )}`,
       );
     }) as DatetimePickerChangeHandler,
-    [hostGroupName, hostName, serviceName],
+    [hostGroupName, hostName, navigate, serviceName],
   );
 
   return (

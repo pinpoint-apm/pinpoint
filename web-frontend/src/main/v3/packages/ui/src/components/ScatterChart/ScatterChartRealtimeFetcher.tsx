@@ -89,21 +89,32 @@ export const ScatterChartRealtimeFetcher = ({
     });
   }, [node?.applicationName]);
 
-  React.useEffect(() => {
+  // 응답이 바뀔 때만 그린다. isLoading/agentId/sc 는 그 시점의 값만 읽는다.
+  const renderBackfillData = React.useEffectEvent(() => {
     if (!isLoading && data) {
       const scatterData = getScatterData(data);
       sc?.render(scatterData.curr?.[agentId] || []);
     }
-  }, [data]);
+  });
 
   React.useEffect(() => {
+    renderBackfillData();
+  }, [data]);
+
+  const renderRealtimeData = React.useEffectEvent(() => {
     if (!isRealtimeLoading && realtimeData) {
       const scatterData = getScatterData(realtimeData);
       sc?.render(scatterData.curr?.[agentId] || []);
     }
-  }, [realtimeData]);
+  });
 
   React.useEffect(() => {
+    renderRealtimeData();
+  }, [realtimeData]);
+
+  // 실시간 차트를 다시 시작하고 조회 파라미터를 맞춘다. from/to 는 시계를 따라 계속 바뀌므로
+  // 트리거로 쓰지 않고(요청 폭주 방지), 마운트·축·대상이 바뀐 시점의 값만 읽는다.
+  const restartRealtime = React.useEffectEvent(() => {
     if (sc && isScatterMounted) {
       const { width, height } = sc.getChartSize();
 
@@ -136,6 +147,10 @@ export const ScatterChartRealtimeFetcher = ({
         timestamp,
       }));
     }
+  });
+
+  React.useEffect(() => {
+    restartRealtime();
   }, [isScatterMounted, x, y, currentNode]);
 
   const handleApplyAxisSetting = ({ yMin, yMax }: { yMin: number; yMax: number }) => {

@@ -311,12 +311,13 @@ export const MetricDefinitionFormFetcher = ({
     chartType,
     // unit,
     title,
+    setUserMetricConfig,
   ]);
 
   React.useEffect(() => {
     metricDefinitionForm.trigger('fieldNameList');
     metricDefinitionForm.trigger('tagGroupList');
-  }, [primaryForFieldAndTagRelation]);
+  }, [primaryForFieldAndTagRelation, metricDefinitionForm]);
 
   const chartItem = {
     bar: {

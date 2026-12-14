@@ -23,7 +23,7 @@ export const TransactionListFetcher = ({ params, ...props }: TransactionListFetc
         };
       });
     }
-  }, [data]);
+  }, [data, setTransactionListDataAtom]);
 
   return <TransactionListTable data={transactionListData?.metadata} {...props} />;
 };

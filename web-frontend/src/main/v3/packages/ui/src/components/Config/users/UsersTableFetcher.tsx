@@ -32,12 +32,15 @@ export const UsersTableFetcher = () => {
     throwOnError: true,
   });
 
-  const onSuccess = React.useCallback((message: string) => {
-    toast.success(message, {
-      autoClose: 2000,
-    });
-    refetch();
-  }, []);
+  const onSuccess = React.useCallback(
+    (message: string) => {
+      toast.success(message, {
+        autoClose: 2000,
+      });
+      refetch();
+    },
+    [refetch, toast],
+  );
 
   const { mutate: postMutate } = usePostConfigUser({
     onSuccess: () => onSuccess(t('COMMON.CREATE_SUCCESS')),

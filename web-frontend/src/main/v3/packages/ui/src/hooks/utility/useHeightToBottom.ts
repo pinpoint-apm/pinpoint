@@ -36,6 +36,7 @@ export const useHeightToBottom = ({
         window.removeEventListener('resize', throttledCalculateHeight);
       };
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 호출부가 넘긴 deps로 높이를 다시 잰다
   }, [ref, disabled, ...deps]);
 
   return disabled ? 0 : height - offset;

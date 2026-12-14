@@ -199,7 +199,7 @@ export const ServerMapChartsBoardFetcher = ({
     }
 
     setIsScatterDataOutdated(true);
-  }, [dateRange, scatterData]);
+  }, [chartType, dateRange, scatterData]);
 
   const getClickedMergedNodeList = ({ nodes, edges }: CurrentTarget) => {
     const nodeIds = nodes
@@ -253,7 +253,7 @@ export const ServerMapChartsBoardFetcher = ({
     }
 
     return;
-  }, [isLoading, data, currentTargetData]);
+  }, [isLoading, data]);
 
   const agentHistogramStatisticsData = React.useMemo(() => {
     if (!isLoading && data && currentServer?.agentId) {

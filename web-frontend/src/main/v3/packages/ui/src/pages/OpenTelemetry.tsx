@@ -49,7 +49,7 @@ export const OpenTelemetryPage = ({
         )}`,
       );
     }) as DatetimePickerChangeHandler,
-    [application?.applicationName, agentId, serviceName],
+    [application, navigate, agentId, serviceName],
   );
 
   return (

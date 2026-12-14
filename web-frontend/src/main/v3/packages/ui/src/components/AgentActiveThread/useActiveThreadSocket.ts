@@ -30,9 +30,15 @@ export const useActiveThreadSocket = (target?: ActiveThreadTarget) => {
   const [webSocketState, setWebSocketState] = React.useState<number>(WebSocket.CLOSED);
   const [activeThreadCounts, setActiveThreadCounts] = React.useState<AgentActiveThread.Response>();
 
+  // initWebSocket은 렌더마다 새로 만들어지는 함수다. effect event로 감싸 마운트 때 한 번만 연다
+  // (deps가 바뀌어 소켓을 다시 여는 일이 없도록 effect는 마운트 전용으로 둔다).
+  const openWebSocket = React.useEffectEvent(() => {
+    initWebSocket();
+  });
+
   React.useEffect(() => {
     isUnmountedRef.current = false;
-    initWebSocket();
+    openWebSocket();
 
     return () => {
       isUnmountedRef.current = true;

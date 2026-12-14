@@ -32,7 +32,9 @@ export const GlobalSearch = ({ services }: GlobalSearchProps) => {
   const [open, setOpen] = useAtom(globalSearchDisplayAtom);
   const [search, setSearch] = React.useState('');
 
-  React.useEffect(() => {
+  // 마운트 때 한 번만 등록한다. portalTargetElement와 open은 마운트 시점의 값을 그대로 읽는다
+  // (지금까지와 같은 동작). 그래서 등록 로직 전체를 effect event로 감싼다.
+  const subscribeShortcut = React.useEffectEvent(() => {
     if (portalTargetElement) {
       const down = (e: KeyboardEvent) => {
         if (e.key === 'k' && (e.metaKey || e.ctrlKey)) {
@@ -47,6 +49,9 @@ export const GlobalSearch = ({ services }: GlobalSearchProps) => {
     } else {
       console.warn('Please register the target element for global search portal in root html');
     }
+  });
+  React.useEffect(() => {
+    return subscribeShortcut();
   }, []);
 
   const isTransactionId = (tid: string) => {

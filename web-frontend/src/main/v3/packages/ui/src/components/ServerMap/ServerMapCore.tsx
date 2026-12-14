@@ -365,10 +365,11 @@ export const ServerMapCore = ({
   // 기다린다 — map 데이터가 그래프에 들어가는 것(`serverMapData`)은 선택보다 한 박자 늦다.
   // 접힌 group의 자식은 그래프에 노드가 없으므로 그것을 그리는 group(또는 펼친 상자)으로 옮기고,
   // 자동 merge로 묶였으면 묶음 노드로 옮긴다. 검색 목록에서 고를 때와 같은 대상이다.
-  React.useEffect(() => {
+  // data와 onFocusNode는 그 순간의 값을 읽기만 한다. 옮기는 시점은 focusNodeId와 serverMapData만 정한다.
+  const focusNodeOnGraph = React.useEffectEvent((focusNodeId: string) => {
     const cy = cyRef.current;
 
-    if (!focusNodeId || !cy) {
+    if (!cy) {
       return;
     }
 
@@ -397,6 +398,13 @@ export const ServerMapCore = ({
       cy.center(target);
       onFocusNode?.();
     }
+  });
+  React.useEffect(() => {
+    if (!focusNodeId) {
+      return;
+    }
+
+    focusNodeOnGraph(focusNodeId);
   }, [focusNodeId, serverMapData]);
 
   // 기준 application이 바뀌면 다른 map이다. 이전 map에서 펼친 상태를 이어 가지 않는다.
