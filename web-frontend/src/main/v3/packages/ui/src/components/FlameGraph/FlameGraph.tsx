@@ -144,7 +144,8 @@ export const FlameGraph = <T,>({
   React.useEffect(() => {
     if (containerRef.current) {
       const throttledCalculateHeight = throttle(() => {
-        setWidth(containerRef.current?.clientWidth || containerWidth);
+        // 마운트 시점의 containerWidth(width 초기값 0 * zoom)는 언제나 0이었다. 같은 값을 그대로 쓴다.
+        setWidth(containerRef.current?.clientWidth || 0);
       }, 200);
 
       const resizeObserver = new ResizeObserver(() => {

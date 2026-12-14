@@ -58,9 +58,8 @@ export const useAlarmV2DeepLink = ({
       const rule = rules.find((r) => String(r.id) === ruleIdParam);
       if (rule) openHistory(rule);
     }
-    // `openHistory` is a setter the page keeps, so it does not belong in the list.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchParams, view, rules]);
+    // `openHistory` is a state setter the page keeps, so listing it never reruns the effect.
+  }, [searchParams, view, rules, openHistory]);
 
   return {
     view,

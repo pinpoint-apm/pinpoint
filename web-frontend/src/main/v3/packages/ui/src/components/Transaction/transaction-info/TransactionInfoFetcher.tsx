@@ -60,7 +60,9 @@ export const TransactionInfoFetcher = ({ disableHeader }: TransactionInfoFetcher
     setSteppedInSpanId('');
   }, [data?.transactionId, data?.spanId, setSteppedInSpanId]);
 
-  React.useEffect(() => {
+  // application·serviceName·transactionInfo는 렌더마다 새 값이라 effect event로 읽는다.
+  // 트리거는 data와 application 이름/타입 그대로다.
+  const syncTransactionInfo = React.useEffectEvent(() => {
     setTransactionInfo(data);
     // transaction 검색으로 들어온 경우 redirect
     if (data && data.spanId === -1 && !application) {
@@ -80,6 +82,9 @@ export const TransactionInfoFetcher = ({ disableHeader }: TransactionInfoFetcher
         replace: true,
       });
     }
+  });
+  React.useEffect(() => {
+    syncTransactionInfo();
   }, [data, application?.applicationName, application?.serviceType]);
 
   if (!data) {

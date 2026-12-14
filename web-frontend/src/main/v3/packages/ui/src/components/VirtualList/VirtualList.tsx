@@ -46,8 +46,12 @@ export const VirtualList = <T,>({
     return filterKeyword ? fuzzySearch.search(filterKeyword).map(({ item }) => item) : list;
   }, [filterKeyword, fuzzySearch, list]);
 
+  // getFilteredList는 호출부가 렌더마다 새로 넘기므로 effect event로 부른다. 걸러진 목록이 바뀔 때만 알린다.
+  const notifyFilteredList = React.useEffectEvent((items: T[]) => {
+    getFilteredList?.(items);
+  });
   React.useEffect(() => {
-    getFilteredList?.(filteredList || []);
+    notifyFilteredList(filteredList || []);
   }, [filteredList]);
 
   React.useEffect(() => {

@@ -57,20 +57,24 @@ export const ScatterOrHeatmapFullScreenPage = () => {
     ? { title: 'Servicemap', path: getServiceMapPath(serviceName, application) }
     : { title: 'Servermap', path: getServerMapPath(application) };
 
+  // application은 렌더마다 새 객체라(실시간이면 2초마다) 경로에 쓰이는 이름/타입만 꺼내 deps로 쓴다.
+  const applicationName = application?.applicationName;
+  const applicationServiceType = application?.serviceType;
   const handleChangeDateRagePicker = React.useCallback(
     (({ formattedDates, isRealtime }) => {
+      const targetApplication = { applicationName, serviceType: applicationServiceType };
       if (isRealtime) {
         navigate(
           type === 'scatter'
-            ? getScatterFullScreenRealtimePath(application!, undefined, serviceName)
-            : getHeatmapFullScreenRealtimePath(application!, undefined, serviceName),
+            ? getScatterFullScreenRealtimePath(targetApplication, undefined, serviceName)
+            : getHeatmapFullScreenRealtimePath(targetApplication, undefined, serviceName),
         );
       } else {
         navigate(
           `${
             type === 'scatter'
-              ? getScatterFullScreenPath(application!, undefined, serviceName)
-              : getHeatmapFullScreenPath(application!, undefined, serviceName)
+              ? getScatterFullScreenPath(targetApplication, undefined, serviceName)
+              : getHeatmapFullScreenPath(targetApplication, undefined, serviceName)
           }?${convertParamsToQueryString({
             ...formattedDates,
           })}`,
@@ -86,7 +90,7 @@ export const ScatterOrHeatmapFullScreenPage = () => {
       //   );
       // }
     }) as DatetimePickerChangeHandler,
-    [application?.applicationName, agentId, serviceName],
+    [applicationName, applicationServiceType, serviceName, type, navigate],
   );
 
   return (

@@ -4,7 +4,7 @@ import { TFunction } from 'i18next';
 import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { AlarmV2Rule, AlarmV2Channel } from '@pinpoint-fe/ui/src/constants/types';
+import { AlarmV2Rule, AlarmV2Channel, AlarmV2Catalog } from '@pinpoint-fe/ui/src/constants/types';
 import {
   Form,
   FormControl,
@@ -481,12 +481,15 @@ export const AlarmV2RuleForm = ({
     }
   }, [dataSourceCategory, dataSources, watchDataSource, isDataSourceLocked, form]);
 
+  // The callback is recreated by every parent render; the value is what should trigger it.
+  const notifyDataSourceChange = React.useEffectEvent((dataSource: string) => {
+    onDataSourceChange?.(dataSource);
+  });
   React.useEffect(() => {
     if (watchDataSource) {
-      onDataSourceChange?.(watchDataSource);
+      notifyDataSourceChange(watchDataSource);
     }
-    // The callback is recreated by every parent render; the value is what should trigger it.
-  }, [watchDataSource]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [watchDataSource]);
   const { data: metricsData, isError: isMetricsError } = useAlarmV2MetricsQuery(watchDataSource);
 
   // A new rule opens with a data source already chosen, the way it did when the list was
@@ -571,49 +574,55 @@ export const AlarmV2RuleForm = ({
   });
   const canAddFilter = filterFields.length < MAX_FILTER_COUNT && availableFilterKeys.length > 0;
 
+  // t and toast are read through an effect event: useReactToastifyToast builds a fresh object
+  // every render, so depending on it would rerun the effect on each one and fire the warning
+  // over and over. The catalog is what should trigger it.
+  const syncConditionsWithMetrics = React.useEffectEvent(
+    (metricsData: AlarmV2Catalog.MetricDefinition[]) => {
+      const validMetrics = new Set(metricsData.map((m) => m.value));
+
+      const hasInvalid = (cond: AlarmV2Rule.AlarmCondition): boolean => {
+        if (cond.type === AlarmV2Rule.ConditionType.LEAF) {
+          return !validMetrics.has(cond.metric ?? '');
+        }
+        return (cond.criteria ?? []).some(hasInvalid);
+      };
+
+      if (hasInvalid(form.getValues('conditions'))) {
+        // Conditions the form filled in or that belong to another data source are replaced
+        // quietly. A metric the catalog no longer reports on the saved data source is a
+        // condition the user saved and is about to lose, so say so rather than dropping the
+        // tree behind their back.
+        const savedMetrics =
+          data?.conditions && watchDataSource === data.dataSource
+            ? new Set(conditionMetrics(data.conditions))
+            : new Set<string>();
+        const droppedMetrics = conditionMetrics(form.getValues('conditions')).filter(
+          (metric) => !validMetrics.has(metric) && savedMetrics.has(metric),
+        );
+        if (droppedMetrics.length) {
+          toast.warning(
+            t('CONFIGURATION.ALARM_V2.CONDITION_RESET_UNSUPPORTED_METRIC', {
+              metrics: droppedMetrics.join(', '),
+            }),
+          );
+        }
+        form.setValue('conditions', makeDefaultLeaf(metricsData[0]));
+        return;
+      }
+
+      const conditions = form.getValues('conditions');
+      const normalizedConditions = normalizeConditionAggregations(conditions, metricsData);
+      if (JSON.stringify(normalizedConditions) !== JSON.stringify(conditions)) {
+        form.setValue('conditions', normalizedConditions, { shouldValidate: true });
+      }
+    },
+  );
+
   React.useEffect(() => {
     if (!metricsData?.length) return;
-    const validMetrics = new Set(metricsData.map((m) => m.value));
-
-    const hasInvalid = (cond: AlarmV2Rule.AlarmCondition): boolean => {
-      if (cond.type === AlarmV2Rule.ConditionType.LEAF) {
-        return !validMetrics.has(cond.metric ?? '');
-      }
-      return (cond.criteria ?? []).some(hasInvalid);
-    };
-
-    if (hasInvalid(form.getValues('conditions'))) {
-      // Conditions the form filled in or that belong to another data source are replaced
-      // quietly. A metric the catalog no longer reports on the saved data source is a
-      // condition the user saved and is about to lose, so say so rather than dropping the
-      // tree behind their back.
-      const savedMetrics =
-        data?.conditions && watchDataSource === data.dataSource
-          ? new Set(conditionMetrics(data.conditions))
-          : new Set<string>();
-      const droppedMetrics = conditionMetrics(form.getValues('conditions')).filter(
-        (metric) => !validMetrics.has(metric) && savedMetrics.has(metric),
-      );
-      if (droppedMetrics.length) {
-        toast.warning(
-          t('CONFIGURATION.ALARM_V2.CONDITION_RESET_UNSUPPORTED_METRIC', {
-            metrics: droppedMetrics.join(', '),
-          }),
-        );
-      }
-      form.setValue('conditions', makeDefaultLeaf(metricsData[0]));
-      return;
-    }
-
-    const conditions = form.getValues('conditions');
-    const normalizedConditions = normalizeConditionAggregations(conditions, metricsData);
-    if (JSON.stringify(normalizedConditions) !== JSON.stringify(conditions)) {
-      form.setValue('conditions', normalizedConditions, { shouldValidate: true });
-    }
-    // t and toast are left out on purpose: useReactToastifyToast builds a fresh object every
-    // render, so depending on it would rerun this effect on each one and fire the warning
-    // over and over. The catalog is what should trigger it.
-  }, [metricsData, form]); // eslint-disable-line react-hooks/exhaustive-deps
+    syncConditionsWithMetrics(metricsData);
+  }, [metricsData]);
 
   React.useEffect(() => {
     if (!currentDataSource) return;

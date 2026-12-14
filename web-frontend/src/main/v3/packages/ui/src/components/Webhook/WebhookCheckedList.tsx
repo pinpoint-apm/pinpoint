@@ -33,8 +33,12 @@ export const WebhookCheckedList = ({
     setCheckedWebhook(used || []);
   }, [usedWebhookList]);
 
+  // onCheckedChange는 호출부가 렌더마다 새로 넘기므로 effect event로 부른다. 체크 목록이 바뀔 때만 알린다.
+  const notifyCheckedChange = React.useEffectEvent((checked: string[]) => {
+    onCheckedChange?.(checked);
+  });
   React.useEffect(() => {
-    onCheckedChange?.(checkedWebhook);
+    notifyCheckedChange(checkedWebhook);
   }, [checkedWebhook]);
 
   return (

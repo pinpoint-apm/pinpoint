@@ -33,7 +33,7 @@ export const AgentManagementFetcher = ({
     toast.success(t('COMMON.REMOVE_SUCCESS'), {
       autoClose: 2000,
     });
-  }, []);
+  }, [t, toast]);
 
   const { mutate: deleteApplication } = useDeleteApplication({
     onSuccess: () => {
@@ -57,14 +57,18 @@ export const AgentManagementFetcher = ({
     });
   }
 
-  function handleRemoveAgent(removeAgent?: AgentManagementList.Instance, password: string = '') {
-    deleteAgent({
-      applicationName: removeAgent?.applicationName || '',
-      serviceTypeName: removeAgent?.serviceTypeName,
-      agentId: removeAgent?.agentId || '',
-      password,
-    });
-  }
+  // AgentManagementTable의 columns useMemo가 이 함수에 의존하므로 참조를 고정한다.
+  const handleRemoveAgent = React.useCallback(
+    (removeAgent?: AgentManagementList.Instance, password: string = '') => {
+      deleteAgent({
+        applicationName: removeAgent?.applicationName || '',
+        serviceTypeName: removeAgent?.serviceTypeName,
+        agentId: removeAgent?.agentId || '',
+        password,
+      });
+    },
+    [deleteAgent],
+  );
 
   return (
     <div className="flex flex-col gap-2">

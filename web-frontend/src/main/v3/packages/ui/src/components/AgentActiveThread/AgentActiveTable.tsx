@@ -45,6 +45,9 @@ export const AgentActiveTable = ({
   const requestService = useRequestService();
   const application = targetApplication ?? pathApplication;
   const serviceName = targetServiceName ?? requestService;
+  // application은 렌더마다 새 객체일 수 있어 경로에 쓰이는 이름/타입만 꺼내 columns를 다시 만든다.
+  const applicationName = application?.applicationName;
+  const applicationServiceType = application?.serviceType;
   const focusRowId = React.useMemo(() => {
     return data.findIndex((d) => d.server === clickedActiveThread);
   }, [data, clickedActiveThread]);
@@ -77,9 +80,12 @@ export const AgentActiveTable = ({
                   className="text-muted-foreground p-0 w-4 h-4 mr-1.5"
                   variant="ghost"
                   onClick={() => {
-                    window.open(
-                      `${BASE_PATH}${getThreadDumpPath(application, undefined, serviceName)}?agentId=${value}`,
+                    const threadDumpPath = getThreadDumpPath(
+                      { applicationName, serviceType: applicationServiceType },
+                      undefined,
+                      serviceName,
                     );
+                    window.open(`${BASE_PATH}${threadDumpPath}?agentId=${value}`);
                   }}
                 >
                   <RxExternalLink />
@@ -186,7 +192,7 @@ export const AgentActiveTable = ({
         },
       },
     ],
-    [application?.applicationName, application?.serviceType, serviceName],
+    [applicationName, applicationServiceType, serviceName],
   );
 
   return (

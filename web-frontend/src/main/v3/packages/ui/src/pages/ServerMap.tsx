@@ -124,6 +124,16 @@ export const ServerMapPage = ({
   const { t } = useTranslation();
   // 기준 application이 필요 없는 map은 고를 대상이 없으므로 곧바로 그린다.
   const showMap = !requiresApplication || !!application;
+
+  // 경로가 바뀔 때만 돈다(effect에서만 부른다).
+  const initPage = React.useEffectEvent(() => {
+    setServerMapCurrentTarget(undefined);
+    // 옮겨 보여주지 못한 채 남은 요청(그 노드가 끝내 그려지지 않음)이 다른 map에서 실행되지 않도록.
+    // 이 effect는 아래 선택(`useSelectPathApplication`)보다 앞이라, 같은 commit에서 세운 요청은
+    // 지우지 않는다.
+    setServerMapFocusNodeId(undefined);
+    setShowFilter(false);
+  });
   React.useEffect(() => {
     initPage();
   }, [pathname]);
@@ -137,42 +147,47 @@ export const ServerMapPage = ({
       setServerMapCurrentTarget(undefined);
       setServerMapFocusNodeId(undefined);
     };
-  }, []);
+  }, [setServerMapCurrentTarget, setServerMapFocusNodeId]);
 
   /**
    * 처음 들어왔을 때의 선택. 기준 application이 있는 map(DEFAULT)은 그 노드, 없는 map(비DEFAULT
    * servicemap)이나 map에 그 노드가 없으면 아무것도 고르지 않는다(우측 패널은 노드를 고르라는 안내).
    */
-  const getBaseNodeTarget = (mapData: typeof serverMapData): CurrentTarget | undefined => {
-    // 기준 application이 없는 map의 경로에 실린 application은 아직 지우기 전일 뿐 기준이 아니다. 여기서
-    // 고르면 경로를 지울 때 선택이 풀렸다가 다시 서며 화면이 흔들린다(→ `useSelectPathApplication`).
-    if (!requiresApplication) {
-      return undefined;
-    }
+  const getBaseNodeTarget = React.useCallback(
+    (mapData: typeof serverMapData): CurrentTarget | undefined => {
+      // 기준 application이 없는 map의 경로에 실린 application은 아직 지우기 전일 뿐 기준이 아니다. 여기서
+      // 고르면 경로를 지울 때 선택이 풀렸다가 다시 서며 화면이 흔들린다(→ `useSelectPathApplication`).
+      if (!requiresApplication) {
+        return undefined;
+      }
 
-    // key 형식이 map API마다 다르므로(servermap 2단, servicemap 3단) 형식에 무관한 매처를 쓴다.
-    const applicationInfo = findNodeOfApplication(
-      mapData?.applicationMapData?.nodeDataArray as GetServerMap.NodeData[] | undefined,
-      application,
-    );
+      // key 형식이 map API마다 다르므로(servermap 2단, servicemap 3단) 형식에 무관한 매처를 쓴다.
+      const applicationInfo = findNodeOfApplication(
+        mapData?.applicationMapData?.nodeDataArray as GetServerMap.NodeData[] | undefined,
+        application,
+      );
 
-    // 숨긴 기준 노드는 고르지 않는다. map은 숨긴 노드가 선택되면 선택을 푸는데(`useClearHiddenTarget`),
-    // 여기서 다시 고르면 map이 다시 올 때마다 골랐다 풀기를 되풀이하고, 그 사이 우측 패널이 숨긴 노드를
-    // 조회한다.
-    if (!applicationInfo || isNodeHidden(nodeFilter, applicationInfo.key)) {
-      return undefined;
-    }
+      // 숨긴 기준 노드는 고르지 않는다. map은 숨긴 노드가 선택되면 선택을 푸는데(`useClearHiddenTarget`),
+      // 여기서 다시 고르면 map이 다시 올 때마다 골랐다 풀기를 되풀이하고, 그 사이 우측 패널이 숨긴 노드를
+      // 조회한다.
+      if (!applicationInfo || isNodeHidden(nodeFilter, applicationInfo.key)) {
+        return undefined;
+      }
 
-    const { applicationName, serviceType } = applicationInfo;
-    return {
-      applicationName,
-      serviceType,
-      imgPath: getServerImagePath({ applicationName, serviceType }),
-      type: 'node',
-    };
-  };
+      const { applicationName, serviceType } = applicationInfo;
+      return {
+        applicationName,
+        serviceType,
+        imgPath: getServerImagePath({ applicationName, serviceType }),
+        type: 'node',
+      };
+    },
+    [application, nodeFilter, requiresApplication],
+  );
 
-  React.useEffect(() => {
+  // 새 map이 올 때마다(serverMapData) 그 순간의 선택과 기준 노드를 읽어 정한다. 선택이 바뀌는 것만으로는
+  // 다시 돌지 않는다(돌면 고른 노드를 다시 써넣는 일을 반복한다).
+  const syncTargetWithServerMapData = React.useEffectEvent(() => {
     setShowFilter(false);
 
     if (
@@ -217,6 +232,9 @@ export const ServerMapPage = ({
     } else {
       setServerMapCurrentTarget(undefined);
     }
+  });
+  React.useEffect(() => {
+    syncTargetWithServerMapData();
   }, [serverMapData]);
 
   // 기준 application이 필요 없는 map의 경로에 실려 들어온 application(알람의 View Details 링크 등)을
@@ -266,29 +284,22 @@ export const ServerMapPage = ({
       }
     }) as DatetimePickerChangeHandler,
     [
-      application?.applicationName,
-      application?.serviceType,
+      application,
+      getBaseNodeTarget,
+      navigate,
       queryOption,
       getPagePath,
       getRealtimePagePath,
       requiresApplication,
-      selectedNodeApplication?.applicationName,
-      selectedNodeApplication?.serviceType,
+      selectedNodeApplication,
       carrySelectedNode,
       searchParameters.from,
       searchParameters.to,
       serverMapData,
+      setCurrentServer,
+      setServerMapCurrentTarget,
     ],
   );
-
-  const initPage = () => {
-    setServerMapCurrentTarget(undefined);
-    // 옮겨 보여주지 못한 채 남은 요청(그 노드가 끝내 그려지지 않음)이 다른 map에서 실행되지 않도록.
-    // 이 effect는 아래 선택(`useSelectPathApplication`)보다 앞이라, 같은 commit에서 세운 요청은
-    // 지우지 않는다.
-    setServerMapFocusNodeId(undefined);
-    setShowFilter(false);
-  };
 
   // FilterWizard
   // filteredMap은 새 탭으로 열리므로, servicemap에서 열었다면 그 service를 경로에 실어야 한다.

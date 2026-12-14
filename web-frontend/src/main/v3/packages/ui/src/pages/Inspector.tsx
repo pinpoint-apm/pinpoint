@@ -52,7 +52,7 @@ export const InspectorPage = ({
         })}`,
       );
     }) as DatetimePickerChangeHandler,
-    [application?.applicationName, agentId, serviceName],
+    [application, navigate, agentId, version, serviceName],
   );
 
   return (

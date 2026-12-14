@@ -170,11 +170,14 @@ export const ApplicationCombinedListForCommon = ({
     }
   };
 
-  React.useEffect(() => {
-    if (isOpen) return;
+  // dismiss는 렌더마다 새로 만들어지므로 effect event로 읽는다. 닫힘(isOpen)만 effect를 깨운다.
+  const dismissFavoriteToasts = React.useEffectEvent(() => {
     favoriteToastIdsRef.current.forEach((id) => dismiss(id));
     favoriteToastIdsRef.current = [];
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- dismiss는 렌더마다 새로 만들어지지만 동작은 같다
+  });
+  React.useEffect(() => {
+    if (isOpen) return;
+    dismissFavoriteToasts();
   }, [isOpen]);
 
   // isOpen이 변경되면 focusInfo를 초기화
@@ -200,7 +203,8 @@ export const ApplicationCombinedListForCommon = ({
     setFocusInfo({ id: 'applicationList', index: 0 });
   }, [showFavoriteList]);
 
-  React.useEffect(() => {
+  // filterKeyword와 filteredLists는 effect event로 읽는다. 트리거는 favoriteList 변경 하나로 유지한다.
+  const resetFocusOnFilterKeywordChange = React.useEffectEvent(() => {
     // filterKeyword가 변경되었을 경우 focusInfo를 초기화
     if (prevFilterKeywordRef.current !== filterKeyword) {
       setIsMouseMove(false);
@@ -212,6 +216,9 @@ export const ApplicationCombinedListForCommon = ({
       prevFilterKeywordRef.current = filterKeyword;
       return;
     }
+  });
+  React.useEffect(() => {
+    resetFocusOnFilterKeywordChange();
     // filterKeyword가 변경되고 -> filteredLists가 변경되기 때문에 dependency array에 filteredLists?.favoriteList를 넣어줘야 함
   }, [filteredLists?.favoriteList]);
 

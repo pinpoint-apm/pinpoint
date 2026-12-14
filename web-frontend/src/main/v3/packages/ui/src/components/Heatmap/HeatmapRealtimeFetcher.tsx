@@ -95,6 +95,8 @@ export const HeatmapRealtimeFetcher = ({
     serviceName,
   });
   const { data, isLoading } = useGetHeatmapAppData(request.parameters, request.serviceName);
+  const realtimeFrom = realtimeDateRange.from.getTime();
+  const realtimeTo = realtimeDateRange.to.getTime();
 
   React.useEffect(() => {
     setRequest({
@@ -102,10 +104,10 @@ export const HeatmapRealtimeFetcher = ({
         applicationName: nodeData?.applicationName,
         serviceTypeName: nodeData?.serviceType,
         from:
-          !!lastToTimestamp?.current && lastToTimestamp?.current < realtimeDateRange.from.getTime()
+          !!lastToTimestamp?.current && lastToTimestamp?.current < realtimeFrom
             ? toBasicISOString(new Date(lastToTimestamp?.current))
-            : toBasicISOString(realtimeDateRange.from),
-        to: toBasicISOString(realtimeDateRange.to),
+            : toBasicISOString(new Date(realtimeFrom)),
+        to: toBasicISOString(new Date(realtimeTo)),
         minElapsedTime: Number(setting?.yMin) || DefaultAxisY[0],
         maxElapsedTime: Number(setting?.yMax) || DefaultAxisY[1],
         agentId: agentId,
@@ -113,8 +115,8 @@ export const HeatmapRealtimeFetcher = ({
       serviceName,
     });
   }, [
-    realtimeDateRange.from.getTime(),
-    realtimeDateRange.to.getTime(),
+    realtimeFrom,
+    realtimeTo,
     setting?.yMin,
     setting?.yMax,
     nodeData?.applicationName,

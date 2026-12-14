@@ -57,18 +57,29 @@ export const ScatterChartStatic = ({
   const [x, setX] = React.useState<[number, number]>([range[0], range[1]]);
   const [y, setY] = useStoragedAxisY();
   const isScatterMounted = scatterRef?.current?.isMounted();
+  const [rangeFrom, rangeTo] = range;
 
   React.useEffect(() => {
     if (isScatterMounted) {
       scatterRef?.current?.clear();
 
-      setX([range[0], range[1]]);
+      setX([rangeFrom, rangeTo]);
     }
-  }, [isScatterMounted, range[0], range[1]]);
+  }, [isScatterMounted, rangeFrom, rangeTo]);
+
+  const renderSelectedServerData = React.useCallback(() => {
+    scatterRef?.current?.clear();
+    scatterRef?.current?.render(data || []);
+  }, [data]);
+
+  // data 는 건수(data.length)가 바뀔 때만 다시 그린다. 그 시점의 data 를 읽기 위해 effect event 로 둔다.
+  const renderSelectedServerDataOnChange = React.useEffectEvent(() => {
+    renderSelectedServerData();
+  });
 
   React.useEffect(() => {
     if (selectedAgentId && isScatterMounted) {
-      renderSelectedServerData();
+      renderSelectedServerDataOnChange();
     }
   }, [selectedAgentId, isScatterMounted, data.length]);
 
@@ -76,12 +87,7 @@ export const ScatterChartStatic = ({
     if (selectedAgentId) {
       renderSelectedServerData();
     }
-  }, [selectedAgentId, data]);
-
-  const renderSelectedServerData = () => {
-    scatterRef?.current?.clear();
-    scatterRef?.current?.render(data || []);
-  };
+  }, [selectedAgentId, renderSelectedServerData]);
 
   const handleApplyAxisSetting = ({ yMin, yMax }: { yMin: number; yMax: number }) => {
     setY([yMin, yMax]);

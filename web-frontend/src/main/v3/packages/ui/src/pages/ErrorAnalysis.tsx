@@ -84,7 +84,7 @@ export const ErrorAnalysisPage = ({
         )}`,
       );
     }) as DatetimePickerChangeHandler,
-    [application?.applicationName, agentId, groupBy, serviceName],
+    [application, navigate, agentId, groupBy, serviceName],
   );
 
   return (

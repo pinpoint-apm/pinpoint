@@ -85,16 +85,16 @@ export const useGetScatterRealtimeData = (
     setRequestServiceName(serviceName);
   }, [application.applicationName, application.serviceType, from, to, serviceName]);
 
+  // 응답이 덜 왔으면(complete=false) 받은 구간 직전부터 이어서 조회한다.
+  // data가 있으면 isLoading은 항상 false라(React Query v5) data만 보면 된다.
   React.useEffect(() => {
-    if (!isLoading && data) {
-      if (!data?.complete) {
-        setQueryParams((prev) => ({
-          ...prev,
-          to: data.resultFrom - 1,
-        }));
-      }
+    if (data && !data.complete) {
+      setQueryParams((prev) => ({
+        ...prev,
+        to: data.resultFrom - 1,
+      }));
     }
-  }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [data]);
 
   return { data, isLoading, setQueryParams };
 };

@@ -58,7 +58,7 @@ export const ScatterChartFetcher = ({
       setScatterData(undefined);
       setX([from, to]);
     }
-  }, [currentNode, isScatterMounted, from, to]);
+  }, [currentNode, isScatterMounted, from, to, setScatterData]);
 
   React.useEffect(() => {
     const sc = scatterRef.current;
@@ -73,14 +73,20 @@ export const ScatterChartFetcher = ({
         timestamp: new Date().getTime(),
       }));
     }
-  }, [isScatterMounted, from, to, x, y]);
+  }, [isScatterMounted, from, to, x, y, setQueryParams]);
+
+  // scatterData/agentId 는 응답이 왔을 때의 값만 읽는다(바뀌어도 다시 그리지 않는다).
+  // setScatterData 가 이전 scatterData 객체의 curr 를 새 값으로 바꿔 두므로 여기서 새 curr 가 읽힌다.
+  const renderCurrentScatter = React.useEffectEvent(() => {
+    scatterRef?.current?.render(scatterData.curr[agentId] || []);
+  });
 
   React.useEffect(() => {
     if (!isLoading && data) {
       setScatterData(data);
-      scatterRef?.current?.render(scatterData.curr[agentId] || []);
+      renderCurrentScatter();
     }
-  }, [data, isLoading]);
+  }, [data, isLoading, setScatterData]);
 
   const handleApplyAxisSetting = ({ yMin, yMax }: { yMin: number; yMax: number }) => {
     setY([yMin, yMax]);

@@ -63,7 +63,8 @@ export const useSelectPathApplication = ({
   // 다시 고를 값은 이미 쓰고 없다. state로 두면 map 컴포넌트가 아톰을 제 데이터로 바꾼 다음 렌더에서 찾는다.
   const [pendingNodeKey, setPendingNodeKey] = React.useState<string>();
 
-  React.useEffect(() => {
+  // 들어올 때 한 번만 받는다. 떠나는 화면이 이동 직전에 맡긴 것을 스스로 비우면 안 된다.
+  const receiveCarriedNode = React.useEffectEvent(() => {
     if (!carriedNode) {
       return;
     }
@@ -71,23 +72,32 @@ export const useSelectPathApplication = ({
     if (enabled && !application && carriedNode.path === cleanedPath.split('?')[0]) {
       setPendingNodeKey(carriedNode.nodeKey);
     }
-    // 들어올 때 한 번만 받는다. 떠나는 화면이 이동 직전에 맡긴 것을 스스로 비우면 안 된다.
+  });
+  React.useEffect(() => {
+    receiveCarriedNode();
   }, []);
+
+  // application은 렌더마다 새 객체이므로 effect event로 읽는다. 이름/타입이 바뀔 때만 effect를 깨운다.
+  const readApplication = React.useEffectEvent(() => application);
+  const hasApplication = !!application;
+  const applicationName = application?.applicationName;
+  const applicationServiceType = application?.serviceType;
 
   // cleanedPath는 servicemap에서 serviceName을 담으므로 service가 바뀌면 바뀐다. 빠뜨리면 이전
   // service의 경로로 보낼 수 있다.
   React.useEffect(() => {
-    if (enabled && application) {
-      setPendingApplication(application);
+    const currentApplication = readApplication();
+    if (enabled && currentApplication) {
+      setPendingApplication(currentApplication);
       navigate(cleanedPath, { replace: true });
     }
-  }, [enabled, application?.applicationName, application?.serviceType, cleanedPath, navigate]);
+  }, [enabled, applicationName, applicationServiceType, cleanedPath, navigate]);
 
   React.useEffect(() => {
     const nodeDataArray = serverMapData?.applicationMapData?.nodeDataArray as
       GetServerMap.NodeData[] | undefined;
 
-    if ((!pendingApplication && !pendingNodeKey) || application || !nodeDataArray?.length) {
+    if ((!pendingApplication && !pendingNodeKey) || hasApplication || !nodeDataArray?.length) {
       return;
     }
 
@@ -111,11 +121,14 @@ export const useSelectPathApplication = ({
     }
   }, [
     serverMapData,
-    application?.applicationName,
-    application?.serviceType,
+    hasApplication,
+    applicationName,
+    applicationServiceType,
     pathname,
     pendingApplication,
     pendingNodeKey,
+    setServerMapCurrentTarget,
+    setServerMapFocusNodeId,
   ]);
 
   // 곧 고를 application. 경로에서 지운 뒤 고르기까지의 틈에 우측 패널이 "노드를 고르라"는 안내로 바뀌었다

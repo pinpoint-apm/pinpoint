@@ -61,20 +61,25 @@ export function AgentStatisticTable({ data }: { data?: AgentOverview.Response })
     },
   ];
 
-  React.useEffect(() => {
-    if (!filterInput) {
+  // 검색은 filterInput이 바뀔 때만 다시 한다. data는 그 시점의 값을 읽기만 한다.
+  const applyFilter = React.useEffectEvent((keyword: string) => {
+    if (!keyword) {
       setFilteredRowIds([]);
       return;
     }
 
     const newFocusRows: string[] = [];
     data?.forEach((instance, i) => {
-      if (containsString(instance, filterInput)) {
+      if (containsString(instance, keyword)) {
         newFocusRows.push(`${i}`);
       }
     });
     setFilteredRowIds(newFocusRows);
     setFocusRowId(newFocusRows?.[0]);
+  });
+
+  React.useEffect(() => {
+    applyFilter(filterInput);
   }, [filterInput]);
 
   function goToNextSearchIndex() {

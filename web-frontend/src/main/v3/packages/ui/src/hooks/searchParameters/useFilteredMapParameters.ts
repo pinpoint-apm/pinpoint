@@ -1,3 +1,4 @@
+import React from 'react';
 import { useLocation } from 'react-router';
 import {
   getApplicationTypeAndName,
@@ -9,7 +10,8 @@ import { getSearchParameters, getDateRange } from './utils';
 export const useFilteredMapParameters = () => {
   const { search, pathname } = useLocation();
   const searchParameters = getSearchParameters(search);
-  const application = getApplicationTypeAndName(pathname);
+  // 경로에서 매 렌더 새로 만들지 않고 경로가 바뀔 때만 만든다(콜백 deps가 매번 바뀌지 않도록).
+  const application = React.useMemo(() => getApplicationTypeAndName(pathname), [pathname]);
   /**
    * 경로에 실려 있는 service 이름. 없으면 undefined다.
    *

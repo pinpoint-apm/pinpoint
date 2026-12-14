@@ -128,9 +128,14 @@ const HeatmapChart = ({
     };
   }, [isMouseDown, startCell]);
 
+  // isRealtime/timezone 은 그리는 시점의 값만 읽는다(바뀌어도 다시 그리지 않는 기존 동작 유지).
+  const readDisplayOption = React.useEffectEvent(() => ({ isRealtime, timezone }));
+
   // data 변경 시 업데이트
   React.useEffect(() => {
     if (!chartInstanceRef.current) return;
+
+    const { isRealtime: isRealtimeChart, timezone: chartTimezone } = readDisplayOption();
 
     let successMaxCount = 0;
     let failMaxCount = 0;
@@ -181,7 +186,7 @@ const HeatmapChart = ({
           showMaxLabel: true,
           showMinLabel: true,
           formatter: (value: string) => {
-            return `${formatInTimeZone(Number(value), timezone, 'yyyy.MM.dd')}\n${formatInTimeZone(Number(value), timezone, 'HH:mm:ss')}`;
+            return `${formatInTimeZone(Number(value), chartTimezone, 'yyyy.MM.dd')}\n${formatInTimeZone(Number(value), chartTimezone, 'HH:mm:ss')}`;
           },
         },
       },
@@ -217,7 +222,7 @@ const HeatmapChart = ({
         {
           id: 'success',
           min: 0,
-          max: isRealtime ? setting?.visualMapSuccessMax : successMaxCount,
+          max: isRealtimeChart ? setting?.visualMapSuccessMax : successMaxCount,
           calculable: true,
           seriesIndex: 0,
           orient: 'horizontal',
@@ -242,7 +247,7 @@ const HeatmapChart = ({
         {
           id: 'fail',
           min: 0,
-          max: isRealtime ? setting?.visualMapFailMax : failMaxCount,
+          max: isRealtimeChart ? setting?.visualMapFailMax : failMaxCount,
           calculable: true,
           seriesIndex: 1,
           orient: 'horizontal',
@@ -418,9 +423,12 @@ const HeatmapChart = ({
     });
   }, [data, isMouseDown, setting]);
 
+  // data 는 드래그 영역을 그릴지 판단할 때만 읽는다(data 가 바뀌어도 다시 그리지 않는다).
+  const hasData = React.useEffectEvent(() => !!data);
+
   // dragRect
   React.useEffect(() => {
-    if (!chartInstanceRef.current || !data) return;
+    if (!chartInstanceRef.current || !hasData()) return;
 
     function getDragRect() {
       if (!startCell || !endCell) {
@@ -562,7 +570,7 @@ const HeatmapChart = ({
       },
       checkedLegends,
     );
-  }, [startCell, endCell, timeGap]);
+  }, [startCell, endCell, timeGap, onDragEnd]);
 
   return (
     <div

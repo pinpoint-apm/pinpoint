@@ -80,7 +80,7 @@ export const AgentManagementTable = ({ data, onRemove }: AgentManagementTablePro
         },
       },
     ],
-    [t],
+    [t, onRemove],
   );
 
   return (

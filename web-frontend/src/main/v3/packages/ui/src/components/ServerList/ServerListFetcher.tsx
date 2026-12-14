@@ -67,11 +67,16 @@ export const ServerListFetcher = ({ nodeStatistics, serviceName }: ServerListFet
     serviceName,
   );
 
-  React.useEffect(() => {
+  // data는 렌더마다 새 배열(정렬 사본)이므로 effect event로 읽는다.
+  const selectFirstServer = React.useEffectEvent(() => {
     if (data) {
       setCurrentServer(data?.[0]);
     }
-  }, [currentTargetData?.key]); // currentTarget이 바뀌어서 agent 목록이 바뀐 경우에만 동작
+  });
+  const currentTargetKey = currentTargetData?.key;
+  React.useEffect(() => {
+    selectFirstServer();
+  }, [currentTargetKey]); // currentTarget이 바뀌어서 agent 목록이 바뀐 경우에만 동작
 
   const handleClickItem: ServerListProps['onClick'] = (instance) => {
     setCurrentServer(instance);

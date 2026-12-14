@@ -17,17 +17,21 @@ export const AgentDuplicationCheck = () => {
   const handleOnCheck = (value: string) => {
     setUserAgentId(value);
   };
-  const checkStatus: CheckStatus = data
-    ? { status: DUPLICATION_CHECK_STATUS.SUCCESS }
-    : error
-      ? { status: DUPLICATION_CHECK_STATUS.ERROR, message: error.message }
-      : null;
+  const checkStatus: CheckStatus = React.useMemo(
+    () =>
+      data
+        ? { status: DUPLICATION_CHECK_STATUS.SUCCESS }
+        : error
+          ? { status: DUPLICATION_CHECK_STATUS.ERROR, message: error.message }
+          : null,
+    [data, error],
+  );
 
   React.useEffect(() => {
     if (checkStatus?.status === DUPLICATION_CHECK_STATUS.SUCCESS) {
       setInstallationAgentId(userAgentId);
     }
-  }, [checkStatus]);
+  }, [checkStatus, setInstallationAgentId, userAgentId]);
 
   return (
     <DuplicationCheck

@@ -60,7 +60,7 @@ export const UrlStatisticPage = ({
         })}`,
       );
     }) as DatetimePickerChangeHandler,
-    [application?.applicationName, agentId, serviceName],
+    [application, navigate, agentId, serviceName],
   );
 
   return (

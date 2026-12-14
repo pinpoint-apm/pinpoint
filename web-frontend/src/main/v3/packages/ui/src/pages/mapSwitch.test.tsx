@@ -102,7 +102,7 @@ const group = {
 /** 실제 map처럼, 들어오면 떠난 화면의 map을 비우고 제 응답을 기다린다. */
 const MapView = () => {
   const setData = useSetAtom(serverMapDataAtom);
-  React.useEffect(() => setData(undefined), []);
+  React.useEffect(() => setData(undefined), [setData]);
   return null;
 };
 

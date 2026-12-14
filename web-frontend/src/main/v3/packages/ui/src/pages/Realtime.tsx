@@ -80,7 +80,8 @@ export const RealtimePage = ({
   // const [setCurrentServer] = useAtom(curr entServerAtom);
   // const sizes = useAtomValue(chartsBoardSizesAtom);
 
-  React.useEffect(() => {
+  // application은 렌더마다 새 객체이므로 effect event로 읽는다. 이름/타입이 바뀔 때만 effect를 깨운다.
+  const syncCurrentTargetWithApplication = React.useEffectEvent(() => {
     // 기준 application이 없는 map의 경로에 실린 application은 곧 지워진다(아래 `useSelectPathApplication`). 그것을 조회
     // 대상으로 세우면 지우기 전 한 박자 동안 그 application으로 우측 패널의 조회가 나간다.
     if (requiresApplication && application) {
@@ -98,7 +99,12 @@ export const RealtimePage = ({
         setActiveThreadTarget(undefined);
       }
     }
-  }, [requiresApplication, application?.applicationName, application?.serviceType]);
+  });
+  const applicationName = application?.applicationName;
+  const applicationServiceType = application?.serviceType;
+  React.useEffect(() => {
+    syncCurrentTargetWithApplication();
+  }, [requiresApplication, applicationName, applicationServiceType]);
 
   // 경로에 실린 application을 지우고 그 노드를 고른다(이슈 #11390). 로더는 지우지 않는다 — 로더의
   // 리다이렉트로 지우면 화면이 그 application을 읽을 기회가 없다. 위 effect가 비운 다음에 세워야
@@ -118,7 +124,7 @@ export const RealtimePage = ({
       setServerMapCurrentTarget(undefined);
       setServerMapFocusNodeId(undefined);
     };
-  }, []);
+  }, [setServerMapCurrentTarget, setServerMapFocusNodeId]);
 
   // const handleClickNode = ({ label, type, imgPath }: MergedNode) => {
   //   setServerMapCurrentTarget({
@@ -149,9 +155,9 @@ export const RealtimePage = ({
       getPagePath,
       getRealtimePagePath,
       requiresApplication,
-      selectedNodeApplication?.applicationName,
-      selectedNodeApplication?.serviceType,
+      selectedNodeApplication,
       carrySelectedNode,
+      navigate,
     ],
   );
 

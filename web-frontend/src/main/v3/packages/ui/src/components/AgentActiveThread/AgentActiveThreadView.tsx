@@ -31,6 +31,12 @@ export const AgentActiveThreadView = ({
   const [activeThreadCountsData, setActiveThreadCountsData] = React.useState<AgentActiveData[]>([]);
   const [clickedActiveThread, setClickedActiveThread] = React.useState<string>('');
 
+  // getActiveThreadCountsData는 렌더마다 새로 만들어지고 setting을 읽으므로 effect event로 부른다.
+  // 수신 데이터(activeThreadCounts)와 applicationName이 바뀔 때만 effect를 깨운다.
+  const toActiveThreadCountsData = React.useEffectEvent((result: AgentActiveThread.Result) =>
+    getActiveThreadCountsData(result),
+  );
+
   React.useEffect(() => {
     if (!activeThreadCounts || activeThreadCounts.applicationName !== applicationName) {
       dataMap.current.clear();
@@ -39,7 +45,7 @@ export const AgentActiveThreadView = ({
       return;
     }
 
-    setActiveThreadCountsData(getActiveThreadCountsData(activeThreadCounts));
+    setActiveThreadCountsData(toActiveThreadCountsData(activeThreadCounts));
     setLoading(false);
   }, [applicationName, activeThreadCounts]);
 

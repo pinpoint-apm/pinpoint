@@ -46,7 +46,8 @@ export const TransactionListByFilterMapFetcher = ({
   });
   const openerScatterData = window.opener?.__pp_scatter_data__ as ScatterDataByAgent['acc'];
 
-  React.useEffect(() => {
+  // dragInfo·openerScatterData 등은 그 시점의 값으로만 읽는다. 다음 페이지(nextDataIndex)를 요청할 때만 조회한다.
+  const fetchNextMetadata = React.useEffectEvent(() => {
     if (openerScatterData) {
       const datas = openerScatterData[dragInfo?.agentId || SCATTER_DATA_TOTAL_KEY]
         ?.filter((data) => {
@@ -78,6 +79,9 @@ export const TransactionListByFilterMapFetcher = ({
       }
       prevDataIndex.current = nextDataIndex + 1;
     }
+  });
+  React.useEffect(() => {
+    fetchNextMetadata();
   }, [nextDataIndex]);
 
   return (

@@ -224,9 +224,13 @@ export const CallTreeCore = ({
   const getInitialFocusRowId = (stepped: string) =>
     focusIdFromTimeline || stepped || String(metaData?.focusCallStackId) || undefined;
 
-  React.useEffect(() => {
+  // steppedInSpanId는 트리거가 아니라 그 시점의 값으로만 읽는다(step 변화는 아래 effect가 따로 처리).
+  const markInitialFocusRow = React.useEffectEvent(() => {
     setFocusRowId(getInitialFocusRowId(steppedInSpanId));
     setFocusRowScrollKey((key) => key + 1);
+  });
+  React.useEffect(() => {
+    markInitialFocusRow();
   }, [data, focusIdFromTimeline]);
 
   useUpdateEffect(() => {

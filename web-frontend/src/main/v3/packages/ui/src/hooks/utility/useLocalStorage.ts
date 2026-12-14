@@ -27,9 +27,14 @@ export const useLocalStorage = <T, K extends LocalStorageKeyTypes = LocalStorage
     }
   });
 
+  // key는 effect event로 읽는다. key만 바뀐 렌더에 이전 key의 data를 새 key에 써 버리지 않도록
+  // 트리거는 data 하나로 둔다.
+  const persistValue = React.useEffectEvent((value: T) => {
+    setLocalStorageValue(key, value);
+  });
   React.useEffect(() => {
     if (data !== undefined && data !== null && data !== 'undefined') {
-      setLocalStorageValue(key, data);
+      persistValue(data);
     }
   }, [data]);
 
@@ -48,11 +53,15 @@ export const useExpiredLocalStorage = <
 ) => {
   const [data, setData] = useLocalStorage(key, initialValue);
 
+  // key는 effect event로 읽는다. 만료 검사는 지금처럼 data가 바뀔 때만 한다.
+  const removeValue = React.useEffectEvent(() => {
+    removeLocalStorageValue(key);
+  });
   React.useEffect(() => {
     const now = new Date().getTime();
 
     if (data?.expire && data?.expire < now) {
-      removeLocalStorageValue(key);
+      removeValue();
     }
   }, [data]);
 

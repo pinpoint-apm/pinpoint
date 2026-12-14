@@ -78,7 +78,8 @@ export const Realtime = ({ MapView = ServerMap, requiresApplication = true }: Re
    */
   const isUnauthorizedTarget = currentTargetData?.isAuthorized === false;
 
-  React.useEffect(() => {
+  // application은 렌더마다 새 객체이므로 effect event로 읽는다. 이름/타입이 바뀔 때만 effect를 깨운다.
+  const syncCurrentTargetWithApplication = React.useEffectEvent(() => {
     // 기준 application이 없는 map의 경로에 실린 application은 페이지가 곧 지우고, 그 노드를 map에서
     // 찾아 다시 고른다(`RealtimePage`). 여기서 조회 대상으로 세우면 지우기 전 한 박자 동안 조회가 나간다.
     if (requiresApplication && application) {
@@ -90,7 +91,12 @@ export const Realtime = ({ MapView = ServerMap, requiresApplication = true }: Re
     } else {
       setServerMapCurrentTarget(undefined);
     }
-  }, [requiresApplication, application?.applicationName, application?.serviceType]);
+  });
+  const applicationName = application?.applicationName;
+  const applicationServiceType = application?.serviceType;
+  React.useEffect(() => {
+    syncCurrentTargetWithApplication();
+  }, [requiresApplication, applicationName, applicationServiceType]);
 
   const shouldHideScatter = React.useCallback(() => {
     if (serverMapData && !currentTargetData) {
