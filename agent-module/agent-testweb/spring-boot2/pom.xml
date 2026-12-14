@@ -50,6 +50,7 @@
         <module>mongodb-reactive-plugin-testweb</module>
         <module>okhttp-plugin-testweb</module>
         <module>okhttp5-plugin-testweb</module>
+        <module>openai-java-plugin-testweb</module>
         <module>paho-mqtt-plugin-testweb</module>
         <module>postgresql-plugin-testweb</module>
         <module>reactor-netty-plugin-testweb</module>

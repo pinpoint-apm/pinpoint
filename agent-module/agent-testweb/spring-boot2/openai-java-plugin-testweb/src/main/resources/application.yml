@@ -1,0 +1,19 @@
+server:
+  port: 18080
+
+logging:
+  level:
+    root: info
+
+# Not "openai.*": Spring would bind the SDK's OPENAI_BASE_URL environment variable, often set for a proxy or an
+# OpenAI-compatible server, to openai.base-url, and send the mocked client there (through the mock proxy, which cannot
+# tunnel HTTPS).
+testweb:
+  openai:
+    # true: send both clients through an HTTP proxy to the local mock of the Chat Completions API, which always starts.
+    # No API key is needed and no request leaves the machine; the base URL hosts below still become the OPENAI
+    # destinations in Pinpoint. false: call the base URLs directly with a real API key.
+    mock: true
+    base-url: http://api.openai.com/v1
+    azure-base-url: http://my-resource.openai.azure.com:8443
+    api-key: ${OPENAI_API_KEY:testweb-key}
