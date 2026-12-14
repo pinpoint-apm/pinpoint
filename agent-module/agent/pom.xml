@@ -93,13 +93,6 @@
             <scope>runtime</scope>
         </dependency>
 
-        <!-- tools -->
-        <dependency>
-            <groupId>com.navercorp.pinpoint</groupId>
-            <artifactId>pinpoint-agent-tools</artifactId>
-            <scope>runtime</scope>
-        </dependency>
-
         <!-- Logging dependencies -->
         <dependency>
             <groupId>org.slf4j</groupId>

@@ -8,11 +8,6 @@
             <filtered>true</filtered>
         </fileSet>
         <fileSet>
-            <directory>${basedir.parent}/tools/src/main/script</directory>
-            <outputDirectory>script</outputDirectory>
-            <fileMode>775</fileMode>
-        </fileSet>
-        <fileSet>
             <outputDirectory>logs</outputDirectory>
             <directory>${project.basedir}/target/classes</directory>
             <excludes>
@@ -64,7 +59,6 @@
                 <exclude>com.navercorp.pinpoint:pinpoint-bootstrap-java16</exclude>
                 <exclude>com.navercorp.pinpoint:pinpoint-profiler-test</exclude>
                 <exclude>com.navercorp.pinpoint:pinpoint-plugins-assembly</exclude>
-                <exclude>com.navercorp.pinpoint:pinpoint-agent-tools</exclude>
 <!--                <exclude>*:pom</exclude>-->
             </excludes>
             <outputDirectory>lib</outputDirectory>
@@ -90,12 +84,6 @@
             <outputDirectory>plugin</outputDirectory>
             <useProjectArtifact>false</useProjectArtifact>
             <useTransitiveFiltering>true</useTransitiveFiltering>
-        </dependencySet>
-        <dependencySet>
-            <includes>
-                <include>com.navercorp.pinpoint:pinpoint-agent-tools</include>
-            </includes>
-            <outputDirectory>tools</outputDirectory>
         </dependencySet>
     </dependencySets>
 </component>
