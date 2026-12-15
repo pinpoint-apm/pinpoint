@@ -84,6 +84,8 @@
     }
   },
   "TRANSACTION_LIST": {
+    "CALL_TREE_GAP_OVERLAP": "Parallel execution: started {{time}} ms before the previous call ended",
+    "CALL_TREE_GAP_PARALLEL": "Parallel execution: ran at the same time as sibling calls",
     "CALL_TREE_TIMELINE": "Timeline",
     "JUMP": "Jump",
     "LINKED_TRANSACTION_NOT_FOUND": "Linked transaction not found.",
@@ -1700,7 +1702,11 @@
           "ITEMS": [
             {
               "NAME": "Gap",
-              "DESC": "Elapsed time between the start of the previous method and the entry of this method"
+              "DESC": "Time from the end of the previous method to the entry of this method. For the first call in a method, it is measured from the start of the parent. The value is negative when this method started before the previous one ended."
+            },
+            {
+              "NAME": "∥",
+              "DESC": "Shown next to the Gap value of calls that ran in parallel: calls of the same parent whose execution times overlap. This mostly appears in OpenTelemetry data, which records calls started at the same time as children of the same parent."
             },
             {
               "NAME": "Exec",
@@ -1708,7 +1714,7 @@
             },
             {
               "NAME": "Exec(%)",
-              "DESC": "<FaCircle color=\"#5bc0de\"/> Light bar: Shows when this method started during the whole request and how long it took.<br/><FaCircle color=\"#4343C8\"/> Dark bar: Shows the time spent in this method itself, not in calls made inside it. The dark bar always starts from the left side of the light bar, so its position is not the real start time of that work."
+              "DESC": "<FaCircle color=\"#5bc0de\"/> Light bar: Shows when this method started during the whole request and how long it took.<br/><FaCircle color=\"#4343C8\"/> Dark bar: Shows the time spent in this method itself, not in calls made inside it. The dark bar always starts from the left side of the light bar, so its position is not the real start time of that work.<br/>A light band with a dashed border marks the whole time range of calls that ran in parallel."
             },
             {
               "NAME": "Self",

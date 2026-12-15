@@ -251,20 +251,13 @@ export const callTreeTableColumns = ({
     size: 65,
     cell: (props) => {
       const rowData = props.row.original;
-      const text = renderDurationMillis(rowData.gap, rowData.gapNanos);
-      // parallel group member: keep the (possibly negative) gap value, add a ∥ marker
-      const parallel = parallelGroups.get(String(rowData.id));
-      if (parallel) {
-        return (
-          <span className="inline-flex items-center justify-end gap-0.5">
-            {text}
-            <span className="font-bold text-primary" title="parallel execution">
-              ∥
-            </span>
-          </span>
-        );
-      }
-      return text;
+      return (
+        <GapCell
+          gap={rowData.gap}
+          gapNanos={rowData.gapNanos}
+          parallel={parallelGroups.has(String(rowData.id))}
+        />
+      );
     },
     meta: {
       cellClassName: 'grow-0 text-right',
@@ -526,6 +519,42 @@ const addDurationCommas = (value: string) => {
     return `${addCommas(integer)}.${fraction}`;
   }
   return addCommas(integer);
+};
+
+/**
+ * The Gap value. Siblings that overlap in time keep their (possibly negative) gap and get a ∥
+ * marker; the tooltip says what the marker and a negative value mean.
+ */
+const GapCell = ({
+  gap,
+  gapNanos,
+  parallel,
+}: {
+  gap?: number | string | null;
+  gapNanos?: number | string | null;
+  parallel: boolean;
+}) => {
+  const { t } = useTranslation();
+  const text = renderDurationMillis(gap, gapNanos);
+  const nanos = getDurationNanos(gap, gapNanos);
+  const negative = nanos < 0;
+
+  if (!parallel && !negative) {
+    return text;
+  }
+
+  const title = negative
+    ? t('TRANSACTION_LIST.CALL_TREE_GAP_OVERLAP', {
+        time: formatDurationMillis(null, Math.abs(nanos)),
+      })
+    : t('TRANSACTION_LIST.CALL_TREE_GAP_PARALLEL');
+
+  return (
+    <span className="inline-flex items-center justify-end gap-0.5" title={title}>
+      {text}
+      {parallel && <span className="font-bold text-primary">∥</span>}
+    </span>
+  );
 };
 
 /**
