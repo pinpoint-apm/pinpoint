@@ -61,7 +61,7 @@ management:
       access: none
     metrics:
       access: none
-    httptrace:
+    httpexchanges:
       access: none
     prometheus:
       access: none

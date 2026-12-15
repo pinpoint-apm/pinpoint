@@ -49,7 +49,7 @@ management:
       access: none
     metrics:
       access: read_only
-    httptrace:
+    httpexchanges:
       access: none
     prometheus:
       access: none
