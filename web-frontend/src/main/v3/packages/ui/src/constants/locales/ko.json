@@ -1690,7 +1690,7 @@
     },
     "CALL_TREE": {
       "TITLE": "Call Tree",
-      "DESC": "Call Tree의 컬럼명을 설명합니다.",
+      "DESC": "Call Tree의 컬럼과 Step In/Out 기능을 설명합니다.",
       "CATEGORY": [
         {
           "TITLE": "컬럼",
@@ -1710,6 +1710,23 @@
             {
               "NAME": "Self",
               "DESC": "메소드 자체의 시작부터 종료까지의 시간으로 하위의 메소드가 실행된 시간을 제외한 값"
+            }
+          ]
+        },
+        {
+          "TITLE": "Step In/Out",
+          "ITEMS": [
+            {
+              "NAME": "<VscDebugStepInto/> Step In",
+              "DESC": "행에 마우스를 올리면 나타나는 버튼을 클릭하면 해당 메소드와 그 하위 호출만 보이도록 Call Tree를 다시 그립니다. 하위 행에서 다시 Step In하여 더 깊이 들어갈 수 있습니다."
+            },
+            {
+              "NAME": "<VscDebugStepOut/> Step Out",
+              "DESC": "Step In한 행에 채워진 버튼을 클릭하면 전체 Call Tree로 돌아갑니다."
+            },
+            {
+              "NAME": "Timeline",
+              "DESC": "Step In/Out 상태는 Timeline 탭과 공유되어, Timeline에서도 같은 span을 기준으로 보여줍니다."
             }
           ]
         }

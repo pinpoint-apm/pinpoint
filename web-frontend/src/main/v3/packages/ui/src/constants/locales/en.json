@@ -1715,6 +1715,23 @@
               "DESC": "Duration of the method call from entry to exit, excluding time consumed in nested methods call"
             }
           ]
+        },
+        {
+          "TITLE": "Step In/Out",
+          "ITEMS": [
+            {
+              "NAME": "<VscDebugStepInto/> Step In",
+              "DESC": "Hover a row and click this button to redraw the Call Tree from that method, showing only it and the calls made inside it. You can step in again from a row inside it to drill deeper."
+            },
+            {
+              "NAME": "<VscDebugStepOut/> Step Out",
+              "DESC": "Click the filled button on the stepped-in row to return to the full Call Tree."
+            },
+            {
+              "NAME": "Timeline",
+              "DESC": "Step in/out is shared with the Timeline tab, so the Timeline shows the same span you stepped into."
+            }
+          ]
         }
       ]
     },
