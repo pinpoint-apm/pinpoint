@@ -71,7 +71,7 @@ public class ActiveThreadDumpController implements AccessDeniedExceptionHandler 
             @RequestParam(value = "threadName", required = false) List<String> threadNameList,
             @RequestParam(value = "localTraceId", required = false) List<Long> localTraceIdList
     ) {
-        final ClusterKey clusterKey = getClusterKey(applicationName, agentId);
+        final ClusterKey clusterKey = getClusterKey(serviceName, applicationName, agentId);
 
         final ATDSupply response = this.activeThreadDumpService.getDetailedDump(
                 clusterKey, threadNameList, localTraceIdList, limit);
@@ -97,7 +97,7 @@ public class ActiveThreadDumpController implements AccessDeniedExceptionHandler 
             @RequestParam(value = "threadName", required = false) List<String> threadNameList,
             @RequestParam(value = "localTraceId", required = false) List<Long> localTraceIdList
     ) {
-        ClusterKey clusterKey = getClusterKey(applicationName, agentId);
+        ClusterKey clusterKey = getClusterKey(serviceName, applicationName, agentId);
         ATDSupply response = this.activeThreadDumpService.getLightDump(
                 clusterKey, threadNameList, localTraceIdList, limit);
 
@@ -112,7 +112,7 @@ public class ActiveThreadDumpController implements AccessDeniedExceptionHandler 
         ));
     }
 
-    private ClusterKey getClusterKey(String applicationName, String agentId) {
+    private ClusterKey getClusterKey(ServiceName serviceName, String applicationName, String agentId) {
         if (!this.webProperties.isEnableActiveThreadDump()) {
             throw new ResponseStatusException(
                     HttpStatus.INTERNAL_SERVER_ERROR,
@@ -120,11 +120,11 @@ public class ActiveThreadDumpController implements AccessDeniedExceptionHandler 
             );
         }
 
-        final ClusterKey clusterKey = this.agentService.getClusterKey(applicationName, agentId);
+        final ClusterKey clusterKey = this.agentService.getClusterKey(serviceName.getName(), applicationName, agentId);
         if (clusterKey == null) {
             throw new ResponseStatusException(
                     HttpStatus.INTERNAL_SERVER_ERROR,
-                    String.format("Cannot find suitable agent(%s/%s)", applicationName, agentId)
+                    String.format("Cannot find suitable agent(%s/%s/%s)", serviceName, applicationName, agentId)
             );
         }
         return clusterKey;
