@@ -17,14 +17,23 @@
 package com.navercorp.pinpoint.web.service;
 
 import com.navercorp.pinpoint.common.server.cluster.ClusterKey;
+import org.jspecify.annotations.Nullable;
 
 /**
  * @author Taejin Koo
  */
 public interface AgentService {
 
-    ClusterKey getClusterKey(String applicationName, String agentId);
-    ClusterKey getClusterKey(String applicationName, String agentId, long startTimeStamp);
-    ClusterKey getClusterKey(String applicationName, String agentId, long startTimeStamp, boolean checkDB);
+    /**
+     * @return null if the agent is not found, or does not belong to the given service and application
+     */
+    @Nullable
+    ClusterKey getClusterKey(String serviceName, String applicationName, String agentId);
+
+    /**
+     * @return null if the agent is not found, or does not belong to the given service and application
+     */
+    @Nullable
+    ClusterKey getClusterKey(String serviceName, String applicationName, String agentId, long startTimeStamp);
 
 }

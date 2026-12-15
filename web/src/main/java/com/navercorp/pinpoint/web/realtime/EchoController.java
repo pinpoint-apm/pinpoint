@@ -18,6 +18,8 @@ package com.navercorp.pinpoint.web.realtime;
 
 import com.navercorp.pinpoint.common.server.cluster.ClusterKey;
 import com.navercorp.pinpoint.common.timeseries.time.Timestamp;
+import com.navercorp.pinpoint.service.web.resolver.ServiceParam;
+import com.navercorp.pinpoint.service.web.vo.ServiceName;
 import com.navercorp.pinpoint.web.service.AgentService;
 import com.navercorp.pinpoint.web.service.EchoService;
 import jakarta.validation.constraints.NotBlank;
@@ -46,17 +48,18 @@ public class EchoController {
 
     @GetMapping(value = "/echo")
     public String echo(
+            @ServiceParam ServiceName serviceName,
             @RequestParam("applicationName") @NotBlank String applicationName,
             @RequestParam("agentId") @NotBlank String agentId,
             @RequestParam("startTimeStamp") Timestamp startTimeStamp,
             @RequestParam("message") @NotBlank String message
     ) {
-        final ClusterKey clusterKey = agentService.getClusterKey(applicationName, agentId, startTimeStamp.getEpochMillis(), true);
+        final ClusterKey clusterKey = agentService.getClusterKey(serviceName.getName(), applicationName, agentId, startTimeStamp.getEpochMillis());
         if (clusterKey == null) {
             throw new ResponseStatusException(
                     HttpStatus.NOT_FOUND,
-                    String.format("Can't find suitable PinpointServer(%s/%s/%d).",
-                            applicationName, agentId, startTimeStamp.getEpochMillis())
+                    String.format("Can't find suitable PinpointServer(%s/%s/%s/%d).",
+                            serviceName, applicationName, agentId, startTimeStamp.getEpochMillis())
             );
         }
 

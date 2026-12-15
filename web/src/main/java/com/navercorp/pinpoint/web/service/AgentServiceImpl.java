@@ -17,8 +17,8 @@
 package com.navercorp.pinpoint.web.service;
 
 import com.navercorp.pinpoint.common.server.cluster.ClusterKey;
-import com.navercorp.pinpoint.common.server.uid.ServiceUid;
 import com.navercorp.pinpoint.web.vo.agent.AgentInfo;
+import org.apache.commons.lang3.Strings;
 import org.springframework.stereotype.Service;
 
 import java.util.Objects;
@@ -37,52 +37,44 @@ public class AgentServiceImpl implements AgentService {
     }
 
     @Override
-    public ClusterKey getClusterKey(String applicationName, String agentId) {
-        long currentTime = System.currentTimeMillis();
+    public ClusterKey getClusterKey(String serviceName, String applicationName, String agentId) {
+        final long currentTime = System.currentTimeMillis();
 
-        AgentInfo agentInfo = agentInfoService.findAgentInfo(agentId, currentTime);
-        if (agentInfo == null) {
-            return null;
-        }
-        if (!agentInfo.getApplicationName().equals(applicationName)) {
-            return null;
-        }
-        if (!agentInfo.getAgentId().equals(agentId)) {
+        final AgentInfo agentInfo = agentInfoService.findAgentInfo(agentId, currentTime);
+        if (!isOwner(agentInfo, serviceName, applicationName, agentId)) {
             return null;
         }
         return buildClusterKey(agentInfo);
     }
 
     @Override
-    public ClusterKey getClusterKey(String applicationName, String agentId, long startTimeStamp) {
-        return getClusterKey(applicationName, agentId, startTimeStamp, false);
+    public ClusterKey getClusterKey(String serviceName, String applicationName, String agentId, long startTimeStamp) {
+        final AgentInfo agentInfo = agentInfoService.getAgentInfo(agentId, startTimeStamp);
+        if (!isOwner(agentInfo, serviceName, applicationName, agentId)) {
+            return null;
+        }
+        if (agentInfo.getStartTimestamp() != startTimeStamp) {
+            return null;
+        }
+        return buildClusterKey(agentInfo);
     }
 
-    @Override
-    public ClusterKey getClusterKey(String applicationName, String agentId, long startTimeStamp, boolean checkDB) {
-        if (checkDB) {
-            AgentInfo agentInfo = agentInfoService.getAgentInfo(agentId, startTimeStamp);
-            if (agentInfo == null) {
-                return null;
-            }
-            if (!agentInfo.getApplicationName().equals(applicationName)) {
-                return null;
-            }
-            if (!agentInfo.getAgentId().equals(agentId)) {
-                return null;
-            }
-            if (agentInfo.getStartTimestamp() != startTimeStamp) {
-                return null;
-            }
-            return buildClusterKey(agentInfo);
-        } else {
-            return new ClusterKey(ServiceUid.DEFAULT_SERVICE_UID_NAME, applicationName, agentId, startTimeStamp);
+    private static boolean isOwner(AgentInfo agentInfo, String serviceName, String applicationName, String agentId) {
+        if (agentInfo == null) {
+            return false;
         }
+        if (!Strings.CS.equals(agentInfo.getServiceName(), serviceName)) {
+            return false;
+        }
+        if (!Strings.CS.equals(agentInfo.getApplicationName(), applicationName)) {
+            return false;
+        }
+        return Strings.CS.equals(agentInfo.getAgentId(), agentId);
     }
 
     private static ClusterKey buildClusterKey(AgentInfo info) {
         Objects.requireNonNull(info, "info");
-        return new ClusterKey(ServiceUid.DEFAULT_SERVICE_UID_NAME, info.getApplicationName(), info.getAgentId(), info.getStartTimestamp());
+        return new ClusterKey(info.getServiceName(), info.getApplicationName(), info.getAgentId(), info.getStartTimestamp());
     }
 
 }
