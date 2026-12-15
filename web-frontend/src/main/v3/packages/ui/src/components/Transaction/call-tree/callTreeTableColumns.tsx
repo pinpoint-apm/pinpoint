@@ -14,14 +14,7 @@ import {
 import { LuChevronRight, LuChevronDown } from 'react-icons/lu';
 import { VscDebugStepInto, VscDebugStepOut } from 'react-icons/vsc';
 import { useTranslation } from 'react-i18next';
-import {
-  Button,
-  Tooltip,
-  TooltipContent,
-  TooltipPortal,
-  TooltipProvider,
-  TooltipTrigger,
-} from '../../ui';
+import { Button } from '../../ui';
 import { cn } from '@pinpoint-fe/ui/src/lib';
 import { addCommas, getTimezone } from '@pinpoint-fe/ui/src/utils';
 import React from 'react';
@@ -539,6 +532,8 @@ const addDurationCommas = (value: string) => {
  * Steps into this row's span (redrawing the tree from it) or, on the row already stepped into,
  * back out. Revealed on row hover (and on keyboard focus) so it adds no permanent noise, except
  * on the stepped-into row, where it stays filled in and visible as the way back out.
+ * No tooltip: the row moves under the pointer on every step, which left the tooltip floating
+ * where the button used to be. The Call Tree help explains the button instead.
  */
 const StepSpanButton = ({ steppedIn, onClick }: { steppedIn: boolean; onClick: () => void }) => {
   const { t } = useTranslation();
@@ -547,30 +542,20 @@ const StepSpanButton = ({ steppedIn, onClick }: { steppedIn: boolean; onClick: (
     : t('TRANSACTION_LIST.STEP_IN_SPAN');
 
   return (
-    <TooltipProvider delayDuration={0}>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            variant={steppedIn ? 'default' : 'outline'}
-            className={cn('flex-none w-5 h-5 p-0 ml-auto rounded', {
-              'opacity-0 text-muted-foreground group-hover:opacity-100 focus-visible:opacity-100 hover:text-foreground':
-                !steppedIn,
-            })}
-            aria-label={label}
-            onClick={(e) => {
-              e.stopPropagation();
-              onClick();
-            }}
-          >
-            {steppedIn ? <VscDebugStepOut /> : <VscDebugStepInto />}
-          </Button>
-        </TooltipTrigger>
-        {/* Portalled: the Method cell clips its overflow, so an inline tooltip would be cut off. */}
-        <TooltipPortal>
-          <TooltipContent>{label}</TooltipContent>
-        </TooltipPortal>
-      </Tooltip>
-    </TooltipProvider>
+    <Button
+      variant={steppedIn ? 'default' : 'outline'}
+      className={cn('flex-none w-5 h-5 p-0 ml-auto rounded', {
+        'opacity-0 text-muted-foreground group-hover:opacity-100 focus-visible:opacity-100 hover:text-foreground':
+          !steppedIn,
+      })}
+      aria-label={label}
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick();
+      }}
+    >
+      {steppedIn ? <VscDebugStepOut /> : <VscDebugStepInto />}
+    </Button>
   );
 };
 

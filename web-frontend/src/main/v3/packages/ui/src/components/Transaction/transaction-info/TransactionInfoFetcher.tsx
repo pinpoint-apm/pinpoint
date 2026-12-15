@@ -164,6 +164,9 @@ export const TransactionInfoFetcher = ({ disableHeader }: TransactionInfoFetcher
               tabs and the toolbar share one flex-wrap row and wrap instead of overlapping when
               space is tight. */}
           <div ref={setToolbarSlot} className="flex items-center ml-auto" />
+          {/* The help normally sits in the header; without it (Transaction Detail page) keep it
+              reachable here, since it is the only place that explains the step in/out button. */}
+          {disableHeader && <HelpPopover helpKey="HELP_VIEWER.CALL_TREE" />}
         </div>
       </div>
       {tabList.map((tab) => {
