@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package com.navercorp.pinpoint.web.trace.service;
 
 import com.navercorp.pinpoint.common.server.bo.AnnotationBo;
@@ -25,9 +24,13 @@ import com.navercorp.pinpoint.common.util.AnnotationKeyUtils;
 import com.navercorp.pinpoint.common.util.BytesStringStringValue;
 import com.navercorp.pinpoint.common.util.IntStringStringValue;
 import com.navercorp.pinpoint.web.dao.ApiMetaDataDao;
+import com.navercorp.pinpoint.web.dao.ApiMetaDataDao.ApiMetaDataKey;
 import com.navercorp.pinpoint.web.dao.SqlMetaDataDao;
+import com.navercorp.pinpoint.web.dao.SqlMetaDataDao.SqlMetaDataKey;
 import com.navercorp.pinpoint.web.dao.SqlUidMetaDataDao;
+import com.navercorp.pinpoint.web.dao.SqlUidMetaDataDao.SqlUidMetaDataKey;
 import com.navercorp.pinpoint.web.dao.StringMetaDataDao;
+import com.navercorp.pinpoint.web.dao.StringMetaDataDao.StringMetaDataKey;
 import com.navercorp.pinpoint.web.trace.security.MetaDataFilter;
 import com.navercorp.pinpoint.web.trace.security.MetaDataFilter.MetaData;
 import com.navercorp.pinpoint.web.trace.service.MetaDataAccessor.UidLookupKey;
@@ -36,7 +39,7 @@ import org.springframework.stereotype.Component;
 
 import java.nio.ByteBuffer;
 import java.util.Collection;
-import java.util.HashMap;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -77,18 +80,22 @@ public class MetaDataPrefetcher {
         this.metaDataFilter = Objects.requireNonNull(metaDataFilter, "metaDataFilter").orElse(null);
     }
 
+    /**
+     * Collects the lookups of the aligns, then loads them in a single batch per metadata type.
+     */
     public MetaDataAccessor prefetch(List<Align> aligns) {
+        final MetaDataQueries queries = collect(aligns);
+        return prefetch(queries);
+    }
+
+    MetaDataQueries collect(List<Align> aligns) {
         Objects.requireNonNull(aligns, "aligns");
 
         final MetaDataQueries queries = new MetaDataQueries();
         for (Align align : aligns) {
             collect(queries, align);
         }
-        return new MetaDataAccessor(
-                batchSqlUidMetaData(queries.sqlUidQueries),
-                batch(queries.sqlQueries, sqlMetaDataDao::getSqlMetaData),
-                batch(queries.stringQueries, stringMetaDataDao::getStringMetaData),
-                batch(queries.apiQueries, apiMetaDataDao::getApiMetaData));
+        return queries;
     }
 
     private void collect(MetaDataQueries queries, Align align) {
@@ -134,66 +141,82 @@ public class MetaDataPrefetcher {
     }
 
     private boolean isSqlMetaDataFiltered(Align align) {
-        return metaDataFilter != null && metaDataFilter.filter(align, MetaData.SQL);
+        if (metaDataFilter == null) {
+            return false;
+        }
+        return metaDataFilter.filter(align, MetaData.SQL);
     }
 
-    private Map<UidLookupKey, List<SqlUidMetaDataBo>> batchSqlUidMetaData(Map<UidLookupKey, SqlUidMetaDataDao.SqlUidMetaDataKey> queries) {
+    MetaDataAccessor prefetch(MetaDataQueries queries) {
+        Objects.requireNonNull(queries, "queries");
+
+        return new MetaDataAccessor(
+                batchSqlUidMetaData(queries.getSqlUidQueries()),
+                batch(queries.getSqlQueries(), sqlMetaDataDao::getSqlMetaData),
+                batch(queries.getStringQueries(), stringMetaDataDao::getStringMetaData),
+                batch(queries.getApiQueries(), apiMetaDataDao::getApiMetaData));
+    }
+
+    private MetaDataTable<UidLookupKey, SqlUidMetaDataBo> batchSqlUidMetaData(Map<UidLookupKey, SqlUidMetaDataDao.SqlUidMetaDataKey> queries) {
         if (queries.isEmpty()) {
-            return Map.of();
+            return MetaDataTable.empty();
         }
         List<List<SqlUidMetaDataBo>> results = sqlUidMetaDataDao.getSqlUidMetaData(queries.values());
-        return zip(queries.keySet(), results);
+        return MetaDataTable.zip(queries.keySet(), results);
     }
 
-    private static <K, V> Map<K, List<V>> batch(Collection<K> keys, Function<Collection<K>, List<List<V>>> loader) {
+    private static <K, V> MetaDataTable<K, V> batch(Collection<K> keys, Function<Collection<K>, List<List<V>>> loader) {
         if (keys.isEmpty()) {
-            return Map.of();
+            return MetaDataTable.empty();
         }
         List<List<V>> results = loader.apply(keys);
-        return zip(keys, results);
-    }
-
-    // keys and values must be in the same iteration order
-    private static <K, V> Map<K, List<V>> zip(Collection<K> keys, List<List<V>> values) {
-        if (keys.size() != values.size()) {
-            throw new IllegalStateException("batch metadata result size mismatch keys:" + keys.size() + " values:" + values.size());
-        }
-        Map<K, List<V>> map = new HashMap<>(keys.size());
-        int index = 0;
-        for (K key : keys) {
-            map.put(key, values.get(index++));
-        }
-        return map;
+        return MetaDataTable.zip(keys, results);
     }
 
     /**
-     * The lookups of a single prefetch, deduplicated by the lookup key.
+     * The metadata lookups of a single prefetch, deduplicated by the lookup key.
      */
-    private static final class MetaDataQueries {
+    static final class MetaDataQueries {
         // insertion-ordered so the DAO input stays aligned with the lookup keys.
         // SqlUidMetaDataKey holds a byte[] and cannot be a lookup key
-        private final Map<UidLookupKey, SqlUidMetaDataDao.SqlUidMetaDataKey> sqlUidQueries = new LinkedHashMap<>();
+        private final Map<UidLookupKey, SqlUidMetaDataKey> sqlUidQueries = new LinkedHashMap<>();
         // the DAO key is the lookup key
-        private final Set<SqlMetaDataDao.SqlMetaDataKey> sqlQueries = new LinkedHashSet<>();
-        private final Set<StringMetaDataDao.StringMetaDataKey> stringQueries = new LinkedHashSet<>();
-        private final Set<ApiMetaDataDao.ApiMetaDataKey> apiQueries = new LinkedHashSet<>();
+        private final Set<SqlMetaDataKey> sqlQueries = new LinkedHashSet<>();
+        private final Set<StringMetaDataKey> stringQueries = new LinkedHashSet<>();
+        private final Set<ApiMetaDataKey> apiQueries = new LinkedHashSet<>();
 
         void addSqlUid(ServiceUid serviceUid, String agentId, long agentStartTime, byte[] sqlUid) {
             sqlUidQueries.putIfAbsent(
                     new UidLookupKey(serviceUid, agentId, agentStartTime, ByteBuffer.wrap(sqlUid)),
-                    new SqlUidMetaDataDao.SqlUidMetaDataKey(serviceUid, agentId, agentStartTime, sqlUid));
+                    new SqlUidMetaDataKey(serviceUid, agentId, agentStartTime, sqlUid));
         }
 
         void addSql(ServiceUid serviceUid, String agentId, long agentStartTime, int sqlId) {
-            sqlQueries.add(new SqlMetaDataDao.SqlMetaDataKey(serviceUid, agentId, agentStartTime, sqlId));
+            sqlQueries.add(new SqlMetaDataKey(serviceUid, agentId, agentStartTime, sqlId));
         }
 
         void addString(ServiceUid serviceUid, String agentId, long agentStartTime, int stringId) {
-            stringQueries.add(new StringMetaDataDao.StringMetaDataKey(serviceUid, agentId, agentStartTime, stringId));
+            stringQueries.add(new StringMetaDataKey(serviceUid, agentId, agentStartTime, stringId));
         }
 
         void addApi(ServiceUid serviceUid, String agentId, long agentStartTime, int apiId) {
-            apiQueries.add(new ApiMetaDataDao.ApiMetaDataKey(serviceUid, agentId, agentStartTime, apiId));
+            apiQueries.add(new ApiMetaDataKey(serviceUid, agentId, agentStartTime, apiId));
+        }
+
+        Map<UidLookupKey, SqlUidMetaDataKey> getSqlUidQueries() {
+            return sqlUidQueries;
+        }
+
+        Set<SqlMetaDataKey> getSqlQueries() {
+            return Collections.unmodifiableSet(sqlQueries);
+        }
+
+        Set<StringMetaDataKey> getStringQueries() {
+            return Collections.unmodifiableSet(stringQueries);
+        }
+
+        Set<ApiMetaDataKey> getApiQueries() {
+            return Collections.unmodifiableSet(apiQueries);
         }
     }
 }

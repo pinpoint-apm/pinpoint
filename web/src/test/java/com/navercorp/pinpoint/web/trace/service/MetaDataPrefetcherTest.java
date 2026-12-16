@@ -92,6 +92,10 @@ class MetaDataPrefetcherTest {
         return new MetaDataPrefetcher(sqlMetaDataDao, sqlUidMetaDataDao, stringMetaDataDao, apiMetaDataDao, Optional.ofNullable(metaDataFilter));
     }
 
+    private MetaDataAccessor prefetch(MetaDataFilter metaDataFilter, List<Align> aligns) {
+        return newPrefetcher(metaDataFilter).prefetch(aligns);
+    }
+
     private Align newAlign(int apiId, List<AnnotationBo> annotationBoList) {
         Align align = mock(Align.class);
         when(align.getServiceUid()).thenReturn(SERVICE_UID);
@@ -112,9 +116,7 @@ class MetaDataPrefetcherTest {
 
     @Test
     void prefetch_empty() {
-        MetaDataPrefetcher prefetcher = newPrefetcher(null);
-
-        MetaDataAccessor accessor = prefetcher.prefetch(List.of());
+        MetaDataAccessor accessor = prefetch(null, List.of());
 
         verifyNoInteractions(sqlMetaDataDao, sqlUidMetaDataDao, stringMetaDataDao, apiMetaDataDao);
         assertThat(accessor.getSqlMetaData(SERVICE_UID, AGENT_ID, AGENT_START_TIME, 1)).isEmpty();
@@ -134,7 +136,7 @@ class MetaDataPrefetcherTest {
                 newAlign(10, List.of(sqlIdAnnotation(2))),
                 newAlign(10, List.of(sqlIdAnnotation(1))));
 
-        MetaDataAccessor accessor = newPrefetcher(null).prefetch(aligns);
+        MetaDataAccessor accessor = prefetch(null, aligns);
 
         ArgumentCaptor<Collection<SqlMetaDataDao.SqlMetaDataKey>> captor = newCaptor();
         verify(sqlMetaDataDao).getSqlMetaData(captor.capture());
@@ -159,7 +161,7 @@ class MetaDataPrefetcherTest {
                 newAlign(10, List.of(sqlUidAnnotation(sqlUid))),
                 newAlign(10, List.of(sqlUidAnnotation(sqlUid.clone()))));
 
-        MetaDataAccessor accessor = newPrefetcher(null).prefetch(aligns);
+        MetaDataAccessor accessor = prefetch(null, aligns);
 
         ArgumentCaptor<Collection<SqlUidMetaDataDao.SqlUidMetaDataKey>> captor = newCaptor();
         verify(sqlUidMetaDataDao).getSqlUidMetaData(captor.capture());
@@ -175,7 +177,7 @@ class MetaDataPrefetcherTest {
         Align align = newAlign(10, List.of(sqlIdAnnotation(1), sqlUidAnnotation(new byte[]{1})));
         when(metaDataFilter.filter(align, MetaDataFilter.MetaData.SQL)).thenReturn(true);
 
-        newPrefetcher(metaDataFilter).prefetch(List.of(align));
+        prefetch(metaDataFilter, List.of(align));
 
         verify(sqlMetaDataDao, never()).getSqlMetaData(anyCollection());
         verify(sqlUidMetaDataDao, never()).getSqlUidMetaData(anyCollection());
@@ -194,7 +196,7 @@ class MetaDataPrefetcherTest {
         when(otelAlign.hasException()).thenReturn(true);
         when(otelAlign.isOpenTelemetry()).thenReturn(true);
 
-        MetaDataAccessor accessor = newPrefetcher(null).prefetch(List.of(align, otelAlign));
+        MetaDataAccessor accessor = prefetch(null, List.of(align, otelAlign));
 
         ArgumentCaptor<Collection<StringMetaDataDao.StringMetaDataKey>> captor = newCaptor();
         verify(stringMetaDataDao).getStringMetaData(captor.capture());
@@ -210,7 +212,7 @@ class MetaDataPrefetcherTest {
                 newAlign(20, List.of()),
                 newAlign(10, null));
 
-        newPrefetcher(null).prefetch(aligns);
+        prefetch(null, aligns);
 
         ArgumentCaptor<Collection<ApiMetaDataDao.ApiMetaDataKey>> captor = newCaptor();
         verify(apiMetaDataDao).getApiMetaData(captor.capture());

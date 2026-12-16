@@ -27,7 +27,6 @@ import com.navercorp.pinpoint.web.dao.StringMetaDataDao.StringMetaDataKey;
 
 import java.nio.ByteBuffer;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -35,15 +34,15 @@ import java.util.Objects;
  * A missing key resolves to an empty list, matching the single-row DAO semantics.
  */
 public final class MetaDataAccessor {
-    private final Map<UidLookupKey, List<SqlUidMetaDataBo>> sqlUidMetaData;
-    private final Map<SqlMetaDataKey, List<SqlMetaDataBo>> sqlMetaData;
-    private final Map<StringMetaDataKey, List<StringMetaDataBo>> stringMetaData;
-    private final Map<ApiMetaDataKey, List<ApiMetaDataBo>> apiMetaData;
+    private final MetaDataTable<UidLookupKey, SqlUidMetaDataBo> sqlUidMetaData;
+    private final MetaDataTable<SqlMetaDataKey, SqlMetaDataBo> sqlMetaData;
+    private final MetaDataTable<StringMetaDataKey, StringMetaDataBo> stringMetaData;
+    private final MetaDataTable<ApiMetaDataKey, ApiMetaDataBo> apiMetaData;
 
-    MetaDataAccessor(Map<UidLookupKey, List<SqlUidMetaDataBo>> sqlUidMetaData,
-                     Map<SqlMetaDataKey, List<SqlMetaDataBo>> sqlMetaData,
-                     Map<StringMetaDataKey, List<StringMetaDataBo>> stringMetaData,
-                     Map<ApiMetaDataKey, List<ApiMetaDataBo>> apiMetaData) {
+    MetaDataAccessor(MetaDataTable<UidLookupKey, SqlUidMetaDataBo> sqlUidMetaData,
+                     MetaDataTable<SqlMetaDataKey, SqlMetaDataBo> sqlMetaData,
+                     MetaDataTable<StringMetaDataKey, StringMetaDataBo> stringMetaData,
+                     MetaDataTable<ApiMetaDataKey, ApiMetaDataBo> apiMetaData) {
         this.sqlUidMetaData = Objects.requireNonNull(sqlUidMetaData, "sqlUidMetaData");
         this.sqlMetaData = Objects.requireNonNull(sqlMetaData, "sqlMetaData");
         this.stringMetaData = Objects.requireNonNull(stringMetaData, "stringMetaData");
@@ -51,27 +50,19 @@ public final class MetaDataAccessor {
     }
 
     public List<SqlUidMetaDataBo> getSqlUidMetaData(ServiceUid serviceUid, String agentId, long time, byte[] sqlUid) {
-        return sqlUidMetaData.getOrDefault(
-                new UidLookupKey(serviceUid, agentId, time, ByteBuffer.wrap(sqlUid)),
-                List.of());
+        return sqlUidMetaData.get(new UidLookupKey(serviceUid, agentId, time, ByteBuffer.wrap(sqlUid)));
     }
 
     public List<SqlMetaDataBo> getSqlMetaData(ServiceUid serviceUid, String agentId, long time, int sqlId) {
-        return sqlMetaData.getOrDefault(
-                new SqlMetaDataKey(serviceUid, agentId, time, sqlId),
-                List.of());
+        return sqlMetaData.get(new SqlMetaDataKey(serviceUid, agentId, time, sqlId));
     }
 
     public List<StringMetaDataBo> getStringMetaData(ServiceUid serviceUid, String agentId, long time, int stringId) {
-        return stringMetaData.getOrDefault(
-                new StringMetaDataKey(serviceUid, agentId, time, stringId),
-                List.of());
+        return stringMetaData.get(new StringMetaDataKey(serviceUid, agentId, time, stringId));
     }
 
     public List<ApiMetaDataBo> getApiMetaData(ServiceUid serviceUid, String agentId, long time, int apiId) {
-        return apiMetaData.getOrDefault(
-                new ApiMetaDataKey(serviceUid, agentId, time, apiId),
-                List.of());
+        return apiMetaData.get(new ApiMetaDataKey(serviceUid, agentId, time, apiId));
     }
 
     // SqlUidMetaDataKey holds a byte[], the uid is wrapped for the content based equality
