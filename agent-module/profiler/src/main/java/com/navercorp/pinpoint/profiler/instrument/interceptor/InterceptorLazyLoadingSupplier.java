@@ -17,6 +17,7 @@
 package com.navercorp.pinpoint.profiler.instrument.interceptor;
 
 import com.navercorp.pinpoint.bootstrap.context.MethodDescriptor;
+import com.navercorp.pinpoint.bootstrap.interceptor.EmptyBlockInterceptor;
 import com.navercorp.pinpoint.bootstrap.interceptor.EmptyInterceptor;
 import com.navercorp.pinpoint.bootstrap.interceptor.Interceptor;
 import com.navercorp.pinpoint.profiler.instrument.ScopeInfo;
@@ -59,9 +60,33 @@ public class InterceptorLazyLoadingSupplier implements Supplier<Interceptor> {
 
         if (interceptor == null) {
             // defense
-            return EmptyInterceptor.empty();
+            return emptyInterceptor(interceptorClass);
         }
         return interceptor;
 
+    }
+
+    /**
+     * The woven method casts the interceptor to the base interface of its shape, so the no-op
+     * interceptor has to implement that interface. The plain shapes are checked first, in the same
+     * order as {@link InterceptorDefinitionFactory}.
+     */
+    static Interceptor emptyInterceptor(Class<?> interceptorClass) {
+        if (isAssignable(EmptyInterceptor.class, interceptorClass)) {
+            return EmptyInterceptor.empty();
+        }
+        if (isAssignable(EmptyBlockInterceptor.class, interceptorClass)) {
+            return EmptyBlockInterceptor.empty();
+        }
+        return EmptyInterceptor.empty();
+    }
+
+    private static boolean isAssignable(Class<?> emptyInterceptorClass, Class<?> interceptorClass) {
+        for (Class<?> baseInterface : emptyInterceptorClass.getInterfaces()) {
+            if (baseInterface.isAssignableFrom(interceptorClass)) {
+                return true;
+            }
+        }
+        return false;
     }
 }
