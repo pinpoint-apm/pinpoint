@@ -64,7 +64,7 @@ public class BindValueConverterTest {
         bb.putLong(uuid.getLeastSignificantBits());
         byte[] bytes = bb.array();
 
-        String uuidHex = uuid.toString().toUpperCase().replaceAll("-", "");
+        String uuidHex = uuid.toString().toUpperCase().replace("-", "");
         BindValueConverter bindValueConverter = BindValueConverter.defaultBindValueConverter();
         bindValueConverter.setHexBytesConverter();
         String setBytes = bindValueConverter.convert("setBytes", new Object[]{null, bytes});

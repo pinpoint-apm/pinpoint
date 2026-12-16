@@ -76,7 +76,7 @@ public class PinotIngestionTest {
             }
             sb.append("\"").append(new Date()).append("\"], ");
 
-            sb.append("\"timestamp\":" + time +"}");
+            sb.append("\"timestamp\":").append(time).append("}");
 
             producer.send(new ProducerRecord<>("random-test-topic", sb.toString()));
             time += 1000;

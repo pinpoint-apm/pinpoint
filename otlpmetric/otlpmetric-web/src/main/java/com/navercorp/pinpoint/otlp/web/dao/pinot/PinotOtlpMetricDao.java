@@ -78,7 +78,7 @@ public class PinotOtlpMetricDao implements OtlpMetricDao {
     @Deprecated
     @Override
     public List<String> getTags(String tenantId, String serviceName, String applicationName, String agentId, String metricGroupName, String metricName) {
-        OtlpMetricDetailsQueryParam queryParam = new OtlpMetricDetailsQueryParam(serviceName, applicationName, agentId, metricGroupName, metricName, new ArrayList<>(0));
+        OtlpMetricDetailsQueryParam queryParam = new OtlpMetricDetailsQueryParam(serviceName, applicationName, agentId, metricGroupName, metricName, List.of());
 
         List<String> tags = this.syncTemplate.selectList(NAMESPACE + "getTags", queryParam);
         return tags;
@@ -87,7 +87,7 @@ public class PinotOtlpMetricDao implements OtlpMetricDao {
     @Deprecated
     @Override
     public List<FieldAttribute> getFields(String serviceName, String applicationName, String agentId, String metricGroupName, String metricName, String tag) {
-        OtlpMetricDetailsQueryParam queryParam = new OtlpMetricDetailsQueryParam(serviceName, applicationName, agentId, metricGroupName, metricName, Arrays.asList(tag));
+        OtlpMetricDetailsQueryParam queryParam = new OtlpMetricDetailsQueryParam(serviceName, applicationName, agentId, metricGroupName, metricName, List.of(tag));
         return this.syncTemplate.selectList(NAMESPACE + "getFields", queryParam);
     }
 

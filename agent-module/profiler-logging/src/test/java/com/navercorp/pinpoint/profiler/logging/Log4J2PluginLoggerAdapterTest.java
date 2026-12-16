@@ -31,7 +31,7 @@ public class Log4J2PluginLoggerAdapterTest {
 
     @Test
     public void getSimpleName() {
-        assertEquals("int[]", Log4J2PluginLoggerAdapter.getSimpleName((new int[1]).getClass()));
+        assertEquals("int[]", Log4J2PluginLoggerAdapter.getSimpleName(int[].class));
         assertEquals("Log4J2PluginLoggerAdapterTest$Dummy", Log4J2PluginLoggerAdapter.getSimpleName(Dummy.class));
 
         Runnable r = new Runnable() {
