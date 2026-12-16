@@ -18,7 +18,8 @@
 package com.navercorp.pinpoint.plugin.ktor.client;
 
 public interface KtorClientTraceAccessor {
-    void _$PINPOINT$_setKtorClientTrace(KtorClientTraceHolder holder);
+    // KtorClientTraceHolder. The plugin class is not used as the field type. The target class loader would have to see it by name.
+    void _$PINPOINT$_setKtorClientTrace(Object holder);
 
-    KtorClientTraceHolder _$PINPOINT$_getKtorClientTrace();
+    Object _$PINPOINT$_getKtorClientTrace();
 }

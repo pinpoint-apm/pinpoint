@@ -385,9 +385,10 @@ public class ASMClass implements InstrumentClass {
 
     // A type defined by the plugin class loader is not visible to the target class loader.
     // The target class that implements it fails to load, so the transformation is abandoned.
+    // e.g. an accessor that refers to a class of the plugin jar
     private void checkVisibleToTargetClassLoader(Class<?> type) {
         if (type.getClassLoader() instanceof PluginClassLoader) {
-            throw new IllegalArgumentException("The type is not visible to the target class loader. type=" + type.getName());
+            throw new IllegalArgumentException("The type is not visible to the target class loader. It must not refer to a class of the plugin jar. type=" + type.getName());
         }
     }
 

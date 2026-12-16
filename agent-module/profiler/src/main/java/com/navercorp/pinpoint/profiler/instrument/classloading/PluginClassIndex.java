@@ -30,23 +30,19 @@ public class PluginClassIndex {
 
     private final Set<String> classNames;
     private final Set<String> exposedClassNames;
-    private final Set<String> closureClassNames;
-    // key : advice class name
-    private final Map<String, Set<String>> adviceReferenceMap;
+    // key : the accessor or the advice that breaks the rule
+    private final Map<String, Set<String>> violationMap;
+    private final Set<String> adviceViolationClassNames;
 
     public PluginClassIndex(Set<String> classNames, Set<String> exposedClassNames) {
-        this(classNames, exposedClassNames, Collections.<String>emptySet());
+        this(classNames, exposedClassNames, Collections.<String, Set<String>>emptyMap(), Collections.<String>emptySet());
     }
 
-    public PluginClassIndex(Set<String> classNames, Set<String> exposedClassNames, Set<String> closureClassNames) {
-        this(classNames, exposedClassNames, closureClassNames, Collections.<String, Set<String>>emptyMap());
-    }
-
-    public PluginClassIndex(Set<String> classNames, Set<String> exposedClassNames, Set<String> closureClassNames, Map<String, Set<String>> adviceReferenceMap) {
+    public PluginClassIndex(Set<String> classNames, Set<String> exposedClassNames, Map<String, Set<String>> violationMap, Set<String> adviceViolationClassNames) {
         this.classNames = Collections.unmodifiableSet(Objects.requireNonNull(classNames, "classNames"));
         this.exposedClassNames = Collections.unmodifiableSet(Objects.requireNonNull(exposedClassNames, "exposedClassNames"));
-        this.closureClassNames = Collections.unmodifiableSet(Objects.requireNonNull(closureClassNames, "closureClassNames"));
-        this.adviceReferenceMap = Collections.unmodifiableMap(Objects.requireNonNull(adviceReferenceMap, "adviceReferenceMap"));
+        this.violationMap = Collections.unmodifiableMap(Objects.requireNonNull(violationMap, "violationMap"));
+        this.adviceViolationClassNames = Collections.unmodifiableSet(Objects.requireNonNull(adviceViolationClassNames, "adviceViolationClassNames"));
     }
 
     /**
@@ -65,23 +61,29 @@ public class PluginClassIndex {
     }
 
     /**
-     * The exposed classes other than the accessor, getter and setter.
-     * They are exposed because an exposed class or an advice refers to them.
+     * The accessor, getter, setter and advice(@Aspect) classes that refer to a class of the plugin jar that is not exposed.
+     * The target class loader cannot resolve the class, so they are not applied to the target class.
      */
-    public Set<String> getClosureClassNames() {
-        return closureClassNames;
+    public Map<String, Set<String>> getViolationMap() {
+        return violationMap;
     }
 
     /**
-     * The exposed classes that the advice(@Aspect) class refers to directly.
-     * The body of the advice is copied into the target class, so the target class loader resolves them.
+     * The classes that the target class loader cannot see. It is empty, if the class keeps the rule.
      */
-    public Set<String> getAdviceReferences(String adviceClassName) {
-        final Set<String> references = adviceReferenceMap.get(adviceClassName);
+    public Set<String> getViolations(String className) {
+        final Set<String> references = violationMap.get(className);
         if (references == null) {
             return Collections.emptySet();
         }
         return references;
+    }
+
+    /**
+     * The advice(@Aspect) class that must not be copied into the target class.
+     */
+    public boolean isAdviceViolation(String className) {
+        return adviceViolationClassNames.contains(className);
     }
 
     public boolean contains(String className) {
@@ -97,7 +99,7 @@ public class PluginClassIndex {
         return "PluginClassIndex{" +
                 "classNames=" + classNames.size() +
                 ", exposedClassNames=" + exposedClassNames +
-                ", closureClassNames=" + closureClassNames.size() +
+                ", violationMap=" + violationMap +
                 '}';
     }
 }

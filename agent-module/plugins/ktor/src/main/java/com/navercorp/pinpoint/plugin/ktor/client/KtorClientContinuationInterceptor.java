@@ -78,7 +78,10 @@ public class KtorClientContinuationInterceptor implements AroundInterceptor {
 
     private KtorClientTraceHolder getHolder(Object target) {
         if (target instanceof KtorClientTraceAccessor) {
-            return ((KtorClientTraceAccessor) target)._$PINPOINT$_getKtorClientTrace();
+            final Object holder = ((KtorClientTraceAccessor) target)._$PINPOINT$_getKtorClientTrace();
+            if (holder instanceof KtorClientTraceHolder) {
+                return (KtorClientTraceHolder) holder;
+            }
         }
         return null;
     }

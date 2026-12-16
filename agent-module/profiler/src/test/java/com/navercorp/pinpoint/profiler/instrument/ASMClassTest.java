@@ -86,6 +86,7 @@ import com.navercorp.pinpoint.profiler.interceptor.factory.ExceptionHandlerFacto
 import com.navercorp.pinpoint.profiler.metadata.ApiMetaDataService;
 import com.navercorp.pinpoint.profiler.objectfactory.ObjectBinderFactory;
 import com.navercorp.pinpoint.bootstrap.instrument.InstrumentException;
+import com.navercorp.pinpoint.bootstrap.instrument.NotFoundInstrumentException;
 import com.navercorp.pinpoint.profiler.instrument.classloading.ClassInjector;
 import com.navercorp.pinpoint.profiler.instrument.classloading.DefineClass;
 import com.navercorp.pinpoint.profiler.instrument.classloading.DefineClassFactory;
@@ -95,9 +96,11 @@ import com.navercorp.pinpoint.profiler.instrument.classloading.PluginClassLoader
 import com.navercorp.pinpoint.profiler.instrument.classloading.PluginJarFixture;
 import com.navercorp.pinpoint.profiler.instrument.classloading.pluginloader.library.FixtureLibrary;
 import com.navercorp.pinpoint.profiler.instrument.classloading.pluginloader.plugin.FixtureAccessor;
+import com.navercorp.pinpoint.profiler.instrument.classloading.pluginloader.plugin.FixtureAspect;
 import com.navercorp.pinpoint.profiler.instrument.classloading.pluginloader.plugin.FixtureGetter;
 import com.navercorp.pinpoint.profiler.instrument.classloading.pluginloader.plugin.FixtureInterceptor;
 import com.navercorp.pinpoint.profiler.instrument.classloading.pluginloader.plugin.FixtureSetter;
+import com.navercorp.pinpoint.profiler.instrument.classloading.pluginloader.plugin.FixtureViolationAspect;
 import com.navercorp.pinpoint.profiler.plugin.PluginConfig;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -107,6 +110,8 @@ import org.objectweb.asm.tree.ClassNode;
 
 import java.io.InputStream;
 import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
@@ -742,7 +747,7 @@ public class ASMClassTest {
         final ClassInjector injector = new PluginClassLoaderHandler(defineClass, PluginJarFixture.newPluginConfig(PluginJarFixture.newPluginJar(PluginJarFixture.PLUGIN_CLASSES)));
         final ClassLoader target = new PluginJarFixture.TargetClassLoader();
         final Class<?> interceptorClass = injector.injectClass(target, FixtureInterceptor.class.getName());
-        // the accessor is defined into the target class loader. Its field type is a class of the plugin jar
+        // the accessor is defined into the target class loader
         final Class<?> accessorClass = injector.injectClass(target, FixtureAccessor.class.getName());
         assertEquals(target, accessorClass.getClassLoader());
 
@@ -759,6 +764,33 @@ public class ASMClassTest {
         final Object library = libraryClass.getDeclaredConstructor().newInstance();
         final Object interceptor = interceptorClass.getDeclaredConstructor().newInstance();
         assertEquals(Boolean.TRUE, interceptorClass.getMethod("isAccessor", Object.class).invoke(interceptor, library));
+    }
+
+    @Test
+    public void weave_adviceViolation() throws Exception {
+        final DefineClass defineClass = DefineClassFactory.getDefineClass();
+        final List<Class<?>> pluginClasses = new ArrayList<>(Arrays.asList(PluginJarFixture.PLUGIN_CLASSES));
+        pluginClasses.add(FixtureViolationAspect.class);
+        final ClassInjector injector = new PluginClassLoaderHandler(defineClass, PluginJarFixture.newPluginConfig(PluginJarFixture.newPluginJar(pluginClasses.toArray(new Class<?>[0]))));
+        final ClassLoader target = new PluginJarFixture.TargetClassLoader();
+        // the advice is read from the plugin jar
+        final InstrumentContext context = mock(InstrumentContext.class);
+        when(context.getResourceAsStream(any(ClassLoader.class), any(String.class))).thenAnswer(new Answer<InputStream>() {
+            @Override
+            public InputStream answer(InvocationOnMock invocation) throws Throwable {
+                return injector.getResourceAsStream((ClassLoader) invocation.getArguments()[0], (String) invocation.getArguments()[1]);
+            }
+        });
+
+        final ClassNode classNode = loader.get(FixtureLibrary.class.getName());
+        final ASMClass clazz = ASMClass.load(engineComponent, context, target, null, classNode);
+
+        // The body of the advice refers to a class of the plugin jar, so the advice is not copied into the target class.
+        assertThrows(NotFoundInstrumentException.class, () -> clazz.weave(FixtureViolationAspect.class.getName()));
+        assertFalse(clazz.isModified());
+        // the advice that keeps the rule
+        clazz.weave(FixtureAspect.class.getName());
+        assertTrue(clazz.isModified());
     }
 
     @Test

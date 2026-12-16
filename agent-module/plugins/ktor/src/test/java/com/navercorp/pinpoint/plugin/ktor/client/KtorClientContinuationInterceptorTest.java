@@ -142,8 +142,8 @@ class KtorClientContinuationInterceptorTest {
         }
 
         @Override
-        public void _$PINPOINT$_setKtorClientTrace(KtorClientTraceHolder holder) {
-            this.trace = holder;
+        public void _$PINPOINT$_setKtorClientTrace(Object holder) {
+            this.trace = (KtorClientTraceHolder) holder;
         }
 
         @Override

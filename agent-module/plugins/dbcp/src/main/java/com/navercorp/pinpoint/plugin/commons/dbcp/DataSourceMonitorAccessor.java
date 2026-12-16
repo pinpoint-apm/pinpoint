@@ -16,12 +16,15 @@
 
 package com.navercorp.pinpoint.plugin.commons.dbcp;
 
+import com.navercorp.pinpoint.bootstrap.plugin.monitor.DataSourceMonitor;
+
 /**
  * @author Taejin Koo
  */
 public interface DataSourceMonitorAccessor {
 
-    void _$PINPOINT$_setDataSourceMonitor(DbcpDataSourceMonitor dataSourceMonitor);
-    DbcpDataSourceMonitor _$PINPOINT$_getDataSourceMonitor();
+    // The plugin class is not used as the field type. The target class loader would have to see it by name.
+    void _$PINPOINT$_setDataSourceMonitor(DataSourceMonitor dataSourceMonitor);
+    DataSourceMonitor _$PINPOINT$_getDataSourceMonitor();
 
 }

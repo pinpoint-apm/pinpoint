@@ -13,9 +13,14 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package com.navercorp.pinpoint.profiler.instrument.classloading.pluginloader.plugin;
 
-public class FixtureCatchException extends RuntimeException {
-    private static final long serialVersionUID = 1L;
+import com.navercorp.pinpoint.bootstrap.instrument.aspect.Aspect;
+
+// breaks the rule. The body of the advice refers to a class of the plugin jar
+@Aspect
+public abstract class FixtureViolationAspect {
+    private String advice() {
+        return FixtureAspectHelper.help();
+    }
 }
