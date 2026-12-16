@@ -161,7 +161,7 @@ public class TransactionInfoServiceImpl implements TransactionInfoService {
                         break;
                     }
                 } else {
-                    if (Strings.CS.equals(record.getAgentId(), record.getAgentId())) {
+                    if (Strings.CS.equals(agentId, record.getAgentId())) {
                         recordSet.setFocusCallStackId(record.getId());
                         break;
                     }
