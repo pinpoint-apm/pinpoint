@@ -85,23 +85,4 @@ public class JbossUtility {
         }
     }
 
-    /**
-     * Fetch remote address details.
-     *
-     * @param remoteAddress the remote address
-     * @return the string
-     */
-    public static String fetchRemoteAddressDetails(final String remoteAddress) {
-        final List<String> remoteAddressInfos = new ArrayList<>();
-        InetAddress inetAddress = null;
-        try {
-            // TODO check DNSLookup risk
-            inetAddress = InetAddress.getByName(remoteAddress);
-        } catch (final UnknownHostException unknownHostException) {
-            LOGGER.error("An error occurred while fetching ip address from host name - {}", remoteAddress, unknownHostException);
-            return remoteAddress;
-        }
-        initializeRemoteAddressInfo(remoteAddressInfos, inetAddress);
-        return remoteAddressInfos.toString();
-    }
 }
