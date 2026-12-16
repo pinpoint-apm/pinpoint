@@ -36,7 +36,7 @@ public class PrefixFilterTest {
             byte[] buffer = new byte[4];
             BytesUtils.writeVar32(i, buffer, 0);
 
-            logger.debug(compare(before, buffer) + ", " + compare(buffer, before) + ", " + compare(buffer, buffer));
+            logger.debug("{}, {}, {}", compare(before, buffer), compare(buffer, before), compare(buffer, buffer));
 
             before = Arrays.copyOf(buffer, 4);
 

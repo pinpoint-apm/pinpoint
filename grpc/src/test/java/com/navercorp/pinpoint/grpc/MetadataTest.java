@@ -24,7 +24,7 @@ import org.apache.logging.log4j.Logger;
 import org.junit.jupiter.api.Test;
 
 public class MetadataTest {
-    private static final Logger logger = LogManager.getLogger(ChannelFactoryTest.class);
+    private final Logger logger = LogManager.getLogger(this.getClass());
 
     @Test
     public void metadataTest() {

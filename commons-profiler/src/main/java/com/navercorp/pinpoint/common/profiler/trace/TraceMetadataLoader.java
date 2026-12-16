@@ -69,7 +69,7 @@ public class TraceMetadataLoader {
 
         for (TraceMetadataProvider provider : providers) {
             if (logger.isInfoEnabled()) {
-                logger.info("Loading TraceMetadataProvider: " + provider.getClass().getName() + " from:" + provider);
+                logger.info("Loading TraceMetadataProvider: {} from:{}", provider.getClass().getName(), provider);
             }
 
             TraceMetadataSetupContextImpl context = new TraceMetadataSetupContextImpl(provider);
@@ -118,7 +118,7 @@ public class TraceMetadataLoader {
             AnnotationKeyMatcher annotationKeyMatcher = displayArgumentMatcher.getAnnotationKeyMatcher();
             if (annotationKeyMatcher != null) {
                 if (logger.isDebugEnabled()) {
-                    logger.debug("add DefaultAnnotationKeyMatcher ServiceType:" + displayArgumentMatcher.getServiceType() + ", AnnotationKeyMatcher:" + annotationKeyMatcher);
+                    logger.debug("add DefaultAnnotationKeyMatcher ServiceType:{}, AnnotationKeyMatcher:{}", displayArgumentMatcher.getServiceType(), annotationKeyMatcher);
                 }
                 builder.addAnnotationKeyMatcher(displayArgumentMatcher.getServiceType(), annotationKeyMatcher);
             }
@@ -128,7 +128,7 @@ public class TraceMetadataLoader {
                 ServiceType serviceType = serviceTypeInfo.getServiceType();
                 AnnotationKeyMatcher primaryAnnotationKeyMatcher = serviceTypeInfo.getPrimaryAnnotationKeyMatcher();
                 if (logger.isDebugEnabled()) {
-                    logger.debug("add AnnotationKeyMatcher ServiceType:" + serviceType + ", AnnotationKeyMatcher:" + primaryAnnotationKeyMatcher);
+                    logger.debug("add AnnotationKeyMatcher ServiceType:{}, AnnotationKeyMatcher:{}", serviceType, primaryAnnotationKeyMatcher);
                 }
                 builder.addAnnotationKeyMatcher(serviceType, primaryAnnotationKeyMatcher);
             }

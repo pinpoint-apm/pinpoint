@@ -52,7 +52,7 @@ public class MongoWriteConcernMapper {
                     writeConcernMap.put(key, value);
                 } catch (IllegalAccessException e) {
                     PluginLogger logger = PluginLogManager.getLogger(this.getClass());
-                    logger.warn("WriteConcern access error Caused by:" + e.getMessage(), e);
+                    logger.warn("WriteConcern access error Caused by:{}", e.getMessage(), e);
                 }
             }
         }

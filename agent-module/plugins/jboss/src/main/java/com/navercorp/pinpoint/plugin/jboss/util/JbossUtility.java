@@ -81,7 +81,7 @@ public class JbossUtility {
                 }
             }
         } catch (final Exception exception) {
-            LOGGER.error("An error occurred while searching for a network interface that has specified address bound to it - {}" + inetAddress, exception);
+            LOGGER.error("An error occurred while searching for a network interface that has specified address bound to it - {}", inetAddress, exception);
         }
     }
 

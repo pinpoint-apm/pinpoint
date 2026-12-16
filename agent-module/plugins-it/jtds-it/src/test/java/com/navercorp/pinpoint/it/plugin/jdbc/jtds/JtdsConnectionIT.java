@@ -171,7 +171,7 @@ public class JtdsConnectionIT {
 
     private void preparedStatement(Connection connection) throws SQLException {
         try (PreparedStatement preparedStatement = connection.prepareStatement("select 1")) {
-            logger.debug("PreparedStatement className:" + preparedStatement.getClass().getName());
+            logger.debug("PreparedStatement className:{}", preparedStatement.getClass().getName());
             try (ResultSet resultSet = preparedStatement.executeQuery()) {
                 fetchResultSet(resultSet);
             }

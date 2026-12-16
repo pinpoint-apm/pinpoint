@@ -2,9 +2,6 @@ package com.navercorp.pinpoint.profiler.context.errorhandler;
 
 import com.navercorp.pinpoint.bootstrap.config.ProfilerConfig;
 import com.navercorp.pinpoint.bootstrap.config.ProfilerConfigLoader;
-import com.navercorp.pinpoint.profiler.context.DefaultAsyncContext;
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
 import org.junit.jupiter.api.Test;
 
 import java.util.Map;
@@ -14,7 +11,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 public class OptionKeyTest {
-    private final Logger logger = LogManager.getLogger(DefaultAsyncContext.class);
 
     @Test
     public void getKey() {

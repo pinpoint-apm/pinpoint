@@ -20,6 +20,7 @@ import com.navercorp.pinpoint.bootstrap.instrument.lambda.LambdaBytecodeHandler;
 import com.navercorp.pinpoint.bootstrap.module.ClassFileTransformModuleAdaptor;
 import com.navercorp.pinpoint.bootstrap.module.JavaModuleFactory;
 import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 import java.security.ProtectionDomain;
 import java.util.Objects;
@@ -49,7 +50,8 @@ public class DefaultLambdaBytecodeHandler implements LambdaBytecodeHandler {
                     return transform;
                 }
             } catch (Exception e) {
-                LogManager.getLogger(this.getClass()).warn("lambda transform fail Caused by:" + e.getMessage(), e);
+                Logger logger = LogManager.getLogger(this.getClass());
+                logger.warn("lambda transform fail Caused by:{}", e.getMessage(), e);
             }
         }
         return data;

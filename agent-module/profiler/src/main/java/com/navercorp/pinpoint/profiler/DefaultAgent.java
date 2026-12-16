@@ -238,7 +238,7 @@ public class DefaultAgent implements Agent {
             Thread shutdownThread = pinpointThreadFactory.newThread(new Runnable() {
                 @Override
                 public void run() {
-                    logger.info("stop() started. threadName:" + Thread.currentThread().getName());
+                    logger.info("stop() started. threadName:{}", Thread.currentThread().getName());
                     DefaultAgent.this.close();
                 }
             });

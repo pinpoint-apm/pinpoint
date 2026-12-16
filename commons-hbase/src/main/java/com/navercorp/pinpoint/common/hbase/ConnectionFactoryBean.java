@@ -116,7 +116,7 @@ public class ConnectionFactoryBean implements FactoryBean<Connection>, Initializ
             try {
                 connection.close();
             } catch (IOException e) {
-                logger.warn("Hbase Connection.close() error: " + e.getMessage(), e);
+                logger.warn("Hbase Connection.close() error: {}", e.getMessage(), e);
             }
         }
 

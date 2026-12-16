@@ -107,14 +107,14 @@ public class HelloWorldStreamServer implements HelloWorldServer {
                         try {
                             // Accept and enqueue the request.
                             String name = request.getName();
-                            logger.info("--> " + name);
+                            logger.info("--> {}", name);
 
                             // Simulate server "work"
                             Thread.sleep(100);
 
                             // Send a response.
                             String message = "Hello " + name;
-                            logger.info("<-- " + message);
+                            logger.info("<-- {}", message);
                             HelloReply reply = HelloReply.newBuilder().setMessage(message).build();
                             responseObserver.onNext(reply);
 

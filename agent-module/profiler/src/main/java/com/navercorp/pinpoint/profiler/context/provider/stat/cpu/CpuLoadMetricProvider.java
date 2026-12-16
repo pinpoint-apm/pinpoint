@@ -86,7 +86,7 @@ public class CpuLoadMetricProvider implements Provider<CpuLoadMetric> {
                 return CpuLoadMetric.UNSUPPORTED_CPU_LOAD_METRIC;
             }
         } catch (ReflectiveOperationException e) {
-            logger.warn("Error creating CpuLoadMetric [" + classToLoad + "]");
+            logger.warn("Error creating CpuLoadMetric [{}]", classToLoad);
             return CpuLoadMetric.UNSUPPORTED_CPU_LOAD_METRIC;
         }
     }

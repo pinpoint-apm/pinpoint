@@ -41,7 +41,7 @@ public class TestBeforeInterceptor implements StaticAroundInterceptor {
 
     @Override
     public void before(Object target, String className, String methodName, String parameterDescription, Object[] args) {
-        logger.info("BEFORE target:" + target + " " + className + "." + methodName + parameterDescription + " args:" + Arrays.toString(args));
+        logger.info("BEFORE target:{} {}.{}{} args:{}", target, className, methodName, parameterDescription, Arrays.toString(args));
         this.target = target;
         this.className = className;
         this.methodName = methodName;

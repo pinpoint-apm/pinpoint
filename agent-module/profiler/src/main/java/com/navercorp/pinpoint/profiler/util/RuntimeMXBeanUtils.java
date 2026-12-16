@@ -88,7 +88,7 @@ public final class RuntimeMXBeanUtils {
             return RUNTIME_MBEAN.getStartTime();
         } catch (UnsupportedOperationException e) {
             final Logger logger = getLogger();
-            logger.warn("RuntimeMXBean.getStartTime() unsupported. Caused:" + e.getMessage(), e);
+            logger.warn("RuntimeMXBean.getStartTime() unsupported. Caused:{}", e.getMessage(), e);
             return System.currentTimeMillis();
         }
     }

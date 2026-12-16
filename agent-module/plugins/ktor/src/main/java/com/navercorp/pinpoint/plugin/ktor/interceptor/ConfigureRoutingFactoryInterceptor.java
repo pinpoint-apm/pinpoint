@@ -63,7 +63,7 @@ public class ConfigureRoutingFactoryInterceptor implements AroundInterceptor {
         // If you want to trace inherited methods, you have to retranform super classes, too.
         instrumentor.retransform(clazz, transformer);
         if (isDebug) {
-            logger.debug("Retransform class=" + clazz.getName());
+            logger.debug("Retransform class={}", clazz.getName());
         }
     }
 }

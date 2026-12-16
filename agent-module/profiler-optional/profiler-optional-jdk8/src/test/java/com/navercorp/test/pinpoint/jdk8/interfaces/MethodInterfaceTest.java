@@ -233,7 +233,7 @@ public class MethodInterfaceTest {
 
         @Override
         public Class<?> loadClass(final String name) throws ClassNotFoundException {
-            logger.debug("TestClassLoader.loadClass " + name);
+            logger.debug("TestClassLoader.loadClass {}", name);
             if (targetClassNameList.contains(name)) {
                 try {
                     ClassNode classNode = get(JavaAssistUtils.javaNameToJvmName(name));
@@ -269,7 +269,7 @@ public class MethodInterfaceTest {
                     throw new ClassNotFoundException("Load error: " + ex.toString(), ex);
                 }
             }
-            logger.debug("Super.loadClass " + name);
+            logger.debug("Super.loadClass {}", name);
             return super.loadClass(name);
         }
     }

@@ -145,7 +145,7 @@ public class ActiveMQClientPlugin implements ProfilerPlugin, TransformTemplateAw
                     method.addScopedInterceptor(ActiveMQMessageProducerSendInterceptor.class, va(excludeDestinationFilter), ActiveMQClientConstants.ACTIVEMQ_CLIENT_SCOPE);
                 } catch (Exception e) {
                     if (logger.isWarnEnabled()) {
-                        logger.warn("Unsupported method " + method, e);
+                        logger.warn("Unsupported method {}", method, e);
                     }
                 }
             }

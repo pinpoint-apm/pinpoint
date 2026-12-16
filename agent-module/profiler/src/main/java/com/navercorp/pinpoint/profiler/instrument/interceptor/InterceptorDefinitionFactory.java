@@ -220,7 +220,7 @@ public class InterceptorDefinitionFactory {
             try {
                 return interceptorClazz.getMethod(searchMethodName, searchMethodParameter);
             } catch (NoSuchMethodException ex) {
-                logger.debug(searchMethodName +" DeclaredMethod not found.");
+                logger.debug("{} DeclaredMethod not found.", searchMethodName);
             }
             return null;
         }

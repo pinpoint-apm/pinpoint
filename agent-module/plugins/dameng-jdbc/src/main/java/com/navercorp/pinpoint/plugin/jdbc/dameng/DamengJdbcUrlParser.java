@@ -131,7 +131,7 @@ public class DamengJdbcUrlParser implements JdbcUrlParserV2 {
             if (keyValue != null) {
                 map.put(keyValue.getKey(), keyValue.getValue());
             } else {
-                logger.info("Parse failed " + v) ;
+                logger.info("Parse failed {}", v) ;
             }
         }
         return map;

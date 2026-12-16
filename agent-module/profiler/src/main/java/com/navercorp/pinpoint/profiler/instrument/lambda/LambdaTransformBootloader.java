@@ -67,7 +67,7 @@ public class LambdaTransformBootloader {
             final Class<?> unsafeDelegator = getDelegator();
             invoke(lambdaBytecodeHandler, unsafeDelegator);
         } catch (Exception e) {
-            logger.error("LambdaBytecodeHandler registration fail Caused by:" + e.getMessage(), e);
+            logger.error("LambdaBytecodeHandler registration fail Caused by:{}", e.getMessage(), e);
         }
     }
 

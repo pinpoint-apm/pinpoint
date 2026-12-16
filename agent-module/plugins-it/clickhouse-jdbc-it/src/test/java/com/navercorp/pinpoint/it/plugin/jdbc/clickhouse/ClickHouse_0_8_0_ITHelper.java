@@ -54,7 +54,7 @@ public class ClickHouse_0_8_0_ITHelper {
 
         final Connection conn = driver.connect(jdbcUrl, properties);
 
-        logger.info("Connected to: " + conn.getMetaData().getURL());
+        logger.info("Connected to: {}", conn.getMetaData().getURL());
         return conn;
     }
 

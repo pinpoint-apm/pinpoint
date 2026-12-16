@@ -42,7 +42,7 @@ public final class JsonUtils {
             } catch (InstrumentException e) {
                 final PluginLogger logger = PluginLogManager.getLogger(JsonUtils.class);
                 if (logger.isWarnEnabled()) {
-                    logger.warn("Unsupported method " + method, e);
+                    logger.warn("Unsupported method {}", method, e);
                 }
             }
         }

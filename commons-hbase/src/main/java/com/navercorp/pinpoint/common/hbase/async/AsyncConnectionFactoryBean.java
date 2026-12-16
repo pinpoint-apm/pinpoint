@@ -93,7 +93,7 @@ public class AsyncConnectionFactoryBean implements FactoryBean<AsyncConnection>,
             try {
                 connection.close();
             } catch (IOException e) {
-                logger.warn("Hbase Connection.close() error: " + e.getMessage(), e);
+                logger.warn("Hbase Connection.close() error: {}", e.getMessage(), e);
             }
         }
         cleaner.clean();
