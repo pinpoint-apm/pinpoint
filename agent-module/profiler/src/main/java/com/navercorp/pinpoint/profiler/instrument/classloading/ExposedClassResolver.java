@@ -18,33 +18,20 @@ package com.navercorp.pinpoint.profiler.instrument.classloading;
 
 import com.navercorp.pinpoint.bootstrap.instrument.aspect.Aspect;
 import com.navercorp.pinpoint.common.util.IOUtils;
-import com.navercorp.pinpoint.profiler.instrument.ASMVersion;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.objectweb.asm.ClassReader;
-import org.objectweb.asm.ConstantDynamic;
-import org.objectweb.asm.Handle;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
-import org.objectweb.asm.signature.SignatureReader;
-import org.objectweb.asm.signature.SignatureVisitor;
-import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.AnnotationNode;
 import org.objectweb.asm.tree.ClassNode;
-import org.objectweb.asm.tree.FieldInsnNode;
-import org.objectweb.asm.tree.FieldNode;
-import org.objectweb.asm.tree.InvokeDynamicInsnNode;
-import org.objectweb.asm.tree.LdcInsnNode;
-import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
-import org.objectweb.asm.tree.MultiANewArrayInsnNode;
-import org.objectweb.asm.tree.TryCatchBlockNode;
-import org.objectweb.asm.tree.TypeInsnNode;
 
+import java.io.ByteArrayInputStream;
+import java.io.DataInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.util.ArrayDeque;
-import java.util.Deque;
+import java.util.ArrayList;
 import java.util.Enumeration;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -52,17 +39,19 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
 
 /**
  * Finds the classes of a plugin jar that the target class loader must see by name.
- * <ul>
- * <li>The interfaces that InstrumentClass.addField(), addGetter() and addSetter() accept. The target class implements them.</li>
- * <li>The classes referenced by an @Aspect class. The body of the advice is copied into the target class.</li>
- * <li>The classes of the plugin jar referenced by the classes above.</li>
- * </ul>
- * The other classes can be loaded by a class loader whose parent is the target class loader.
+ * They are the interfaces that InstrumentClass.addField(), addGetter() and addSetter() accept. The target class implements them.
+ * The other classes are loaded by a class loader whose parent is the target class loader.
+ * <p>
+ * The target class loader resolves the classes that an exposed interface and an advice(@Aspect) refer to.
+ * The body of the advice is copied into the target class.
+ * So they must not refer to a class of the plugin jar that is not exposed.
+ * The one that does is reported and not applied to the target class.
  *
  * @author jaehong.kim
  */
@@ -80,22 +69,72 @@ public class ExposedClassResolver {
 
         final Set<String> classNames = readClassNames(jarFile);
         try {
-            final Map<String, ClassNode> classNodeMap = readClassNodes(jarFile);
-            final Set<String> exposedClassNames = resolveExposedClassNames(classNodeMap);
-            final Set<String> closureClassNames = new HashSet<>();
-            for (String exposedClassName : exposedClassNames) {
-                final ClassNode classNode = classNodeMap.get(exposedClassName.replace('.', '/'));
-                if (!isAccessorShape(classNode)) {
-                    closureClassNames.add(exposedClassName);
-                }
+            final PluginClassIndex pluginClassIndex = resolve(jarFile, classNames);
+            if (!pluginClassIndex.getViolationMap().isEmpty()) {
+                logger.warn("The accessor or the advice refers to a class of the plugin jar that the target class loader cannot see. It is not applied to the target class. " +
+                        "Use a type that the target class loader sees, e.g. java.lang.Object or a type of pinpoint-bootstrap. jarFile:{} violations:{}", jarFile.getName(), pluginClassIndex.getViolationMap());
             }
-            final Map<String, Set<String>> adviceReferenceMap = resolveAdviceReferences(classNodeMap, exposedClassNames);
-            return new PluginClassIndex(classNames, exposedClassNames, closureClassNames, adviceReferenceMap);
+            return pluginClassIndex;
         } catch (Exception e) {
             // The classes are defined into the target class loader, if the plugin jar cannot be analyzed.
             logger.warn("Failed to resolve the exposed classes. Expose all classes of the plugin jar. jarFile:{} Caused by:{}", jarFile.getName(), e.getMessage(), e);
             return PluginClassIndex.exposeAll(classNames);
         }
+    }
+
+    private PluginClassIndex resolve(JarFile jarFile, Set<String> classNames) throws IOException {
+        // key : class name, value : the Utf8 constants of the class file
+        final Map<String, List<String>> accessorMap = new HashMap<>();
+        final Map<String, List<String>> adviceMap = new HashMap<>();
+        final Enumeration<JarEntry> entries = jarFile.entries();
+        while (entries.hasMoreElements()) {
+            final JarEntry jarEntry = entries.nextElement();
+            if (toClassName(jarEntry.getName()) == null) {
+                continue;
+            }
+            final byte[] classBinary = read(jarFile, jarEntry);
+            final ClassNode classNode = new ClassNode();
+            final ClassReader classReader = new ClassReader(classBinary);
+            // The declaration is enough.
+            classReader.accept(classNode, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+            final String className = classNode.name.replace('/', '.');
+            if (isAccessorShape(classNode)) {
+                accessorMap.put(className, readUtf8Constants(classBinary));
+            } else if (isAspect(classNode)) {
+                // The advice class is not loaded. It is read as a resource.
+                adviceMap.put(className, readUtf8Constants(classBinary));
+            }
+        }
+
+        final Set<String> exposedClassNames = new HashSet<>(accessorMap.keySet());
+        // key : the class that breaks the rule, value : the classes that the target class loader cannot see
+        final Map<String, Set<String>> violationMap = new HashMap<>();
+        final Set<String> adviceViolationClassNames = new HashSet<>();
+        // An interface that refers to a rejected interface is rejected too. e.g. the super interface
+        boolean rejected = true;
+        while (rejected) {
+            rejected = false;
+            for (Map.Entry<String, List<String>> entry : accessorMap.entrySet()) {
+                final String className = entry.getKey();
+                if (!exposedClassNames.contains(className)) {
+                    continue;
+                }
+                final Set<String> references = findReferences(className, entry.getValue(), classNames, exposedClassNames);
+                if (!references.isEmpty()) {
+                    exposedClassNames.remove(className);
+                    violationMap.put(className, references);
+                    rejected = true;
+                }
+            }
+        }
+        for (Map.Entry<String, List<String>> entry : adviceMap.entrySet()) {
+            final Set<String> references = findReferences(entry.getKey(), entry.getValue(), classNames, exposedClassNames);
+            if (!references.isEmpty()) {
+                violationMap.put(entry.getKey(), references);
+                adviceViolationClassNames.add(entry.getKey());
+            }
+        }
+        return new PluginClassIndex(classNames, exposedClassNames, violationMap, adviceViolationClassNames);
     }
 
     private Set<String> readClassNames(JarFile jarFile) {
@@ -122,23 +161,6 @@ public class ExposedClassResolver {
         return internalName.replace('/', '.');
     }
 
-    private Map<String, ClassNode> readClassNodes(JarFile jarFile) throws IOException {
-        final Map<String, ClassNode> classNodeMap = new HashMap<>();
-        final Enumeration<JarEntry> entries = jarFile.entries();
-        while (entries.hasMoreElements()) {
-            final JarEntry jarEntry = entries.nextElement();
-            if (toClassName(jarEntry.getName()) == null) {
-                continue;
-            }
-            final byte[] classBinary = read(jarFile, jarEntry);
-            final ClassNode classNode = new ClassNode();
-            final ClassReader classReader = new ClassReader(classBinary);
-            classReader.accept(classNode, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
-            classNodeMap.put(classNode.name, classNode);
-        }
-        return classNodeMap;
-    }
-
     private byte[] read(JarFile jarFile, JarEntry jarEntry) throws IOException {
         final InputStream inputStream = jarFile.getInputStream(jarEntry);
         try {
@@ -148,64 +170,95 @@ public class ExposedClassResolver {
         }
     }
 
-    // key and value : internal name
-    private Set<String> resolveExposedClassNames(Map<String, ClassNode> classNodeMap) {
-        final Deque<String> queue = new ArrayDeque<>();
-        for (ClassNode classNode : classNodeMap.values()) {
-            if (isAccessorShape(classNode)) {
-                queue.add(classNode.name);
+    /**
+     * The classes of the plugin jar, other than the exposed classes, that the class file refers to.
+     * Every symbolic reference of a class file is an Utf8 constant of its constant pool:
+     * a class name, a descriptor, a generic signature, an annotation and a string.
+     * A name that is only a part of a constant is found too. The check is not missed, it can be excessive.
+     */
+    private Set<String> findReferences(String className, List<String> utf8Constants, Set<String> classNames, Set<String> exposedClassNames) {
+        final Set<String> references = new TreeSet<>();
+        for (String reference : classNames) {
+            if (reference.equals(className) || exposedClassNames.contains(reference)) {
+                continue;
             }
-            if (isAspect(classNode)) {
-                // The advice class is not loaded. It is read as a resource.
-                for (String reference : getReferences(classNode)) {
-                    if (!reference.equals(classNode.name)) {
-                        queue.add(reference);
-                    }
+            final String internalName = reference.replace('.', '/');
+            for (String utf8Constant : utf8Constants) {
+                // a.b.C : the name in a string. e.g. Class.forName()
+                if (contains(utf8Constant, internalName) || contains(utf8Constant, reference)) {
+                    references.add(reference);
+                    break;
                 }
             }
         }
-
-        final Set<String> exposed = new HashSet<>();
-        while (!queue.isEmpty()) {
-            final String internalName = queue.poll();
-            final ClassNode classNode = classNodeMap.get(internalName);
-            if (classNode == null) {
-                // not in the plugin jar
-                continue;
-            }
-            if (isAspect(classNode)) {
-                continue;
-            }
-            if (!exposed.add(internalName)) {
-                continue;
-            }
-            queue.addAll(getReferences(classNode));
-        }
-
-        final Set<String> exposedClassNames = new HashSet<>();
-        for (String internalName : exposed) {
-            exposedClassNames.add(internalName.replace('/', '.'));
-        }
-        return exposedClassNames;
+        return references;
     }
 
-    // key : advice class name, value : the exposed classes that the advice refers to directly
-    private Map<String, Set<String>> resolveAdviceReferences(Map<String, ClassNode> classNodeMap, Set<String> exposedClassNames) {
-        final Map<String, Set<String>> adviceReferenceMap = new HashMap<>();
-        for (ClassNode classNode : classNodeMap.values()) {
-            if (!isAspect(classNode)) {
-                continue;
+    private boolean contains(String text, String name) {
+        int index = text.indexOf(name);
+        while (index != -1) {
+            final int end = index + name.length();
+            // a/b/CD and a/b/C$1 are the other classes
+            if (end == text.length() || !Character.isJavaIdentifierPart(text.charAt(end))) {
+                return true;
             }
-            final Set<String> references = new HashSet<>();
-            for (String reference : getReferences(classNode)) {
-                final String className = reference.replace('/', '.');
-                if (exposedClassNames.contains(className)) {
-                    references.add(className);
-                }
-            }
-            adviceReferenceMap.put(classNode.name.replace('/', '.'), references);
+            index = text.indexOf(name, index + 1);
         }
-        return adviceReferenceMap;
+        return false;
+    }
+
+    /**
+     * The Utf8 constants of the constant pool. JVMS 4.4
+     */
+    List<String> readUtf8Constants(byte[] classBinary) throws IOException {
+        final List<String> utf8Constants = new ArrayList<>();
+        final DataInputStream in = new DataInputStream(new ByteArrayInputStream(classBinary));
+        // magic, minor_version, major_version
+        skip(in, 8);
+        final int constantPoolCount = in.readUnsignedShort();
+        for (int i = 1; i < constantPoolCount; i++) {
+            final int tag = in.readUnsignedByte();
+            switch (tag) {
+                case 1: // Utf8
+                    utf8Constants.add(in.readUTF());
+                    break;
+                case 3: // Integer
+                case 4: // Float
+                case 9: // Fieldref
+                case 10: // Methodref
+                case 11: // InterfaceMethodref
+                case 12: // NameAndType
+                case 17: // Dynamic
+                case 18: // InvokeDynamic
+                    skip(in, 4);
+                    break;
+                case 5: // Long
+                case 6: // Double
+                    skip(in, 8);
+                    // takes two entries
+                    i++;
+                    break;
+                case 7: // Class
+                case 8: // String
+                case 16: // MethodType
+                case 19: // Module
+                case 20: // Package
+                    skip(in, 2);
+                    break;
+                case 15: // MethodHandle
+                    skip(in, 3);
+                    break;
+                default:
+                    throw new IOException("Unknown constant pool tag " + tag);
+            }
+        }
+        return utf8Constants;
+    }
+
+    private void skip(DataInputStream in, int length) throws IOException {
+        if (in.skipBytes(length) != length) {
+            throw new IOException("Unexpected end of the class file");
+        }
     }
 
     /**
@@ -261,212 +314,5 @@ public class ExposedClassResolver {
             }
         }
         return false;
-    }
-
-    private Set<String> getReferences(ClassNode classNode) {
-        final Set<String> references = new HashSet<>();
-        addInternalName(references, classNode.superName);
-        for (String interfaceName : classNode.interfaces) {
-            addInternalName(references, interfaceName);
-        }
-        // The generic signature and the type annotation are read by reflection. e.g. Method.getGenericReturnType()
-        addSignature(references, classNode.signature);
-        addAnnotations(references, classNode.visibleAnnotations);
-        addAnnotations(references, classNode.invisibleAnnotations);
-        addAnnotations(references, classNode.visibleTypeAnnotations);
-        addAnnotations(references, classNode.invisibleTypeAnnotations);
-        for (FieldNode fieldNode : classNode.fields) {
-            addType(references, Type.getType(fieldNode.desc));
-            addSignature(references, fieldNode.signature);
-            addAnnotations(references, fieldNode.visibleAnnotations);
-            addAnnotations(references, fieldNode.invisibleAnnotations);
-            addAnnotations(references, fieldNode.visibleTypeAnnotations);
-            addAnnotations(references, fieldNode.invisibleTypeAnnotations);
-        }
-        for (MethodNode methodNode : classNode.methods) {
-            addMethodDescriptor(references, methodNode.desc);
-            addSignature(references, methodNode.signature);
-            addAnnotations(references, methodNode.visibleTypeAnnotations);
-            addAnnotations(references, methodNode.invisibleTypeAnnotations);
-            if (methodNode.exceptions != null) {
-                for (String exception : methodNode.exceptions) {
-                    addInternalName(references, exception);
-                }
-            }
-            addAnnotations(references, methodNode.visibleAnnotations);
-            addAnnotations(references, methodNode.invisibleAnnotations);
-            addParameterAnnotations(references, methodNode.visibleParameterAnnotations);
-            addParameterAnnotations(references, methodNode.invisibleParameterAnnotations);
-            addAnnotationValue(references, methodNode.annotationDefault);
-            if (methodNode.tryCatchBlocks != null) {
-                for (TryCatchBlockNode tryCatchBlockNode : methodNode.tryCatchBlocks) {
-                    // null : finally
-                    addInternalName(references, tryCatchBlockNode.type);
-                }
-            }
-            for (AbstractInsnNode insnNode : methodNode.instructions) {
-                addInstruction(references, insnNode);
-            }
-        }
-        return references;
-    }
-
-    private void addParameterAnnotations(Set<String> references, List<AnnotationNode>[] parameterAnnotations) {
-        if (parameterAnnotations == null) {
-            return;
-        }
-        for (List<AnnotationNode> annotations : parameterAnnotations) {
-            addAnnotations(references, annotations);
-        }
-    }
-
-    private void addSignature(Set<String> references, String signature) {
-        if (signature == null) {
-            return;
-        }
-        new SignatureReader(signature).accept(new SignatureCollector(references));
-    }
-
-    private void addAnnotations(Set<String> references, List<? extends AnnotationNode> annotations) {
-        if (annotations == null) {
-            return;
-        }
-        for (AnnotationNode annotationNode : annotations) {
-            addAnnotationValue(references, annotationNode);
-        }
-    }
-
-    // AnnotationNode.values : class(Type), enum(String[]{descriptor, name}), annotation(AnnotationNode), array(List)
-    private void addAnnotationValue(Set<String> references, Object value) {
-        if (value instanceof Type) {
-            addType(references, (Type) value);
-        } else if (value instanceof String[]) {
-            addType(references, Type.getType(((String[]) value)[0]));
-        } else if (value instanceof AnnotationNode) {
-            final AnnotationNode annotationNode = (AnnotationNode) value;
-            addType(references, Type.getType(annotationNode.desc));
-            if (annotationNode.values != null) {
-                // name and value pairs
-                for (int i = 1; i < annotationNode.values.size(); i += 2) {
-                    addAnnotationValue(references, annotationNode.values.get(i));
-                }
-            }
-        } else if (value instanceof List) {
-            for (Object element : (List<?>) value) {
-                addAnnotationValue(references, element);
-            }
-        }
-    }
-
-    private void addInstruction(Set<String> references, AbstractInsnNode insnNode) {
-        if (insnNode instanceof MethodInsnNode) {
-            final MethodInsnNode methodInsnNode = (MethodInsnNode) insnNode;
-            addInternalName(references, methodInsnNode.owner);
-            addMethodDescriptor(references, methodInsnNode.desc);
-        } else if (insnNode instanceof FieldInsnNode) {
-            final FieldInsnNode fieldInsnNode = (FieldInsnNode) insnNode;
-            addInternalName(references, fieldInsnNode.owner);
-            addType(references, Type.getType(fieldInsnNode.desc));
-        } else if (insnNode instanceof TypeInsnNode) {
-            addInternalName(references, ((TypeInsnNode) insnNode).desc);
-        } else if (insnNode instanceof MultiANewArrayInsnNode) {
-            addType(references, Type.getType(((MultiANewArrayInsnNode) insnNode).desc));
-        } else if (insnNode instanceof LdcInsnNode) {
-            addConstant(references, ((LdcInsnNode) insnNode).cst);
-        } else if (insnNode instanceof InvokeDynamicInsnNode) {
-            final InvokeDynamicInsnNode invokeDynamicInsnNode = (InvokeDynamicInsnNode) insnNode;
-            addMethodDescriptor(references, invokeDynamicInsnNode.desc);
-            addConstant(references, invokeDynamicInsnNode.bsm);
-            if (invokeDynamicInsnNode.bsmArgs != null) {
-                for (Object bsmArg : invokeDynamicInsnNode.bsmArgs) {
-                    addConstant(references, bsmArg);
-                }
-            }
-        }
-    }
-
-    private void addConstant(Set<String> references, Object constant) {
-        if (constant instanceof Type) {
-            final Type type = (Type) constant;
-            if (type.getSort() == Type.METHOD) {
-                addMethodDescriptor(references, type.getDescriptor());
-            } else {
-                addType(references, type);
-            }
-        } else if (constant instanceof Handle) {
-            final Handle handle = (Handle) constant;
-            addInternalName(references, handle.getOwner());
-            final String descriptor = handle.getDesc();
-            if (descriptor.startsWith("(")) {
-                addMethodDescriptor(references, descriptor);
-            } else {
-                addType(references, Type.getType(descriptor));
-            }
-        } else if (constant instanceof ConstantDynamic) {
-            final ConstantDynamic constantDynamic = (ConstantDynamic) constant;
-            addType(references, Type.getType(constantDynamic.getDescriptor()));
-            addConstant(references, constantDynamic.getBootstrapMethod());
-            for (int i = 0; i < constantDynamic.getBootstrapMethodArgumentCount(); i++) {
-                addConstant(references, constantDynamic.getBootstrapMethodArgument(i));
-            }
-        }
-    }
-
-    private void addMethodDescriptor(Set<String> references, String methodDescriptor) {
-        for (Type argumentType : Type.getArgumentTypes(methodDescriptor)) {
-            addType(references, argumentType);
-        }
-        addType(references, Type.getReturnType(methodDescriptor));
-    }
-
-    private void addType(Set<String> references, Type type) {
-        Type elementType = type;
-        if (type.getSort() == Type.ARRAY) {
-            elementType = type.getElementType();
-        }
-        if (elementType.getSort() == Type.OBJECT) {
-            references.add(elementType.getInternalName());
-        }
-    }
-
-    // the owner of a method call and the operand of a type instruction can be an array descriptor
-    private void addInternalName(Set<String> references, String internalName) {
-        if (internalName == null) {
-            return;
-        }
-        if (internalName.startsWith("[")) {
-            addType(references, Type.getType(internalName));
-        } else {
-            references.add(internalName);
-        }
-    }
-
-    // Collects the class types of a generic signature. e.g. List<PluginType>
-    private static class SignatureCollector extends SignatureVisitor {
-        private final Set<String> references;
-        private String internalName;
-
-        private SignatureCollector(Set<String> references) {
-            super(ASMVersion.VERSION);
-            this.references = references;
-        }
-
-        @Override
-        public void visitClassType(String name) {
-            this.internalName = name;
-            references.add(name);
-        }
-
-        @Override
-        public void visitInnerClassType(String name) {
-            this.internalName = this.internalName + '$' + name;
-            references.add(this.internalName);
-        }
-
-        @Override
-        public SignatureVisitor visitTypeArgument(char wildcard) {
-            // The type argument has a class type of its own.
-            return new SignatureCollector(references);
-        }
     }
 }

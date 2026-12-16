@@ -25,16 +25,15 @@ import com.navercorp.pinpoint.profiler.instrument.classloading.pluginloader.plug
 import com.navercorp.pinpoint.profiler.instrument.classloading.pluginloader.plugin.FixtureAspect;
 import com.navercorp.pinpoint.profiler.instrument.classloading.pluginloader.plugin.FixtureAspectHelper;
 import com.navercorp.pinpoint.profiler.instrument.classloading.pluginloader.plugin.FixtureBrokenGetter;
-import com.navercorp.pinpoint.profiler.instrument.classloading.pluginloader.plugin.FixtureConstants;
-import com.navercorp.pinpoint.profiler.instrument.classloading.pluginloader.plugin.FixtureGenericGetter;
-import com.navercorp.pinpoint.profiler.instrument.classloading.pluginloader.plugin.FixtureGenericValue;
 import com.navercorp.pinpoint.profiler.instrument.classloading.pluginloader.plugin.FixtureGetter;
 import com.navercorp.pinpoint.profiler.instrument.classloading.pluginloader.plugin.FixtureHelper;
 import com.navercorp.pinpoint.profiler.instrument.classloading.pluginloader.plugin.FixtureHolder;
 import com.navercorp.pinpoint.profiler.instrument.classloading.pluginloader.plugin.FixtureInterceptor;
+import com.navercorp.pinpoint.profiler.instrument.classloading.pluginloader.plugin.FixtureReferenceAccessor;
+import com.navercorp.pinpoint.profiler.instrument.classloading.pluginloader.plugin.FixtureReferenceHolder;
 import com.navercorp.pinpoint.profiler.instrument.classloading.pluginloader.plugin.FixtureSetter;
-import com.navercorp.pinpoint.profiler.instrument.classloading.pluginloader.plugin.FixtureTypeUse;
 import com.navercorp.pinpoint.profiler.instrument.classloading.pluginloader.plugin.FixtureUnused;
+import com.navercorp.pinpoint.profiler.instrument.classloading.pluginloader.plugin.FixtureViolationAspect;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.objectweb.asm.ClassWriter;
@@ -42,11 +41,8 @@ import org.objectweb.asm.Opcodes;
 
 import java.io.File;
 import java.io.InputStream;
-import java.lang.annotation.Annotation;
 import java.lang.ref.WeakReference;
-import java.lang.reflect.AnnotatedParameterizedType;
 import java.lang.reflect.Method;
-import java.lang.reflect.ParameterizedType;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.security.ProtectionDomain;
@@ -101,17 +97,18 @@ public class PluginClassLoaderHandlerTest {
         Class<?> interceptorClass = injector.injectClass(target, INTERCEPTOR);
 
         // the exposed classes are defined into the target class loader
-        for (Class<?> exposed : new Class<?>[]{FixtureGetter.class, FixtureSetter.class, FixtureAccessor.class,
-                FixtureHolder.class, FixtureConstants.class, FixtureAspectHelper.class}) {
+        for (Class<?> exposed : new Class<?>[]{FixtureGetter.class, FixtureSetter.class, FixtureAccessor.class}) {
             Assertions.assertSame(target, target.loadClass(exposed.getName()).getClassLoader(), exposed.getName());
         }
         // the plugin class loader sees the same class
         Class<?> getterClass = (Class<?>) invoke(interceptorClass, "getterClass");
         Assertions.assertSame(target.loadClass(FixtureGetter.class.getName()), getterClass);
         Assertions.assertSame(getterClass, injector.injectClass(target, FixtureGetter.class.getName()));
+        // the class that an interceptor refers to is not exposed
         Object holder = invoke(interceptorClass, "newHolder");
-        Assertions.assertSame(target, holder.getClass().getClassLoader());
+        Assertions.assertSame(interceptorClass.getClassLoader(), holder.getClass().getClassLoader());
         Assertions.assertEquals("constants-holder", holder.getClass().getMethod("value").invoke(holder));
+        Assertions.assertThrows(ClassNotFoundException.class, () -> target.loadClass(FixtureHolder.class.getName()));
     }
 
     @Test
@@ -286,7 +283,7 @@ public class PluginClassLoaderHandlerTest {
         // the other exposed classes are defined
         Assertions.assertEquals("library-helper", invoke(interceptorClass, "call"));
         Assertions.assertSame(target, target.loadClass(FixtureGetter.class.getName()).getClassLoader());
-        Assertions.assertSame(target, target.loadClass(FixtureHolder.class.getName()).getClassLoader());
+        Assertions.assertSame(target, target.loadClass(FixtureAccessor.class.getName()).getClassLoader());
         Assertions.assertThrows(ClassNotFoundException.class, () -> target.loadClass(FixtureBrokenGetter.class.getName()));
     }
 
@@ -408,8 +405,7 @@ public class PluginClassLoaderHandlerTest {
         PluginClassLoader pluginClassLoader = PluginClassLoaderRegistry.find(target);
         Assertions.assertNotNull(pluginClassLoader);
         Assertions.assertFalse(pluginClassLoader.isLoaded(INTERCEPTOR));
-        // The exposed classes are defined into the target class loader. e.g. the class that the advice of weave() refers to
-        Assertions.assertSame(target, target.loadClass(FixtureAspectHelper.class.getName()).getClassLoader());
+        // The exposed classes are defined into the target class loader.
         Assertions.assertSame(target, target.loadClass(FixtureGetter.class.getName()).getClassLoader());
     }
 
@@ -420,22 +416,24 @@ public class PluginClassLoaderHandlerTest {
 
         try (InputStream stream = injector.getResourceAsStream(target, PluginJarFixture.toEntryName(FixtureAspect.class))) {
             Assertions.assertNotNull(stream);
+            Assertions.assertArrayEquals(PluginJarFixture.readClass(FixtureAspect.class), IOUtils.toByteArray(stream));
         }
-        // the class that the body of the advice refers to
-        Assertions.assertSame(target, target.loadClass(FixtureAspectHelper.class.getName()).getClassLoader());
     }
 
     @Test
-    public void getResourceAsStream_adviceReferenceIsNotExposed() throws Exception {
-        // The classes of the plugin package cannot be defined. The requirement is not met.
-        ClassInjector injector = newInjector(PluginJarFixture.PLUGIN_PACKAGE + ":" + FixtureMissing.class.getName());
+    public void getResourceAsStream_adviceViolation() throws Exception {
+        // The body of FixtureViolationAspect refers to a class of the plugin jar.
+        ClassInjector injector = newInjector(newPluginJar(FixtureViolationAspect.class));
         ClassLoader target = new TargetClassLoader();
 
         // The advice is not returned, so it is not copied into the target class.
-        Assertions.assertNull(injector.getResourceAsStream(target, PluginJarFixture.toEntryName(FixtureAspect.class)));
+        Assertions.assertNull(injector.getResourceAsStream(target, PluginJarFixture.toEntryName(FixtureViolationAspect.class)));
         Assertions.assertThrows(ClassNotFoundException.class, () -> target.loadClass(FixtureAspectHelper.class.getName()));
-        // The class that is not an advice is returned.
-        try (InputStream stream = injector.getResourceAsStream(target, PluginJarFixture.toEntryName(FixtureInterceptor.class))) {
+        // The advice that keeps the rule and the class that is not an advice are returned.
+        try (InputStream stream = injector.getResourceAsStream(target, PluginJarFixture.toEntryName(FixtureAspect.class))) {
+            Assertions.assertNotNull(stream);
+        }
+        try (InputStream stream = injector.getResourceAsStream(target, PluginJarFixture.toEntryName(FixtureAspectHelper.class))) {
             Assertions.assertNotNull(stream);
         }
     }
@@ -453,25 +451,24 @@ public class PluginClassLoaderHandlerTest {
     }
 
     @Test
-    public void injectClass_genericSignature() throws Exception {
-        List<Class<?>> classes = new ArrayList<>(Arrays.asList(PluginJarFixture.PLUGIN_CLASSES));
-        classes.add(FixtureGenericGetter.class);
-        classes.add(FixtureGenericValue.class);
-        classes.add(FixtureTypeUse.class);
-        ClassInjector injector = newInjector(PluginJarFixture.newPluginJar(classes.toArray(new Class<?>[0])));
+    public void injectClass_accessorViolation() throws Exception {
+        // The field type of FixtureReferenceAccessor is a class of the plugin jar.
+        ClassInjector injector = newInjector(newPluginJar(FixtureReferenceAccessor.class, FixtureReferenceHolder.class));
         ClassLoader target = new TargetClassLoader();
-        injector.injectClass(target, INTERCEPTOR);
+        Class<?> interceptorClass = injector.injectClass(target, INTERCEPTOR);
 
-        // The target class loader resolves the generic type and the type annotation of the exposed class by itself.
-        Method method = target.loadClass(FixtureGenericGetter.class.getName()).getMethod("_$PINPOINT$_getValues");
-        ParameterizedType returnType = (ParameterizedType) method.getGenericReturnType();
-        Class<?> typeArgument = (Class<?>) returnType.getActualTypeArguments()[0];
-        Assertions.assertEquals(FixtureGenericValue.class.getName(), typeArgument.getName());
-        Assertions.assertSame(target, typeArgument.getClassLoader());
-        AnnotatedParameterizedType annotatedReturnType = (AnnotatedParameterizedType) method.getAnnotatedReturnType();
-        Annotation[] annotations = annotatedReturnType.getAnnotatedActualTypeArguments()[0].getAnnotations();
-        Assertions.assertEquals(1, annotations.length);
-        Assertions.assertSame(target, annotations[0].annotationType().getClassLoader());
+        // The accessor is not defined into the target class loader, so InstrumentClass.addField() rejects it.
+        Assertions.assertThrows(ClassNotFoundException.class, () -> target.loadClass(FixtureReferenceAccessor.class.getName()));
+        Assertions.assertThrows(ClassNotFoundException.class, () -> target.loadClass(FixtureReferenceHolder.class.getName()));
+        Class<?> accessorClass = injector.injectClass(target, FixtureReferenceAccessor.class.getName());
+        Assertions.assertSame(interceptorClass.getClassLoader(), accessorClass.getClassLoader());
+        // It is still read as a resource. Only the advice is not returned.
+        try (InputStream stream = injector.getResourceAsStream(target, PluginJarFixture.toEntryName(FixtureReferenceAccessor.class))) {
+            Assertions.assertNotNull(stream);
+        }
+        // the others are not affected
+        Assertions.assertSame(target, target.loadClass(FixtureAccessor.class.getName()).getClassLoader());
+        Assertions.assertEquals("library-helper", invoke(interceptorClass, "call"));
     }
 
     @Test
@@ -577,6 +574,13 @@ public class PluginClassLoaderHandlerTest {
     private ClassInjector newInjector(String requirement) throws Exception {
         File pluginJar = PluginJarFixture.newPluginJar(PluginJarFixture.PLUGIN_CLASSES);
         return new PluginClassLoaderHandler(defineClass, PluginJarFixture.newPluginConfig(pluginJar, Collections.singletonList(requirement)));
+    }
+
+    // the classes of the plugin jar and the others
+    private File newPluginJar(Class<?>... classes) throws Exception {
+        List<Class<?>> pluginClasses = new ArrayList<>(Arrays.asList(PluginJarFixture.PLUGIN_CLASSES));
+        pluginClasses.addAll(Arrays.asList(classes));
+        return PluginJarFixture.newPluginJar(pluginClasses.toArray(new Class<?>[0]));
     }
 
     private ClassInjector newInjector(File pluginJar) {

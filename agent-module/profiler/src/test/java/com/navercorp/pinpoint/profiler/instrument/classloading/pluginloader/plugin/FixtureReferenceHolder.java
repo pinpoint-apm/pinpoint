@@ -13,18 +13,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package com.navercorp.pinpoint.profiler.instrument.classloading.pluginloader.plugin;
 
-@FixtureMarker(FixtureAnnotationValue.class)
+// a class of the plugin jar that an accessor refers to
 public class FixtureReferenceHolder {
-    public String run(Runnable runnable) {
-        try {
-            runnable.run();
-            return "done";
-        } catch (FixtureCatchException e) {
-            // the exception type appears only in the exception table
-            return "caught";
-        }
+    public String value() {
+        return "reference-holder";
     }
 }

@@ -14,6 +14,8 @@
  */
 package com.navercorp.pinpoint.plugin.druid;
 
+import com.navercorp.pinpoint.bootstrap.plugin.monitor.DataSourceMonitor;
+
 /**
  * The interface Data source monitor accessor.
  *
@@ -28,12 +30,13 @@ public interface DataSourceMonitorAccessor {
      *
      * @param dataSourceMonitor the data source monitor
      */
-    void _$PINPOINT$_setDataSourceMonitor(DruidDataSourceMonitor dataSourceMonitor);
+    // The plugin class is not used as the field type. The target class loader would have to see it by name.
+    void _$PINPOINT$_setDataSourceMonitor(DataSourceMonitor dataSourceMonitor);
 
     /**
      * Pinpoint get data source monitor druid data source monitor.
      *
      * @return the druid data source monitor
      */
-    DruidDataSourceMonitor _$PINPOINT$_getDataSourceMonitor();
+    DataSourceMonitor _$PINPOINT$_getDataSourceMonitor();
 }

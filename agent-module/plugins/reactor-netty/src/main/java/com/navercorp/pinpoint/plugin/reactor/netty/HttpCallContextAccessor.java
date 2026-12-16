@@ -17,7 +17,8 @@
 package com.navercorp.pinpoint.plugin.reactor.netty;
 
 public interface HttpCallContextAccessor {
-    void _$PINPOINT$_setHttpCallContext(HttpCallContext httpCallContext);
+    // HttpCallContext. The plugin class is not used as the field type. The target class loader would have to see it by name.
+    void _$PINPOINT$_setHttpCallContext(Object httpCallContext);
 
-    HttpCallContext _$PINPOINT$_getHttpCallContext();
+    Object _$PINPOINT$_getHttpCallContext();
 }

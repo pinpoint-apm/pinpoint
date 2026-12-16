@@ -1,11 +1,12 @@
 package com.navercorp.pinpoint.plugin.druid;
 
+import com.navercorp.pinpoint.bootstrap.plugin.monitor.DataSourceMonitor;
 import org.junit.jupiter.api.Test;
 
 public class DataSourceMonitorAccessorTest implements DataSourceMonitorAccessor {
 
     @Override
-    public void _$PINPOINT$_setDataSourceMonitor(DruidDataSourceMonitor dataSourceMonitor) {
+    public void _$PINPOINT$_setDataSourceMonitor(DataSourceMonitor dataSourceMonitor) {
 
     }
 

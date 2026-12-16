@@ -22,6 +22,10 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
+ * An advice class whose methods are copied into the target class by
+ * {@link com.navercorp.pinpoint.bootstrap.instrument.InstrumentClass#weave(String)}.
+ * It must not refer to another class of the plugin jar.
+ *
  * @author emeroad
  */
 @Target(ElementType.TYPE)

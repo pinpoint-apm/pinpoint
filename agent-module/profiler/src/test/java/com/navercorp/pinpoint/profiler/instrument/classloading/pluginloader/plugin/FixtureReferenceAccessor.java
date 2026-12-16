@@ -13,10 +13,9 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package com.navercorp.pinpoint.profiler.instrument.classloading.pluginloader.plugin;
 
-// the field type refers to the other classes of the plugin jar by a catch clause and an annotation
+// breaks the rule. The field type is a class of the plugin jar
 public interface FixtureReferenceAccessor {
     void _$PINPOINT$_setReferenceHolder(FixtureReferenceHolder holder);
 

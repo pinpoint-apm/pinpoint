@@ -85,11 +85,11 @@ public class PluginClassLoaderHandler implements ClassInjector {
             }
             // The class that is read as a resource is not loaded, but the target class can refer to the exposed classes by name.
             // e.g. the advice of weave()
-            final PluginClassLoader pluginClassLoader = getPluginClassLoader(targetClassLoader);
-            final String missingClassName = findMissingAdviceReference(pluginClassLoader, toClassName(name));
-            if (missingClassName != null) {
-                // The advice is not copied. The target class would fail to resolve the class at runtime.
-                logger.warn("Failed to expose plugin class {} that the advice {} refers to. classLoader:{}", missingClassName, name, targetClassLoader);
+            getPluginClassLoader(targetClassLoader);
+            final String className = toClassName(name);
+            if (getPluginClassIndex().isAdviceViolation(className)) {
+                // The advice is not copied. The target class would fail to resolve the classes at runtime.
+                logger.warn("The advice {} is not applied. It refers to the plugin classes {} that the target class loader cannot see. classLoader:{}", className, getPluginClassIndex().getViolations(className), targetClassLoader);
                 return null;
             }
             final InputStream inputStream = pluginJarReader.getInputStream(internalName);
@@ -130,21 +130,6 @@ public class PluginClassLoaderHandler implements ClassInjector {
         return name;
     }
 
-    // The exposed class that failed to be defined is tried again.
-    private String findMissingAdviceReference(PluginClassLoader pluginClassLoader, String adviceClassName) {
-        for (String className : getPluginClassIndex().getAdviceReferences(adviceClassName)) {
-            try {
-                pluginClassLoader.loadClass(className);
-            } catch (ClassNotFoundException | RuntimeException | LinkageError e) {
-                if (isDebug) {
-                    logger.debug("Failed to expose plugin class {}", className, e);
-                }
-                return className;
-            }
-        }
-        return null;
-    }
-
     private boolean isPluginPackage(String className, ClassLoader classLoader) {
         return pluginConfig.getPluginPackageFilter().accept(className, classLoader);
     }
@@ -154,7 +139,7 @@ public class PluginClassLoaderHandler implements ClassInjector {
         if (index == null) {
             index = exposedClassResolver.resolve(pluginConfig.getPluginJarFile());
             if (isDebug) {
-                logger.debug("Resolved plugin classes. pluginJar:{} {} closure:{}", pluginConfig.getPluginJarURLExternalForm(), index, index.getClosureClassNames());
+                logger.debug("Resolved plugin classes. pluginJar:{} {}", pluginConfig.getPluginJarURLExternalForm(), index);
             }
             this.pluginClassIndex = index;
         }
