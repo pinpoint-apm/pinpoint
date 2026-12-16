@@ -80,10 +80,12 @@ public class GrpcCommandService extends ProfilerCommandServiceGrpc.ProfilerComma
     @SuppressWarnings("deprecation")
     public StreamObserver<PCmdMessage> handleCommand(StreamObserver<PCmdRequest> requestObserver) {
         final Context context = Context.current();
-        Long transportId = getTransportIdFromContext(context);
+        final TransportMetadata transportMetadata = ServerContext.getTransportMetadata(context);
+        final Long transportId = transportMetadata.getTransportId();
+        final InetSocketAddress remoteAddress = transportMetadata.getRemoteAddress();
 
         final Header header = ServerContext.getAgentInfo(context);
-        ClusterKey clusterKey = getClusterKeyFromContext(header);
+        final ClusterKey clusterKey = getClusterKeyFromContext(header);
 
         logger.info("{} => local. handleCommand(). transportId:{}.", clusterKey, transportId);
 
@@ -98,23 +100,12 @@ public class GrpcCommandService extends ProfilerCommandServiceGrpc.ProfilerComma
             return DisabledStreamObserver.instance();
         }
 
-        AtomicReference<GrpcAgentConnection> connRef = new AtomicReference<>();
+        final ConnectionRegistration registration = new ConnectionRegistration(this.agentConnectionRepository);
         ServerCallStreamObserver<PCmdRequest> serverCallStreamObserver =
                 (ServerCallStreamObserver<PCmdRequest>) requestObserver;
 
-        serverCallStreamObserver.setOnCancelHandler(() -> {
-            GrpcAgentConnection conn = connRef.get();
-            if (conn != null) {
-                this.agentConnectionRepository.remove(conn);
-            }
-        });
-
-        serverCallStreamObserver.setOnCloseHandler(() -> {
-            GrpcAgentConnection conn = connRef.get();
-            if (conn != null) {
-                this.agentConnectionRepository.remove(conn);
-            }
-        });
+        serverCallStreamObserver.setOnCancelHandler(registration::unregister);
+        serverCallStreamObserver.setOnCloseHandler(registration::unregister);
 
         return new StreamObserver<>() {
             @Override
@@ -124,11 +115,9 @@ public class GrpcCommandService extends ProfilerCommandServiceGrpc.ProfilerComma
                     List<Integer> supportCommandServiceKeyList =
                             value.getHandshakeMessage().getSupportCommandServiceKeyList();
                     GrpcAgentConnection conn =
-                            buildAgentConnection(header, serverCallStreamObserver, supportCommandServiceKeyList);
+                            buildAgentConnection(clusterKey, remoteAddress, serverCallStreamObserver, supportCommandServiceKeyList);
 
-                    if (connRef.compareAndSet(null, conn)) {
-                        GrpcCommandService.this.agentConnectionRepository.add(conn);
-                    }
+                    registration.register(conn);
                 } else if (value.hasFailMessage()) {
                     handleFail(value);
                 }
@@ -136,13 +125,13 @@ public class GrpcCommandService extends ProfilerCommandServiceGrpc.ProfilerComma
 
             @Override
             public void onError(Throwable t) {
-                handleOnError(t, connRef.get());
+                handleOnError(t, registration.get());
                 requestObserver.onCompleted();
             }
 
             @Override
             public void onCompleted() {
-                handleOnCompleted(connRef.get());
+                handleOnCompleted(registration.get());
                 requestObserver.onCompleted();
             }
         };
@@ -151,10 +140,12 @@ public class GrpcCommandService extends ProfilerCommandServiceGrpc.ProfilerComma
     @Override
     public StreamObserver<PCmdMessage> handleCommandV2(StreamObserver<PCmdRequest> requestObserver) {
         final Context context = Context.current();
-        Long transportId = getTransportIdFromContext(context);
+        final TransportMetadata transportMetadata = ServerContext.getTransportMetadata(context);
+        final Long transportId = transportMetadata.getTransportId();
+        final InetSocketAddress remoteAddress = transportMetadata.getRemoteAddress();
 
         final Header header = ServerContext.getAgentInfo(context);
-        ClusterKey clusterKey = getClusterKeyFromContext(header);
+        final ClusterKey clusterKey = getClusterKeyFromContext(header);
         List<Integer> supportCommandCodeList = header.getSupportCommandCodeList();
         logger.info(
                 "{} => local. handleCommandV2(). transportId:{}, supportCommandCodeList{}",
@@ -172,32 +163,19 @@ public class GrpcCommandService extends ProfilerCommandServiceGrpc.ProfilerComma
             return DisabledStreamObserver.instance();
         }
 
-        AtomicReference<GrpcAgentConnection> connRef = new AtomicReference<>();
+        final ConnectionRegistration registration = new ConnectionRegistration(this.agentConnectionRepository);
 
-        ServerCallStreamObserver<PCmdRequest> serverCallStreamObserver =
-                (ServerCallStreamObserver<PCmdRequest>) requestObserver;
+        ServerCallStreamObserver<PCmdRequest> serverCallStreamObserver = (ServerCallStreamObserver<PCmdRequest>) requestObserver;
 
         serverCallStreamObserver.setOnReadyHandler(() -> {
-            GrpcAgentConnection conn = buildAgentConnection(header, serverCallStreamObserver, supportCommandCodeList);
-            if (connRef.compareAndSet(null, conn)) {
+            GrpcAgentConnection conn = buildAgentConnection(clusterKey, remoteAddress, serverCallStreamObserver, supportCommandCodeList);
+            if (registration.register(conn)) {
                 logger.info("{} => local. ready() transportId:{}", clusterKey, transportId);
-                GrpcCommandService.this.agentConnectionRepository.add(conn);
             }
         });
 
-        serverCallStreamObserver.setOnCancelHandler(() -> {
-            GrpcAgentConnection conn = connRef.get();
-            if (conn != null) {
-                this.agentConnectionRepository.remove(conn);
-            }
-        });
-
-        serverCallStreamObserver.setOnCloseHandler(() -> {
-            GrpcAgentConnection conn = connRef.get();
-            if (conn != null) {
-                this.agentConnectionRepository.remove(conn);
-            }
-        });
+        serverCallStreamObserver.setOnCancelHandler(registration::unregister);
+        serverCallStreamObserver.setOnCloseHandler(registration::unregister);
 
         return new StreamObserver<>() {
             @Override
@@ -209,26 +187,27 @@ public class GrpcCommandService extends ProfilerCommandServiceGrpc.ProfilerComma
 
             @Override
             public void onError(Throwable t) {
-                handleOnError(t, connRef.get());
+                handleOnError(t, registration.get());
                 requestObserver.onCompleted();
             }
 
             @Override
             public void onCompleted() {
-                handleOnCompleted(connRef.get());
+                handleOnCompleted(registration.get());
                 requestObserver.onCompleted();
             }
 
         };
     }
 
-    private GrpcAgentConnection buildAgentConnection(Header header,
+    private GrpcAgentConnection buildAgentConnection(ClusterKey clusterKey,
+            InetSocketAddress remoteAddress,
             ServerCallStreamObserver<PCmdRequest> requestObserver,
             List<Integer> supportCommandServiceCodeList
     ) {
         return new GrpcAgentConnection(
-                getRemoteAddressFromContext(),
-                getClusterKeyFromContext(header),
+                remoteAddress,
+                clusterKey,
                 requestObserver,
                 supportCommandServiceCodeList
         );
@@ -313,18 +292,43 @@ public class GrpcCommandService extends ProfilerCommandServiceGrpc.ProfilerComma
         responseObserver.onCompleted();
     }
 
-    private InetSocketAddress getRemoteAddressFromContext() {
-        TransportMetadata transportMetadata = ServerContext.getTransportMetadata();
-        return transportMetadata.getRemoteAddress();
-    }
-
     private ClusterKey getClusterKeyFromContext(Header header) {
         return new ClusterKey(header.getServiceName(), header.getApplicationName(), header.getAgentId(), header.getAgentStartTime());
     }
 
-    private Long getTransportIdFromContext(Context context) {
-        TransportMetadata transportMetadata = ServerContext.getTransportMetadata(context);
-        return transportMetadata.getTransportId();
+    /**
+     * The connection of a command stream, registered to the repository while the stream is open.
+     */
+    private static final class ConnectionRegistration {
+        private final GrpcAgentConnectionRepository repository;
+        private final AtomicReference<GrpcAgentConnection> ref = new AtomicReference<>();
+
+        ConnectionRegistration(GrpcAgentConnectionRepository repository) {
+            this.repository = Objects.requireNonNull(repository, "repository");
+        }
+
+        /**
+         * @return false if a connection is already registered
+         */
+        boolean register(GrpcAgentConnection conn) {
+            if (ref.compareAndSet(null, conn)) {
+                repository.add(conn);
+                return true;
+            }
+            return false;
+        }
+
+        void unregister() {
+            final GrpcAgentConnection conn = ref.get();
+            if (conn != null) {
+                repository.remove(conn);
+            }
+        }
+
+        // null if the connection is not registered yet
+        GrpcAgentConnection get() {
+            return ref.get();
+        }
     }
 
     private static class DisabledStreamObserver<V> implements StreamObserver<V> {
@@ -333,6 +337,7 @@ public class GrpcCommandService extends ProfilerCommandServiceGrpc.ProfilerComma
 
         private final Logger logger = LogManager.getLogger(this.getClass());
 
+
         @SuppressWarnings("unchecked")
         public static <V> V instance() {
             return (V) DISABLED_INSTANCE;
@@ -340,18 +345,24 @@ public class GrpcCommandService extends ProfilerCommandServiceGrpc.ProfilerComma
 
         @Override
         public void onNext(V t) {
-            logger.debug("onNext:{}", t);
+            if (logger.isDebugEnabled()) {
+                logger.debug("onNext:{}", t);
+            }
         }
 
         @Override
         public void onError(Throwable t) {
-            Status status = Status.fromThrowable(t);
-            logger.debug("onError:{}", status);
+            if (logger.isDebugEnabled()) {
+                Status status = Status.fromThrowable(t);
+                logger.debug("onError:{}", status);
+            }
         }
 
         @Override
         public void onCompleted() {
-            logger.debug("onCompleted");
+            if (logger.isDebugEnabled()) {
+                logger.debug("onCompleted");
+            }
         }
 
     }
