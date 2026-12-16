@@ -82,7 +82,7 @@ public class HttpServerExchangeAdaptor implements RequestAdaptor<HttpServerExcha
         final InetSocketAddress address = request.getDestinationAddress();
         if (address != null) {
             // TODO fix
-            return HostAndPort.toHostAndPortString(SocketAddressUtils.getHostNameFirst(address), address.getPort());
+            return HostAndPort.toHostAndPortString(SocketAddressUtils.getHostString(address), address.getPort());
         }
         return "Unknown";
     }
@@ -91,7 +91,7 @@ public class HttpServerExchangeAdaptor implements RequestAdaptor<HttpServerExcha
     public String getRemoteAddress(HttpServerExchange request) {
         final InetSocketAddress address = request.getSourceAddress();
         if (address != null) {
-            return SocketAddressUtils.getAddressFirst(address);
+            return SocketAddressUtils.getHostString(address);
         }
         return null;
     }

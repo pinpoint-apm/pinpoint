@@ -85,7 +85,7 @@ public class HbaseClientMethodInterceptor extends SpanEventSimpleAroundIntercept
         if (ArrayUtils.getLength(args) == 7) {
             InetSocketAddress socketAddress = ArrayArgumentUtils.getArgument(args, 5, InetSocketAddress.class);
             if (socketAddress != null) {
-                return SocketAddressUtils.getHostNameFirst(socketAddress);
+                return SocketAddressUtils.getHostString(socketAddress);
             }
         }
         return null;

@@ -67,10 +67,8 @@ public class HttpClientHandlerRequestWithBodyInterceptor extends InjectedAsyncCo
                     final SocketAddress socketAddress = channel.remoteAddress();
                     if (socketAddress instanceof InetSocketAddress) {
                         InetSocketAddress inetSocketAddress = (InetSocketAddress) socketAddress;
-                        final String hostName = SocketAddressUtils.getHostNameFirst(inetSocketAddress);
-                        if (hostName != null) {
-                            recorder.recordAttribute(AnnotationKey.HTTP_INTERNAL_DISPLAY, HostAndPort.toHostAndPortString(hostName, inetSocketAddress.getPort()));
-                        }
+                        final String hostName = SocketAddressUtils.getHostString(inetSocketAddress);
+                        recorder.recordAttribute(AnnotationKey.HTTP_INTERNAL_DISPLAY, HostAndPort.toHostAndPortString(hostName, inetSocketAddress.getPort()));
                     }
                 } catch (Exception ignored) {
                 }

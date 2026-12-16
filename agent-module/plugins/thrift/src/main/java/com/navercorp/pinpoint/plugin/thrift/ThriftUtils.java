@@ -96,7 +96,7 @@ public class ThriftUtils {
     public static String getIp(SocketAddress socketAddress) {
         if (socketAddress instanceof InetSocketAddress) {
             InetSocketAddress inetSocketAddress = (InetSocketAddress) socketAddress;
-            return SocketAddressUtils.getAddressFirst(inetSocketAddress, ThriftConstants.UNKNOWN_ADDRESS);
+            return SocketAddressUtils.getHostString(inetSocketAddress);
         }
         return ThriftConstants.UNKNOWN_ADDRESS;
     }
@@ -111,10 +111,7 @@ public class ThriftUtils {
     public static String getIpPort(SocketAddress socketAddress) {
         if (socketAddress instanceof InetSocketAddress) {
             InetSocketAddress inetSocketAddress = (InetSocketAddress) socketAddress;
-            String address = SocketAddressUtils.getAddressFirst(inetSocketAddress);
-            if (address == null) {
-                return ThriftConstants.UNKNOWN_ADDRESS;
-            }
+            String address = SocketAddressUtils.getHostString(inetSocketAddress);
             return HostAndPort.toHostAndPortString(address, inetSocketAddress.getPort());
         }
         return ThriftConstants.UNKNOWN_ADDRESS;
@@ -130,7 +127,7 @@ public class ThriftUtils {
     public static String getHost(SocketAddress socketAddress) {
         if (socketAddress instanceof InetSocketAddress) {
             InetSocketAddress inetSocketAddress = (InetSocketAddress) socketAddress;
-            return SocketAddressUtils.getHostNameFirst(inetSocketAddress, ThriftConstants.UNKNOWN_ADDRESS);
+            return SocketAddressUtils.getHostString(inetSocketAddress);
         }
         return ThriftConstants.UNKNOWN_ADDRESS;
     }
@@ -145,10 +142,7 @@ public class ThriftUtils {
     public static String getHostPort(SocketAddress socketAddress) {
         if (socketAddress instanceof InetSocketAddress) {
             InetSocketAddress inetSocketAddress = (InetSocketAddress) socketAddress;
-            String hostName = SocketAddressUtils.getHostNameFirst(inetSocketAddress);
-            if (hostName == null) {
-                return ThriftConstants.UNKNOWN_ADDRESS;
-            }
+            String hostName = SocketAddressUtils.getHostString(inetSocketAddress);
             return HostAndPort.toHostAndPortString(hostName, inetSocketAddress.getPort());
         }
         return ThriftConstants.UNKNOWN_ADDRESS;

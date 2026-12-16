@@ -79,10 +79,7 @@ public class DefaultSessionConstructorInterceptor implements AroundInterceptor {
     private String toHost(SocketAddress socketAddress) {
         if (socketAddress instanceof InetSocketAddress) {
             final InetSocketAddress inetSocketAddress = (InetSocketAddress) socketAddress;
-            final String hostName = SocketAddressUtils.getHostNameFirst(inetSocketAddress);
-            if (hostName == null) {
-                return "UNKNOWN";
-            }
+            final String hostName = SocketAddressUtils.getHostString(inetSocketAddress);
             return HostAndPort.toHostAndPortString(hostName, inetSocketAddress.getPort());
         }
         return "UNKNOWN";

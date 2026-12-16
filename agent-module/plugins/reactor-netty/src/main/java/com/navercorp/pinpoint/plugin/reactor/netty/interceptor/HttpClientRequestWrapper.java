@@ -76,18 +76,10 @@ public class HttpClientRequestWrapper implements ClientRequestWrapper {
     static String toRemoteHost(SocketAddress socketAddress) {
         if (socketAddress instanceof InetSocketAddress) {
             final InetSocketAddress inetSocketAddress = (InetSocketAddress) socketAddress;
-            String hostName = SocketAddressUtils.getHostNameFirst(inetSocketAddress);
-            int port = inetSocketAddress.getPort();
-            return toHost(hostName, port);
+            final String hostName = SocketAddressUtils.getHostString(inetSocketAddress);
+            return hostName + ':' + inetSocketAddress.getPort();
         }
         return null;
-    }
-
-    private static String toHost(String hostName, int port) {
-        if (hostName == null) {
-            return "";
-        }
-        return hostName + ':' + port;
     }
 
     @SuppressWarnings("ConstantConditions")

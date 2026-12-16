@@ -16,9 +16,9 @@
 
 package com.navercorp.pinpoint.plugin.netty;
 
+import com.navercorp.pinpoint.bootstrap.plugin.util.SocketAddressUtils;
 import com.navercorp.pinpoint.common.plugin.util.HostAndPort;
 
-import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
 
@@ -27,20 +27,12 @@ import java.net.SocketAddress;
  */
 public final class NettyUtils {
 
-    //    InetSocketAddress does not allow both address and hostName fields to be null.
-    //    For this reason, we first use address field that does not look up dns, if address field is null then we use hostName field.
+    // The hostname the address was created with, or the IP address if it has none. No DNS lookup.
     public static String getEndPoint(SocketAddress socketAddress) {
         if (socketAddress instanceof InetSocketAddress) {
             final InetSocketAddress inetSocketAddress = (InetSocketAddress) socketAddress;
-            final InetAddress remoteAddress = inetSocketAddress.getAddress();
-            if (remoteAddress != null) {
-                return HostAndPort.toHostAndPortString(remoteAddress.getHostAddress(), inetSocketAddress.getPort());
-            }
-            // Warning : InetSocketAddressAvoid unnecessary DNS lookup  (warning:InetSocketAddress.getHostName())
-            final String hostName = inetSocketAddress.getHostName();
-            if (hostName != null) {
-                return HostAndPort.toHostAndPortString(hostName, inetSocketAddress.getPort());
-            }
+            final String hostName = SocketAddressUtils.getHostString(inetSocketAddress);
+            return HostAndPort.toHostAndPortString(hostName, inetSocketAddress.getPort());
         }
 
         return NettyConstants.UNKNOWN_ADDRESS;

@@ -91,7 +91,7 @@ public class AsyncEchoTestClient implements EchoTestClient {
     @Override
     public void verifyTraces(PluginTestVerifier verifier, String expectedMessage) throws Exception {
         final InetSocketAddress socketAddress = this.environment.getServerAddress();
-        final String hostName = SocketAddressUtils.getHostNameFirst(socketAddress);
+        final String hostName = SocketAddressUtils.getHostString(socketAddress);
         // refer to com.navercorp.pinpoint.plugin.thrift.ThriftUtils#getHostPort
         final String remoteAddress = HostAndPort.toHostAndPortString(hostName, socketAddress.getPort());
         // ********** Asynchronous Traces

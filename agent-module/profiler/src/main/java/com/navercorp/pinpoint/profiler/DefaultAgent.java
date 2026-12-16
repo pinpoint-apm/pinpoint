@@ -22,7 +22,6 @@ import com.navercorp.pinpoint.banner.PinpointBanner;
 import com.navercorp.pinpoint.bootstrap.config.ProfilerConfig;
 import com.navercorp.pinpoint.bootstrap.config.ProfilerConfigLoader;
 import com.navercorp.pinpoint.bootstrap.config.Profiles;
-import com.navercorp.pinpoint.bootstrap.plugin.util.SocketAddressUtils;
 import com.navercorp.pinpoint.common.profiler.concurrent.PinpointThreadFactory;
 import com.navercorp.pinpoint.profiler.config.AgentSystemConfig;
 import com.navercorp.pinpoint.profiler.config.LogConfig;
@@ -105,8 +104,6 @@ public class DefaultAgent implements Agent {
         dumpConfig(profilerConfig);
 
         changeStatus(AgentStatus.INITIALIZING);
-
-        preloadOnStartup();
 
         this.applicationContext = newApplicationContext(agentContextOption);
     }
@@ -198,12 +195,6 @@ public class DefaultAgent implements Agent {
         return agentPath;
     }
 
-
-    private void preloadOnStartup() {
-        // Preload to fail fast on startup. This won't be necessary once JDK 6 support ends
-        // and reflective method handle is not needed.
-        SocketAddressUtils.getHostNameFirst(null);
-    }
 
     @Override
     public void start() {

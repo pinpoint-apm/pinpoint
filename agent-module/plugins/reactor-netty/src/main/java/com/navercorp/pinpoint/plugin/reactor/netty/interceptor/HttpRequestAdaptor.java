@@ -17,11 +17,11 @@
 package com.navercorp.pinpoint.plugin.reactor.netty.interceptor;
 
 import com.navercorp.pinpoint.bootstrap.plugin.request.RequestAdaptor;
+import com.navercorp.pinpoint.bootstrap.plugin.util.SocketAddressUtils;
 import com.navercorp.pinpoint.common.plugin.util.HostAndPort;
 import io.netty.handler.codec.http.HttpHeaders;
 import reactor.netty.http.server.HttpServerRequest;
 
-import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.util.Collection;
 import java.util.Collections;
@@ -86,10 +86,8 @@ public class HttpRequestAdaptor implements RequestAdaptor<HttpServerRequest> {
     private String getHost(InetSocketAddress inetSocketAddress) {
         if (inetSocketAddress != null) {
             try {
-                final InetAddress address = inetSocketAddress.getAddress();
-                if (address != null) {
-                    return HostAndPort.toHostAndPortString(address.getHostAddress(), inetSocketAddress.getPort());
-                }
+                final String hostName = SocketAddressUtils.getHostString(inetSocketAddress);
+                return HostAndPort.toHostAndPortString(hostName, inetSocketAddress.getPort());
             } catch (Exception ignored) {
             }
         }

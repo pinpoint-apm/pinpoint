@@ -23,6 +23,7 @@ import com.navercorp.pinpoint.bootstrap.context.TraceContext;
 import com.navercorp.pinpoint.bootstrap.interceptor.AroundInterceptor;
 import com.navercorp.pinpoint.bootstrap.logging.PluginLogManager;
 import com.navercorp.pinpoint.bootstrap.logging.PluginLogger;
+import com.navercorp.pinpoint.bootstrap.plugin.util.SocketAddressUtils;
 import com.navercorp.pinpoint.common.plugin.util.HostAndPort;
 import com.navercorp.pinpoint.plugin.arcus.ArcusConstants;
 import com.navercorp.pinpoint.plugin.arcus.OperationAccessor;
@@ -30,7 +31,6 @@ import com.navercorp.pinpoint.plugin.arcus.ServiceCodeAccessor;
 import net.spy.memcached.MemcachedNode;
 import net.spy.memcached.ops.Operation;
 
-import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
 import java.util.concurrent.Future;
@@ -167,33 +167,14 @@ public class ApiInterceptor implements AroundInterceptor {
         final SocketAddress socketAddress = handlingNode.getSocketAddress();
         if (socketAddress instanceof InetSocketAddress) {
             final InetSocketAddress inetSocketAddress = (InetSocketAddress) socketAddress;
-            final String hostAddress = getHostAddress(inetSocketAddress);
-            if (hostAddress == null) {
-                // TODO return "Unknown Host"; ?
-                logger.debug("hostAddress is null");
-                return null;
-            }
-            return HostAndPort.toHostAndPortString(hostAddress, inetSocketAddress.getPort());
-
+            final String hostName = SocketAddressUtils.getHostString(inetSocketAddress);
+            return HostAndPort.toHostAndPortString(hostName, inetSocketAddress.getPort());
         } else {
             if (logger.isDebugEnabled()) {
                 logger.debug("invalid socketAddress:{}", socketAddress);
             }
             return null;
         }
-    }
-
-    private String getHostAddress(InetSocketAddress inetSocketAddress) {
-        if (inetSocketAddress == null) {
-            return null;
-        }
-        // TODO JDK 1.7 InetSocketAddress.getHostString();
-        // Warning : Avoid unnecessary DNS lookup  (warning:InetSocketAddress.getHostName())
-        final InetAddress inetAddress = inetSocketAddress.getAddress();
-        if (inetAddress == null) {
-            return null;
-        }
-        return inetAddress.getHostAddress();
     }
 
     private boolean isAsynchronousInvocation(final Object target, final Object[] args, Object result, Throwable throwable) {
