@@ -76,7 +76,7 @@ public class ReactorNettyClientConstructorInterceptor extends SetDatabaseInfoInt
         }
         try {
             final InetSocketAddress socketAddress = (InetSocketAddress) channel.remoteAddress();
-            final String host = SocketAddressUtils.getHostNameFirst(socketAddress);
+            final String host = SocketAddressUtils.getHostString(socketAddress);
             if (host != null) {
                 return HostAndPort.toHostAndPortString(host, socketAddress.getPort());
             }

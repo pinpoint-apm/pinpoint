@@ -61,7 +61,7 @@ public abstract class SyncEchoTestClient014 implements EchoTestClient {
     public void verifyTraces(PluginTestVerifier verifier, String expectedMessage) throws Exception {
         // refer to TServiceClientSendBaseInterceptor.getRemoteAddress(...)
         final InetSocketAddress socketAddress = this.environment.getServerAddress();
-        final String hostName = SocketAddressUtils.getHostNameFirst(socketAddress);
+        final String hostName = SocketAddressUtils.getHostString(socketAddress);
         final String remoteAddress = HostAndPort.toHostAndPortString(hostName, socketAddress.getPort());
 
         // SpanEvent - TServiceClient.sendBase

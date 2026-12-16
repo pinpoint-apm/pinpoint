@@ -144,10 +144,12 @@ public class SocketAddressUtilsTest {
         Assertions.assertTrue(socketAddress.isUnresolved());
     }
 
+    // getAddressFirst is deprecated, but it is still public API, so its result is still checked
+    @SuppressWarnings("deprecation")
     private static void verify(InetSocketAddress socketAddress, String expectedHostName, String expectedAddress) {
         NAME_SERVICE_REPLACER.replace();
         try {
-            String actualHostName = SocketAddressUtils.getHostNameFirst(socketAddress);
+            String actualHostName = SocketAddressUtils.getHostString(socketAddress);
             String actualAddress = SocketAddressUtils.getAddressFirst(socketAddress);
             LOGGER.info("expectedHostName : {}, actualHostName : {}", expectedHostName, actualHostName);
             LOGGER.info("expectedAddress : {}, actualAddress : {}", expectedAddress, actualAddress);

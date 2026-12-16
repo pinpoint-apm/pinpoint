@@ -27,19 +27,18 @@ public final class SocketAddressUtils {
     private SocketAddressUtils() {}
 
     /**
-     * Returns the hostname of the given {@link InetSocketAddress}, or the String form of the IP address
-     * if it does not have one. Returns {@code null} if neither can be retrieved.
+     * Returns the hostname the given {@link InetSocketAddress} was created with, or the String form of
+     * the IP address if it does not have one. Returns {@code null} if the given address is {@code null}.
      *
-     * <p> This <b>does not</b> trigger a reverse DNS lookup if was created using an address and the hostname
-     * is not yet available.
+     * <p>This <b>does not</b> trigger a DNS lookup, unlike {@link InetSocketAddress#getHostName()}.
      *
      * @param inetSocketAddress the socket address in which to retrieve the hostname from
-     * @return  the hostname or the String representation of the address, or {@code null} if neither
-     *          can be found.
+     * @return  the hostname or the String representation of the address, or {@code null} if the given
+     *          address is {@code null}.
      *
      * @see java.net.InetSocketAddress#getHostString()
      */
-    public static String getHostNameFirst(InetSocketAddress inetSocketAddress) {
+    public static String getHostString(InetSocketAddress inetSocketAddress) {
         if (inetSocketAddress == null) {
             return null;
         }
@@ -47,22 +46,20 @@ public final class SocketAddressUtils {
     }
 
     /**
-     * Returns the hostname of the given {@link InetSocketAddress}, or the String form of the IP address
-     * if it does not have one. Returns {@code defaultHostName} if neither can be retrieved.
-     *
-     * <p>This <b>does not</b> trigger a reverse DNS lookup if was created using an address and the hostname
-     * is not yet available.
-     *
-     * @param inetSocketAddress the socket address in which to retrieve the hostname from
-     * @param defaultHostName   the value to return if neither the hostname nor the string form of the
-     *                          address can be found
-     * @return  the hostname or the String representation of the address, or the {@code defaultHostName}
-     *          if neither can be found.
-     *
-     * @see java.net.InetSocketAddress#getHostString()
+     * @deprecated Use {@link #getHostString(InetSocketAddress)}.
      */
+    @Deprecated
+    public static String getHostNameFirst(InetSocketAddress inetSocketAddress) {
+        return getHostString(inetSocketAddress);
+    }
+
+    /**
+     * @deprecated Use {@link #getHostString(InetSocketAddress)}. It returns {@code null} only if the
+     *             given address is {@code null}.
+     */
+    @Deprecated
     public static String getHostNameFirst(InetSocketAddress inetSocketAddress, String defaultHostName) {
-        String hostName = getHostNameFirst(inetSocketAddress);
+        final String hostName = getHostString(inetSocketAddress);
         if (hostName == null) {
             return defaultHostName;
         }
@@ -71,17 +68,14 @@ public final class SocketAddressUtils {
 
     /**
      * Returns the String form of the IP address of the given {@link InetSocketAddress}, or the hostname
-     * if it has not been resolved. Returns {@code null} if neither can be retrieved.
+     * if it has not been resolved. Returns {@code null} if the given address is {@code null}.
      *
-     * <p>This <b>does not</b> trigger a DNS lookup if the address has not been resolved yet by simply
-     * returning the hostname.
+     * <p>This <b>does not</b> trigger a DNS lookup.
      *
-     * @param inetSocketAddress the socket address in which to retrieve the address from
-     * @return  the String representation of the address or the hostname, or {@code null} if neither
-     *          can be found.
-     *
-     * @see InetSocketAddress#isUnresolved()
+     * @deprecated Use {@link #getHostString(InetSocketAddress)}. It keeps the hostname the address was
+     *             created with instead of replacing it with the IP address.
      */
+    @Deprecated
     public static String getAddressFirst(InetSocketAddress inetSocketAddress) {
         if (inetSocketAddress == null) {
             return null;
@@ -90,26 +84,15 @@ public final class SocketAddressUtils {
         if (inetAddress != null) {
             return inetAddress.getHostAddress();
         }
-        // This won't trigger a DNS lookup as if it got to here, the hostName should not be null on the basis
-        // that InetSocketAddress does not allow both address and hostName fields to be null.
-        return inetSocketAddress.getHostName();
+        // The address is unresolved, so only the hostname is left. getHostString() never triggers a DNS lookup.
+        return inetSocketAddress.getHostString();
     }
 
     /**
-     * Returns the String form of the IP address of the given {@link InetSocketAddress}, or the hostname
-     * if it has not been resolved. Returns {@code defaultAddress} if neither can be retrieved.
-     *
-     * <p>This <b>does not</b> trigger a DNS lookup if the address has not been resolved yet by simply
-     * returning the hostname.
-     *
-     * @param inetSocketAddress the socket address in which to retrieve the address from
-     * @param defaultAddress    the value to return if neither the string form of the address nor the
-     *                          hostname can be found
-     * @return  the String representation of the address or the hostname, or {@code defaultAddress} if neither
-     *          can be found.
-     *
-     * @see InetSocketAddress#isUnresolved()
+     * @deprecated Use {@link #getHostString(InetSocketAddress)}. It returns {@code null} only if the
+     *             given address is {@code null}.
      */
+    @Deprecated
     public static String getAddressFirst(InetSocketAddress inetSocketAddress, String defaultAddress) {
         String address = getAddressFirst(inetSocketAddress);
         if (address == null) {

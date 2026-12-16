@@ -173,9 +173,9 @@ public class NettyIT {
         return bootstrap;
     }
 
-    // NettyClientRequestWrapper records channel.remoteAddress() as ip:port
-    private static String remoteAddress() throws Exception {
-        return java.net.InetAddress.getByName(webServer.getHostname()).getHostAddress() + ":" + webServer.getListeningPort();
+    // NettyClientRequestWrapper records channel.remoteAddress() with the hostname it was connected by
+    private static String remoteAddress() {
+        return webServer.getHostAndPort();
     }
 
 }

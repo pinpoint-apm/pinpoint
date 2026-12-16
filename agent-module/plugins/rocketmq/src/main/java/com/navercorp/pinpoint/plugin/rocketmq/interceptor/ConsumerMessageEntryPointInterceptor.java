@@ -26,6 +26,7 @@ import com.navercorp.pinpoint.bootstrap.context.TraceId;
 import com.navercorp.pinpoint.bootstrap.interceptor.SpanRecursiveAroundInterceptor;
 import com.navercorp.pinpoint.bootstrap.logging.PluginLogManager;
 import com.navercorp.pinpoint.bootstrap.logging.PluginLogger;
+import com.navercorp.pinpoint.bootstrap.plugin.util.SocketAddressUtils;
 import com.navercorp.pinpoint.bootstrap.sampler.SamplingFlagUtils;
 import com.navercorp.pinpoint.bootstrap.util.NumberUtils;
 import com.navercorp.pinpoint.common.plugin.util.HostAndPort;
@@ -38,7 +39,6 @@ import com.navercorp.pinpoint.plugin.rocketmq.field.accessor.ChannelTablesAccess
 import org.apache.rocketmq.common.message.Message;
 import org.apache.rocketmq.common.message.MessageExt;
 
-import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
 import java.util.List;
@@ -182,16 +182,8 @@ public class ConsumerMessageEntryPointInterceptor extends SpanRecursiveAroundInt
             private String getEndPoint(SocketAddress socketAddress) {
                 if (socketAddress instanceof InetSocketAddress) {
                     final InetSocketAddress inetSocketAddress = (InetSocketAddress) socketAddress;
-                    final InetAddress remoteAddress = inetSocketAddress.getAddress();
-                    if (remoteAddress != null) {
-                        return HostAndPort.toHostAndPortString(remoteAddress.getHostAddress(),
-                                inetSocketAddress.getPort());
-                    }
-                    // Warning : InetSocketAddressAvoid unnecessary DNS lookup  (warning:InetSocketAddress.getHostName())
-                    final String hostName = inetSocketAddress.getHostName();
-                    if (hostName != null) {
-                        return HostAndPort.toHostAndPortString(hostName, inetSocketAddress.getPort());
-                    }
+                    final String hostName = SocketAddressUtils.getHostString(inetSocketAddress);
+                    return HostAndPort.toHostAndPortString(hostName, inetSocketAddress.getPort());
                 }
                 return null;
             }

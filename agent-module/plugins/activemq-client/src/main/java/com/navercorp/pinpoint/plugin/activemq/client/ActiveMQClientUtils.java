@@ -16,9 +16,9 @@
 
 package com.navercorp.pinpoint.plugin.activemq.client;
 
+import com.navercorp.pinpoint.bootstrap.plugin.util.SocketAddressUtils;
 import com.navercorp.pinpoint.common.plugin.util.HostAndPort;
 
-import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
 
@@ -33,10 +33,8 @@ public class ActiveMQClientUtils {
     public static String getEndPoint(SocketAddress socketAddress) {
         if (socketAddress instanceof InetSocketAddress) {
             final InetSocketAddress inetSocketAddress = (InetSocketAddress) socketAddress;
-            final InetAddress remoteAddress = inetSocketAddress.getAddress();
-            if (remoteAddress != null) {
-                return HostAndPort.toHostAndPortString(remoteAddress.getHostAddress(), inetSocketAddress.getPort());
-            }
+            final String hostName = SocketAddressUtils.getHostString(inetSocketAddress);
+            return HostAndPort.toHostAndPortString(hostName, inetSocketAddress.getPort());
         }
         return ActiveMQClientConstants.UNKNOWN_ADDRESS;
     }

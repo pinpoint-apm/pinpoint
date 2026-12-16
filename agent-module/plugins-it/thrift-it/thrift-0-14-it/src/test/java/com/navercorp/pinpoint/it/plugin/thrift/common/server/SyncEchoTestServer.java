@@ -55,7 +55,7 @@ public abstract class SyncEchoTestServer<T extends TServer> extends ThriftEchoTe
     @Override
     public void verifyServerTraces(PluginTestVerifier verifier) throws Exception {
         final InetSocketAddress socketAddress = super.environment.getServerAddress();
-        final String address = SocketAddressUtils.getAddressFirst(socketAddress);
+        final String address = SocketAddressUtils.getHostString(socketAddress);
         verifier.verifyTraceCount(2);
         Method process = TBinaryProtocol.class.getDeclaredMethod("readMessageEnd");
         verifier.verifyTrace(

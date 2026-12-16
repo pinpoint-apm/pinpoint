@@ -18,6 +18,7 @@ package com.navercorp.pinpoint.plugin.grpc.interceptor.server;
 
 import com.navercorp.pinpoint.bootstrap.logging.PluginLogManager;
 import com.navercorp.pinpoint.bootstrap.logging.PluginLogger;
+import com.navercorp.pinpoint.bootstrap.plugin.util.SocketAddressUtils;
 import com.navercorp.pinpoint.common.plugin.util.HostAndPort;
 import com.navercorp.pinpoint.common.util.ArrayUtils;
 import com.navercorp.pinpoint.plugin.grpc.GrpcConstants;
@@ -26,7 +27,6 @@ import io.grpc.Grpc;
 import io.grpc.Metadata;
 import io.grpc.internal.ServerStream;
 
-import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
 import java.util.Iterator;
@@ -129,10 +129,8 @@ public class GrpcServerStreamRequest {
     public static String getSocketAddressAsString(SocketAddress socketAddress) {
         if (socketAddress instanceof InetSocketAddress) {
             final InetSocketAddress inetSocketAddress = (InetSocketAddress) socketAddress;
-            final InetAddress remoteAddress = inetSocketAddress.getAddress();
-            if (remoteAddress != null) {
-                return HostAndPort.toHostAndPortString(remoteAddress.getHostAddress(), inetSocketAddress.getPort());
-            }
+            final String hostName = SocketAddressUtils.getHostString(inetSocketAddress);
+            return HostAndPort.toHostAndPortString(hostName, inetSocketAddress.getPort());
         }
 
         return GrpcConstants.UNKNOWN_ADDRESS;
