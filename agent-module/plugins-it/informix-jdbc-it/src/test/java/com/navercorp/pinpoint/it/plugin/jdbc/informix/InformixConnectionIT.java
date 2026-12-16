@@ -155,7 +155,7 @@ public class InformixConnectionIT {
     private void preparedStatement(Connection connection) throws SQLException {
         try (PreparedStatement preparedStatement = connection.prepareStatement("select 1")) {
             try (ResultSet resultSet = preparedStatement.executeQuery()) {
-                LOGGER.debug("PreparedStatement className:" + preparedStatement.getClass().getName());
+                LOGGER.debug("PreparedStatement className:{}", preparedStatement.getClass().getName());
                 fetchResultSet(resultSet);
             }
         }

@@ -520,7 +520,7 @@ public class KafkaPlugin implements ProfilerPlugin, TransformTemplateAware {
                     }
                 } catch (Exception e) {
                     if (logger.isWarnEnabled()) {
-                        logger.warn("Unsupported method " + method, e);
+                        logger.warn("Unsupported method {}", method, e);
                     }
                 }
             }

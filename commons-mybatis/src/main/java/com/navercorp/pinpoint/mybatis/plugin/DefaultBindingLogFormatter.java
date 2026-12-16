@@ -76,7 +76,7 @@ public class DefaultBindingLogFormatter implements BindLogFormatter {
         String removeWhitespace = properties.getProperty("removeWhitespace");
         if (removeWhitespace != null) {
             if (logger.isInfoEnabled()) {
-                logger.info("DefaultBindingLogFormatter removeWhitespace:" + removeWhitespace);
+                logger.info("DefaultBindingLogFormatter removeWhitespace:{}", removeWhitespace);
             }
             this.removeWhitespace = Boolean.parseBoolean(removeWhitespace);
         }

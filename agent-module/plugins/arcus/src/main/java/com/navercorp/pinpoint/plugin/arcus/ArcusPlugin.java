@@ -112,7 +112,7 @@ public class ArcusPlugin implements ProfilerPlugin, TransformTemplateAware {
                         m.addScopedInterceptor(ApiInterceptor.class, va(traceKey), ArcusConstants.ARCUS_SCOPE);
                     } catch (Exception e) {
                         if (logger.isWarnEnabled()) {
-                            logger.warn("Unsupported method " + className + "." + m.getName(), e);
+                            logger.warn("Unsupported method {}.{}", className, m.getName(), e);
                         }
                     }
                 }
@@ -215,7 +215,7 @@ public class ArcusPlugin implements ProfilerPlugin, TransformTemplateAware {
                     m.addScopedInterceptor(ApiInterceptor.class, va(traceKey), ArcusConstants.ARCUS_SCOPE);
                 } catch (Exception e) {
                     if (logger.isWarnEnabled()) {
-                        logger.warn("Unsupported method " + className + "." + m.getName(), e);
+                        logger.warn("Unsupported method {}.{}", className, m.getName(), e);
                     }
                 }
             }
@@ -248,7 +248,7 @@ public class ArcusPlugin implements ProfilerPlugin, TransformTemplateAware {
                     m.addScopedInterceptor(ApiInterceptor.class, va(traceKey), ArcusConstants.ARCUS_SCOPE);
                 } catch (Exception e) {
                     if (logger.isWarnEnabled()) {
-                        logger.warn("Unsupported method " + className + "." + m.getName(), e);
+                        logger.warn("Unsupported method {}.{}", className, m.getName(), e);
                     }
                 }
             }

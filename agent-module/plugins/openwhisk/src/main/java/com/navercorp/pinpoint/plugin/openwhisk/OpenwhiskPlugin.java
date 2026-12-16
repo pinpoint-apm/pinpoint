@@ -116,7 +116,7 @@ public class OpenwhiskPlugin implements ProfilerPlugin, TransformTemplateAware {
                 } catch (Exception e) {
                     final PluginLogger logger = PluginLogManager.getLogger(this.getClass());
                     if (logger.isWarnEnabled()) {
-                        logger.warn("Unsupported method " + method, e);
+                        logger.warn("Unsupported method {}", method, e);
                     }
                 }
             }
@@ -150,7 +150,7 @@ public class OpenwhiskPlugin implements ProfilerPlugin, TransformTemplateAware {
                 } catch (Exception e) {
                     final PluginLogger logger = PluginLogManager.getLogger(this.getClass());
                     if (logger.isWarnEnabled()) {
-                        logger.warn("Unsupported method " + method, e);
+                        logger.warn("Unsupported method {}", method, e);
                     }
                 }
             }
@@ -166,7 +166,7 @@ public class OpenwhiskPlugin implements ProfilerPlugin, TransformTemplateAware {
                 } catch (Exception e) {
                     final PluginLogger logger = PluginLogManager.getLogger(this.getClass());
                     if (logger.isWarnEnabled()) {
-                        logger.warn("Unsupported method " + method, e);
+                        logger.warn("Unsupported method {}", method, e);
                     }
                 }
             }
@@ -183,7 +183,7 @@ public class OpenwhiskPlugin implements ProfilerPlugin, TransformTemplateAware {
                 } catch (Exception e) {
                     final PluginLogger logger = PluginLogManager.getLogger(this.getClass());
                     if (logger.isWarnEnabled()) {
-                        logger.warn("Unsupported method " + method, e);
+                        logger.warn("Unsupported method {}", method, e);
                     }
                 }
             }
@@ -200,7 +200,7 @@ public class OpenwhiskPlugin implements ProfilerPlugin, TransformTemplateAware {
                 } catch (Exception e) {
                     final PluginLogger logger = PluginLogManager.getLogger(this.getClass());
                     if (logger.isWarnEnabled()) {
-                        logger.warn("Unsupported method " + method, e);
+                        logger.warn("Unsupported method {}", method, e);
                     }
                 }
             }
@@ -225,7 +225,7 @@ public class OpenwhiskPlugin implements ProfilerPlugin, TransformTemplateAware {
                 } catch (Exception e) {
                     final PluginLogger logger = PluginLogManager.getLogger(this.getClass());
                     if (logger.isWarnEnabled()) {
-                        logger.warn("Unsupported method " + method, e);
+                        logger.warn("Unsupported method {}", method, e);
                     }
                 }
             }
@@ -252,7 +252,7 @@ public class OpenwhiskPlugin implements ProfilerPlugin, TransformTemplateAware {
                 } catch (Exception e) {
                     final PluginLogger logger = PluginLogManager.getLogger(this.getClass());
                     if (logger.isWarnEnabled()) {
-                        logger.warn("Unsupported method " + method, e);
+                        logger.warn("Unsupported method {}", method, e);
                     }
                 }
             }

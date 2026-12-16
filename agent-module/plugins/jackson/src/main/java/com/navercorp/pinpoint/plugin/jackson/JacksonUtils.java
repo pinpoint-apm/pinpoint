@@ -35,7 +35,7 @@ public final class JacksonUtils {
             } catch (InstrumentException e) {
                 final PluginLogger logger = PluginLogManager.getLogger(JacksonUtils.class);
                 if (logger.isWarnEnabled()) {
-                    logger.warn("Unsupported method " + method, e);
+                    logger.warn("Unsupported method {}", method, e);
                 }
             }
         }
@@ -50,7 +50,7 @@ public final class JacksonUtils {
             } catch (InstrumentException e) {
                 final PluginLogger logger = PluginLogManager.getLogger(JacksonUtils.class);
                 if (logger.isWarnEnabled()) {
-                    logger.warn("Unsupported method " + method, e);
+                    logger.warn("Unsupported method {}", method, e);
                 }
             }
         }

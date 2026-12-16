@@ -105,7 +105,7 @@ public class HelloWorldStreamClient {
                                     if (iterator.hasNext() && callCount > count) {
                                         // Send more messages if there are more messages to send.
                                         String name = iterator.next();
-                                        logger.info("--> " + name);
+                                        logger.info("--> {}", name);
                                         io.grpc.examples.manualflowcontrol.HelloRequest request = io.grpc.examples.manualflowcontrol.HelloRequest.newBuilder().setName(name).build();
                                         requestStream.onNext(request);
                                         count++;
@@ -120,7 +120,7 @@ public class HelloWorldStreamClient {
 
                     @Override
                     public void onNext(io.grpc.examples.manualflowcontrol.HelloReply value) {
-                        logger.info("<-- " + value.getMessage());
+                        logger.info("<-- {}", value.getMessage());
                         // Signal the sender to send one message.
                         requestStream.request(1);
                     }

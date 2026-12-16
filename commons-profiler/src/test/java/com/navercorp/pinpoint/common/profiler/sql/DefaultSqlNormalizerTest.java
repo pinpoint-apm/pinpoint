@@ -389,7 +389,7 @@ public class DefaultSqlNormalizerTest {
         String output = parsingResult.getParseParameter();
         List<String> outputParams = outputParameterParser.parseOutputParameter(output);
         String s = sqlNormalizer.combineOutputParams(normalizedSql, outputParams);
-        logger.debug("combine:" + s);
+        logger.debug("combine:{}", s);
         try {
             Assertions.assertEquals(expectedNormalizedSql, normalizedSql, "normalizedSql check");
         } catch (AssertionError e) {

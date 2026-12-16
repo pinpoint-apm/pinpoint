@@ -140,18 +140,18 @@ class HeatmapChartServiceImplTest {
         yAxis += timeInterval;
         int i = 0;
         while (yAxis < max) {
-            logger.info("index " + i + " : " + yAxis);
+            logger.info("index {} : {}", i, yAxis);
             yAxis += timeInterval;
             i++;
         }
-        logger.info("index " + i + " : " + max);
+        logger.info("index {} : {}", i, max);
         logger.info("=========end=========");
 
-        logger.info("max - (yAxis - timeInterval)  : " + (max - (yAxis - timeInterval)));
-        logger.info("timeInterval : " + timeInterval);
-        logger.info("max : " + max);
-        logger.info("yAxis : " + yAxis);
-        logger.info("(yAxis - timeInterval)  : " + (yAxis - timeInterval));
+        logger.info("max - (yAxis - timeInterval)  : {}", max - (yAxis - timeInterval));
+        logger.info("timeInterval : {}", timeInterval);
+        logger.info("max : {}", max);
+        logger.info("yAxis : {}", yAxis);
+        logger.info("(yAxis - timeInterval)  : {}", yAxis - timeInterval);
     }
 
     @Test

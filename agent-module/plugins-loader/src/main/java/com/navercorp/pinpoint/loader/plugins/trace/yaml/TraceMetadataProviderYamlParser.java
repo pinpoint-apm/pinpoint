@@ -93,7 +93,7 @@ public class TraceMetadataProviderYamlParser implements TraceMetadataProviderPar
                 return jarFileName + ":" + entryFileName;
             }
         } catch (IOException e) {
-            logger.warn("Error opening : " + metaUrl, e);
+            logger.warn("Error opening : {}", metaUrl, e);
             return metaUrl.toExternalForm();
         }
         return metaUrl.toExternalForm();

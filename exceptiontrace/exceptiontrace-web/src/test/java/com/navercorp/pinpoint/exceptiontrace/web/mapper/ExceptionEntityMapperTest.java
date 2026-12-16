@@ -12,8 +12,6 @@ import com.navercorp.pinpoint.exceptiontrace.web.model.ExceptionGroupSummary;
 import com.navercorp.pinpoint.exceptiontrace.web.util.GroupByAttributes;
 import com.navercorp.pinpoint.exceptiontrace.web.view.ExceptionChartValueView;
 import com.navercorp.pinpoint.exceptiontrace.web.view.ExceptionDetailView;
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -40,7 +38,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 })
 @ExtendWith(SpringExtension.class)
 class ExceptionEntityMapperTest {
-    private static final Logger logger = LogManager.getLogger(ExceptionEntityMapper.class);
+
     private final Random random = new Random();
 
 

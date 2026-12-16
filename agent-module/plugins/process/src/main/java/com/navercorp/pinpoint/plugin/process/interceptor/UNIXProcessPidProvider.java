@@ -43,10 +43,10 @@ public class UNIXProcessPidProvider implements PidProvider {
             Field pid = getPidField(unixProcess);
             return pid;
         } catch (ClassNotFoundException cnf) {
-            logger.info(PROCESS_CLASS_NAME + " not found");
+            logger.info("{} not found", PROCESS_CLASS_NAME);
             return null;
         } catch (NoSuchFieldException noSuchFieldException) {
-            logger.warn(PID_FIELD_NAME + " not found", noSuchFieldException);
+            logger.warn("{} not found", PID_FIELD_NAME, noSuchFieldException);
             return null;
         }
 

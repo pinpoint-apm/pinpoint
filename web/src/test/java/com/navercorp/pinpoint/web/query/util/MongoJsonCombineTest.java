@@ -92,10 +92,10 @@ public class MongoJsonCombineTest {
 
         List<String> bindValues = outputParameterMongoJsonParser.parseOutputParameter(outputParams);
         logger.debug("start====== ");
-        logger.debug("json={} " + json + ", size : " + json.length());
-        logger.debug("bindValues={} " + bindValues.get(0) + ", size : " + bindValues.size());
+        logger.debug("json={}, size : {}", json, json.length());
+        logger.debug("bindValues={}, size : {}", bindValues.get(0), bindValues.size());
         String full = jsonParser.combineBindValues(json, bindValues);
-        logger.debug("full={} " + full + ", size : " + full.length());
+        logger.debug("full={}, size : {}", full, full.length());
         Assertions.assertEquals(result, full);
     }
 }

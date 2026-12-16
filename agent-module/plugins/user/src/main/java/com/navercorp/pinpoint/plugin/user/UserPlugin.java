@@ -66,7 +66,7 @@ public class UserPlugin implements ProfilerPlugin, TransformTemplateAware {
                     logger.debug("Add user include class interceptor {}.{}", entry.getKey(), entry.getValue());
                 }
             } catch (Exception e) {
-                logger.warn("Failed to add user include class(" + entry.getKey() + "." + entry.getValue() + ").", e);
+                logger.warn("Failed to add user include class({}.{}).", entry.getKey(), entry.getValue(), e);
             }
         }
 
@@ -98,7 +98,7 @@ public class UserPlugin implements ProfilerPlugin, TransformTemplateAware {
                 } catch (Exception e) {
                     final PluginLogger logger = PluginLogManager.getLogger(this.getClass());
                     if (logger.isWarnEnabled()) {
-                        logger.warn("Unsupported method " + method, e);
+                        logger.warn("Unsupported method {}", method, e);
                     }
                 }
             }
@@ -142,7 +142,7 @@ public class UserPlugin implements ProfilerPlugin, TransformTemplateAware {
                 } catch (Exception e) {
                     final PluginLogger logger = PluginLogManager.getLogger(this.getClass());
                     if (logger.isWarnEnabled()) {
-                        logger.warn("Unsupported method " + method, e);
+                        logger.warn("Unsupported method {}", method, e);
                     }
                 }
             }
@@ -163,7 +163,7 @@ public class UserPlugin implements ProfilerPlugin, TransformTemplateAware {
                 }
                 methodNames.add(methodName);
             } catch (Exception e) {
-                logger.warn("Failed to parse user method(" + fullyQualifiedMethodName + ").", e);
+                logger.warn("Failed to parse user method({}).", fullyQualifiedMethodName, e);
             }
         }
         return userMethods;

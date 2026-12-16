@@ -43,6 +43,6 @@ public class TestLog {
 
     public void test(String method) {
         this.test = method;
-        logger.info("test:" + method);
+        logger.info("test:{}", method);
     }
 }

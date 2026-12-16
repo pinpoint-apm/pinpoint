@@ -57,7 +57,7 @@ public class SpringBeansPlugin implements ProfilerPlugin, TransformTemplateAware
         final SpringBeansConfig config = new SpringBeansConfig(context.getConfig());
         logger.info("{} config:{}", this.getClass().getSimpleName(), config);
         if (logger.isInfoEnabled()) {
-            logger.info("SpringBeans targets=" + config.getTargets());
+            logger.info("SpringBeans targets={}", config.getTargets());
         }
 
         if (config.hasTarget(SpringBeansTargetScope.COMPONENT_SCAN)) {

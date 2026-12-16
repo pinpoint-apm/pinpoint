@@ -71,7 +71,7 @@ public class DebugTransformer implements ClassFileTransformer {
     
             return target.toBytecode();
         } catch (InstrumentException e) {
-            logger.warn("Failed to instrument " + className, e);
+            logger.warn("Failed to instrument {}", className, e);
             return null;
         }
     }

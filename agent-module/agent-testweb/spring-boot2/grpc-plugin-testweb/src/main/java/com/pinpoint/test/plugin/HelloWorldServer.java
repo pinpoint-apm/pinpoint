@@ -50,7 +50,7 @@ public class HelloWorldServer {
                 .addService(new GreeterImpl())
                 .build()
                 .start();
-        logger.info("Server started, listening on " + bindPort);
+        logger.info("Server started, listening on {}", bindPort);
         Runtime.getRuntime().addShutdownHook(new Thread() {
             @Override
             public void run() {

@@ -113,7 +113,7 @@ public class AgentDirBaseClassPathResolverTest {
             try {
                 jarFile.close();
             } catch (IOException e) {
-                logger.debug(jarFile + " delete fail", e);
+                logger.debug("{} delete fail", jarFile, e);
             }
         }
     }

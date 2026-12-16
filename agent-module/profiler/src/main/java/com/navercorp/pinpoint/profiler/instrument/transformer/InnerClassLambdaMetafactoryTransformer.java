@@ -59,7 +59,7 @@ public class InnerClassLambdaMetafactoryTransformer implements ClassFileTransfor
             final byte[] transformBytecode = (byte[]) transformMethod.invoke(lambdaFactoryClassAdaptor, new Object[]{classfileBuffer});
             return transformBytecode;
         } catch (Exception e) {
-            logger.warn("InnerClassLambdaMetafactory transform fail Caused by:" + e.getMessage(), e);
+            logger.warn("InnerClassLambdaMetafactory transform fail Caused by:{}", e.getMessage(), e);
             return null;
         }
     }

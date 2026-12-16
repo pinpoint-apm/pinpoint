@@ -44,7 +44,7 @@ public class PropertiesPropertySourceLoader {
 
             try {
                 Resource resource = resourceLoader.getResource(resourcePath);
-                logger.info(resourceName + " fillProperties " + resourcePath);
+                logger.info("{} fillProperties {}", resourceName, resourcePath);
                 fillProperties(properties, resource);
             } catch (IOException ex) {
                 throw new IllegalStateException("Failed to load properties from " + resourcePath, ex);
@@ -62,7 +62,7 @@ public class PropertiesPropertySourceLoader {
             Set<String> names = properties.stringPropertyNames();
             for (String key : names) {
                 String value = properties.getProperty(key);
-                logger.info(key + "=" + value);
+                logger.info("{}={}", key, value);
             }
         }
     }

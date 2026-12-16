@@ -129,7 +129,7 @@ public class HelloWorldStreamClient implements HelloWorldClient {
                                     if (iterator.hasNext() && callCount > count) {
                                         // Send more messages if there are more messages to send.
                                         String name = iterator.next();
-                                        logger.info("--> " + name);
+                                        logger.info("--> {}", name);
                                         HelloRequest request = HelloRequest.newBuilder().setName(name).build();
                                         requestStream.onNext(request);
                                         count++;

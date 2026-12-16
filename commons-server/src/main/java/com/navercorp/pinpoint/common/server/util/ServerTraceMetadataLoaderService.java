@@ -118,7 +118,7 @@ public class ServerTraceMetadataLoaderService implements TraceMetadataLoaderServ
                             .forEach(typeProviderUrls::add);
                 }
             } catch (IOException e) {
-                logger.error("Error getting resources using " + typeProviderPath + ", skipping.", e);
+                logger.error("Error getting resources using {}, skipping.", typeProviderPath, e);
             }
         }
         return typeProviderUrls;

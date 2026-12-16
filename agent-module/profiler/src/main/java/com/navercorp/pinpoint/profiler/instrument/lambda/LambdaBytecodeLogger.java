@@ -38,10 +38,7 @@ public class LambdaBytecodeLogger implements LambdaBytecodeHandler {
     @Override
     public byte[] handleLambdaBytecode(Class<?> hostClass, byte[] data, Object[] cpPatches) {
         if (logger.isTraceEnabled()) {
-            logger.trace("handleLambdaBytecode "
-                    + hostClass.getName() + " "
-                    + Arrays.toString(cpPatches)
-            );
+            logger.trace("handleLambdaBytecode {} {}", hostClass.getName(), Arrays.toString(cpPatches));
         }
         return delegate.handleLambdaBytecode(hostClass, data, cpPatches);
     }

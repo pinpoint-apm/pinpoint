@@ -60,7 +60,7 @@ public class HbaseSchemaManagerRunner implements ApplicationRunner {
             logger.error(Markers.APP_LOG, "Hbase error.", e);
         } catch (Exception e) {
             logger.error(Markers.TERMINAL, "Error running '{}' : {}", programCommand.getCommand(), e.getMessage());
-            logger.error(Markers.APP_LOG, "Error running '" + programCommand.getCommand() + "'.", e);
+            logger.error(Markers.APP_LOG, "Error running '{}'.", programCommand.getCommand(), e);
         }
     }
 }

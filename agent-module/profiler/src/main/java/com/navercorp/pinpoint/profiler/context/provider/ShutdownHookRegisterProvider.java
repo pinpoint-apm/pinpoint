@@ -106,7 +106,7 @@ public class ShutdownHookRegisterProvider implements Provider<ShutdownHookRegist
                 return RUNTIME_SHUTDOWN_HOOK_REGISTER;
             }
         } catch (ReflectiveOperationException e) {
-            logger.warn("Error creating ShutdownHookRegister [" + classToLoad + "]", e);
+            logger.warn("Error creating ShutdownHookRegister [{}]", classToLoad, e);
         }
         return RUNTIME_SHUTDOWN_HOOK_REGISTER;
     }
