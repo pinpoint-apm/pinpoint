@@ -172,6 +172,8 @@ import static com.navercorp.pinpoint.common.trace.ServiceTypeProperty.TERMINAL;
  * <table>
  * <tr><td>3100</td><td>OPENAI</td></tr>
  * <tr><td>3101</td><td>OPENAI_INTERNAL</td></tr>
+ * <tr><td>3200</td><td>ANTHROPIC</td></tr>
+ * <tr><td>3201</td><td>ANTHROPIC_INTERNAL</td></tr>
  * </table>
  *
  * <h3>RESERVED (4000 ~ 4999)</h3>

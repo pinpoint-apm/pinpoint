@@ -1,0 +1,31 @@
+# The service types use the LLM range (3000~3999): the server map draws them as LLM nodes.
+# 3000 is kept for a generic LLM type, and each provider takes a hundred: Anthropic 3200~3299.
+# The gen_ai.* keys and error.type (412~427) are shared with the other LLM SDK plugins and defined in commons
+# AnnotationKey. The anthropic.* keys are 430~431, after the openai.* keys of the openai-java plugin (428~429).
+serviceTypes:
+    - code: 3200
+      name: 'ANTHROPIC'
+      desc: 'ANTHROPIC'
+      property:
+          terminal: true
+          recordStatistics: true
+          includeDestinationId: true
+      matcher:
+          type: 'exact'
+          code: 421 # gen_ai.request.model
+    - code: 3201
+      name: 'ANTHROPIC_INTERNAL'
+      desc: 'ANTHROPIC'
+      matcher:
+          type: 'exact'
+          code: 419 # gen_ai.status
+
+annotationKeys:
+    - code: 430
+      name: 'anthropic.response.tool_use'
+      property:
+          viewInRecordSet: true
+    - code: 431
+      name: 'anthropic.stream.events'
+      property:
+          viewInRecordSet: true

@@ -85,6 +85,7 @@
         <module>pinot-it</module>
         <module>aws-sdk-s3-it</module>
         <module>openai-java-it</module>
+        <module>anthropic-java-it</module>
     </modules>
 
     <properties>

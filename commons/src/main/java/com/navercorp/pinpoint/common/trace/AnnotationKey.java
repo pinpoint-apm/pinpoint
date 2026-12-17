@@ -151,6 +151,8 @@ import static com.navercorp.pinpoint.common.trace.AnnotationKeyProperty.VIEW_IN_
  * <tr><td>427</td><td>gen_ai.response.id</td></tr>
  * <tr><td>428</td><td>openai.response.tool_calls</td></tr>
  * <tr><td>429</td><td>openai.stream.chunks</td></tr>
+ * <tr><td>430</td><td>anthropic.response.tool_use</td></tr>
+ * <tr><td>431</td><td>anthropic.stream.events</td></tr>
  * <tr><td>923</td><td>marker.message</td></tr>
  * <tr><td>9000</td><td>gson.json.length</td></tr>
  * <tr><td>9001</td><td>jackson.json.length</td></tr>
@@ -304,14 +306,14 @@ public interface AnnotationKey {
     // ttft_ms key (Claude Code) — OTel semconv defines TTFT only as a metric, not a span attribute.
     AnnotationKey GEN_AI_TTFT = AnnotationKeyFactory.of(411, "gen_ai.ttft", VIEW_IN_RECORD_SET);
 
-    // OpenTelemetry GenAI semantic-convention attributes recorded by the LLM SDK plugins (openai-java).
+    // OpenTelemetry GenAI semantic-convention attributes recorded by the LLM SDK plugins (openai-java, anthropic-java).
     // Defined once here because a code and a name can be registered only once, while every provider records them.
-    // Provider-specific values stay in each plugin's type-provider.yml (openai.*).
+    // Provider-specific values stay in each plugin's type-provider.yml (openai.*, anthropic.*).
     // A plugin records each LLM call on the span event that completes it: the request event of a synchronous call, or
     // the event recorded when a stream or an asynchronous call ends. That event carries gen_ai.provider.name, recorded
     // once per call, and the other values of the call but gen_ai.request.params, which stays on the request event, so
     // the call can be read from that one event.
-    // Codes 412~427, after the OpenTelemetry keys; the plugin keys follow them (openai.* 428~429).
+    // Codes 412~427, after the OpenTelemetry keys; the plugin keys follow them (openai.* 428~429, anthropic.* 430~431).
     AnnotationKey GEN_AI_PROVIDER_NAME = AnnotationKeyFactory.of(412, "gen_ai.provider.name", VIEW_IN_RECORD_SET);
     AnnotationKey GEN_AI_OPERATION_NAME = AnnotationKeyFactory.of(413, "gen_ai.operation.name", VIEW_IN_RECORD_SET);
     // The plugins record true, only for a stream: the semconv reads an unset value as not a stream. Hidden in the call
