@@ -78,7 +78,7 @@
         <resilience4j-jdk8.version>1.7.1</resilience4j-jdk8.version>
         <jetty9-version>9.4.57.v20241219</jetty9-version>
         <h2database.version>2.2.224</h2database.version>
-        <thrift.version>0.16.0</thrift.version>
+        <thrift.version>0.24.0</thrift.version>
     </properties>
 
     <dependencyManagement>
