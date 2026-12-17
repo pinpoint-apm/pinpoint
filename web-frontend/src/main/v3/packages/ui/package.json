@@ -28,7 +28,7 @@
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-i18next": "^17.0.12",
-    "react-router": "^7.18.3"
+    "react-router": "^7.18.5"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.9.1",
@@ -121,7 +121,7 @@
     "prettier": "^3.3.3",
     "prettier-plugin-tailwindcss": "^0.8.1",
     "react-i18next": "^17.0.12",
-    "react-router": "^7.18.3",
+    "react-router": "^7.18.5",
     "storybook": "^10.6.2",
     "tailwind-merge": "^3.6.0",
     "tailwind-scrollbar-hide": "^4.0.0",
