@@ -522,8 +522,10 @@ const addDurationCommas = (value: string) => {
 };
 
 /**
- * The Gap value. Siblings that overlap in time keep their (possibly negative) gap and get a ∥
- * marker; the tooltip says what the marker and a negative value mean.
+ * The Gap value. Siblings that overlap in time get a ∥ marker. The server measures the gap of a
+ * call that started before the previous one ended from the start of its parent, so a negative
+ * value is left only for a call that started before its parent. The tooltip says what the marker
+ * means.
  */
 const GapCell = ({
   gap,
@@ -536,23 +538,17 @@ const GapCell = ({
 }) => {
   const { t } = useTranslation();
   const text = renderDurationMillis(gap, gapNanos);
-  const nanos = getDurationNanos(gap, gapNanos);
-  const negative = nanos < 0;
-
-  if (!parallel && !negative) {
+  if (!parallel) {
     return text;
   }
 
-  const title = negative
-    ? t('TRANSACTION_LIST.CALL_TREE_GAP_OVERLAP', {
-        time: formatDurationMillis(null, Math.abs(nanos)),
-      })
-    : t('TRANSACTION_LIST.CALL_TREE_GAP_PARALLEL');
-
   return (
-    <span className="inline-flex items-center justify-end gap-0.5" title={title}>
+    <span
+      className="inline-flex items-center justify-end gap-0.5"
+      title={t('TRANSACTION_LIST.CALL_TREE_GAP_PARALLEL')}
+    >
       {text}
-      {parallel && <span className="font-bold text-primary">∥</span>}
+      <span className="font-bold text-primary">∥</span>
     </span>
   );
 };

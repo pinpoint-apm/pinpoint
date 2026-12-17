@@ -84,8 +84,7 @@
     }
   },
   "TRANSACTION_LIST": {
-    "CALL_TREE_GAP_OVERLAP": "Parallel execution: started {{time}} ms before the previous call ended",
-    "CALL_TREE_GAP_PARALLEL": "Parallel execution: ran at the same time as sibling calls",
+    "CALL_TREE_GAP_PARALLEL": "Parallel execution: ran at the same time as sibling calls. Gap is measured from the start of the parent when the call started before the previous one ended",
     "CALL_TREE_TIMELINE": "Timeline",
     "JUMP": "Jump",
     "LINKED_TRANSACTION_NOT_FOUND": "Linked transaction not found.",
@@ -1702,7 +1701,7 @@
           "ITEMS": [
             {
               "NAME": "Gap",
-              "DESC": "Time from the end of the previous method to the entry of this method. For the first call in a method, it is measured from the start of the parent. The value is negative when this method started before the previous one ended."
+              "DESC": "Time from the end of the previous method to the entry of this method. For the first call in a method, and for a call that started before the previous one ended, it is measured from the start of the parent. The value is negative when this method started before its parent."
             },
             {
               "NAME": "∥",
