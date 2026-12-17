@@ -311,7 +311,7 @@ public class SpanServiceImpl implements SpanService {
             this.callbacks = callbacks;
         }
 
-        public void replacement(List<Align> spans, MetaDataAccessor metaDataAccessor) {
+        public void replacement(List<Align> spans, PrefetchedMetaData prefetchedMetaData) {
             for (Align align : spans) {
                 List<AnnotationBo> annotationBoList = align.getAnnotationBoList();
                 if (annotationBoList == null) {
@@ -319,7 +319,7 @@ public class SpanServiceImpl implements SpanService {
                     align.setAnnotationBoList(annotationBoList);
                 }
                 for (AnnotationReplacementCallback callback : callbacks) {
-                    callback.replacement(align, annotationBoList, metaDataAccessor);
+                    callback.replacement(align, annotationBoList, prefetchedMetaData);
                 }
             }
         }
@@ -369,7 +369,7 @@ public class SpanServiceImpl implements SpanService {
     private AnnotationReplacementCallback transitionSqlId() {
         return new AnnotationReplacementCallback() {
             @Override
-            public void replacement(Align align, List<AnnotationBo> annotationBoList, MetaDataAccessor metaDataAccessor) {
+            public void replacement(Align align, List<AnnotationBo> annotationBoList, PrefetchedMetaData prefetchedMetaData) {
                 AnnotationBo sqlIdAnnotation = AnnotationUtils.findAnnotation(annotationBoList, AnnotationKey.SQL_ID.getCode());
                 if (sqlIdAnnotation == null) {
                     return;
@@ -386,7 +386,7 @@ public class SpanServiceImpl implements SpanService {
                 final String sqlParam = sqlValue.getStringValue1();
                 final String bindValue = sqlValue.getStringValue2();
 
-                List<SqlMetaDataBo> sqlMetaDataList = metaDataAccessor.getSqlMetaData(align.getServiceUid(), align.getAgentId(), align.getAgentStartTime(), sqlId);
+                List<SqlMetaDataBo> sqlMetaDataList = prefetchedMetaData.getSqlMetaData(align.getServiceUid(), align.getAgentId(), align.getAgentStartTime(), sqlId);
 
                 final int size = sqlMetaDataList.size();
                 if (size == 0) {
@@ -436,7 +436,7 @@ public class SpanServiceImpl implements SpanService {
     private AnnotationReplacementCallback transitionSqlUid() {
         return new AnnotationReplacementCallback() {
             @Override
-            public void replacement(Align align, List<AnnotationBo> annotationBoList, MetaDataAccessor metaDataAccessor) {
+            public void replacement(Align align, List<AnnotationBo> annotationBoList, PrefetchedMetaData prefetchedMetaData) {
                 AnnotationBo sqlUidAnnotation = AnnotationUtils.findAnnotation(annotationBoList, AnnotationKey.SQL_UID.getCode());
                 if (sqlUidAnnotation == null) {
                     return;
@@ -453,7 +453,7 @@ public class SpanServiceImpl implements SpanService {
                 final String sqlParam = sqlValue.getStringValue1();
                 final String bindValue = sqlValue.getStringValue2();
 
-                List<SqlUidMetaDataBo> sqlUidMetaDataList = metaDataAccessor.getSqlUidMetaData(align.getServiceUid(), align.getAgentId(), align.getAgentStartTime(), sqlUid);
+                List<SqlUidMetaDataBo> sqlUidMetaDataList = prefetchedMetaData.getSqlUidMetaData(align.getServiceUid(), align.getAgentId(), align.getAgentStartTime(), sqlUid);
 
                 final int size = sqlUidMetaDataList.size();
                 if (size == 0) {
@@ -503,7 +503,7 @@ public class SpanServiceImpl implements SpanService {
     private AnnotationReplacementCallback transitionMongoJson() {
         return new AnnotationReplacementCallback() {
             @Override
-            public void replacement(Align align, List<AnnotationBo> annotationBoList, MetaDataAccessor metaDataAccessor) {
+            public void replacement(Align align, List<AnnotationBo> annotationBoList, PrefetchedMetaData prefetchedMetaData) {
 
                 for (int i = 0; i < annotationBoList.size(); i++) {
                     final AnnotationBo annotationBo = annotationBoList.get(i);
@@ -555,7 +555,7 @@ public class SpanServiceImpl implements SpanService {
     private AnnotationReplacementCallback transitionDynamicApiId() {
         return new AnnotationReplacementCallback() {
             @Override
-            public void replacement(Align align, List<AnnotationBo> annotationBoList, MetaDataAccessor metaDataAccessor) {
+            public void replacement(Align align, List<AnnotationBo> annotationBoList, PrefetchedMetaData prefetchedMetaData) {
 
                 final int apiId = align.getApiId();
                 if (apiId == 0) {
@@ -590,7 +590,7 @@ public class SpanServiceImpl implements SpanService {
                 // Resolved from the request-scoped batch prefetch (see MetaDataPrefetcher) to avoid
                 // a per-span HBase round-trip (N+1); falls back to an empty list on a prefetch miss,
                 // matching the single-row DAO's not-found semantics.
-                List<ApiMetaDataBo> apiMetaDataList = metaDataAccessor.getApiMetaData(align.getServiceUid(), align.getAgentId(), align.getAgentStartTime(), apiId);
+                List<ApiMetaDataBo> apiMetaDataList = prefetchedMetaData.getApiMetaData(align.getServiceUid(), align.getAgentId(), align.getAgentStartTime(), apiId);
                 int size = apiMetaDataList.size();
                 if (size == 0) {
                     String errorMessage = "API-DynamicID not found. api:" + apiId;
@@ -622,7 +622,7 @@ public class SpanServiceImpl implements SpanService {
     private AnnotationReplacementCallback transitionCachedString() {
         return new AnnotationReplacementCallback() {
             @Override
-            public void replacement(Align align, List<AnnotationBo> annotationBoList, MetaDataAccessor metaDataAccessor) {
+            public void replacement(Align align, List<AnnotationBo> annotationBoList, PrefetchedMetaData prefetchedMetaData) {
 
                 List<AnnotationBo> cachedStringAnnotation = AnnotationUtils.findAnnotations(annotationBoList,
                         e -> AnnotationKeyUtils.isCachedArgsKey(e.getKey()));
@@ -632,7 +632,7 @@ public class SpanServiceImpl implements SpanService {
                 for (AnnotationBo annotationBo : cachedStringAnnotation) {
                     final int cachedArgsKey = annotationBo.getKey();
                     int stringMetaDataId = (Integer) annotationBo.getValue();
-                    List<StringMetaDataBo> stringMetaList = metaDataAccessor.getStringMetaData(align.getServiceUid(), align.getAgentId(), align.getAgentStartTime(), stringMetaDataId);
+                    List<StringMetaDataBo> stringMetaList = prefetchedMetaData.getStringMetaData(align.getServiceUid(), align.getAgentId(), align.getAgentStartTime(), stringMetaDataId);
                     int size = stringMetaList.size();
                     if (size == 0) {
                         logger.warn("StringMetaData not Found {}/{}/{}", align.getAgentId(), stringMetaDataId, align.getAgentStartTime());
@@ -659,7 +659,7 @@ public class SpanServiceImpl implements SpanService {
     private AnnotationReplacementCallback transitionException() {
         return new AnnotationReplacementCallback() {
             @Override
-            public void replacement(Align align, List<AnnotationBo> annotationBoList, MetaDataAccessor metaDataAccessor) {
+            public void replacement(Align align, List<AnnotationBo> annotationBoList, PrefetchedMetaData prefetchedMetaData) {
                 if (align.hasException()) {
                     ExceptionInfo exceptionInfo = align.getExceptionInfo();
                     if (align.isOpenTelemetry()) {
@@ -670,15 +670,15 @@ public class SpanServiceImpl implements SpanService {
                         align.setExceptionClass(ExceptionInfo.otelClassName(exceptionInfo.message()));
                         return;
                     }
-                    StringMetaDataBo stringMetaData = selectStringMetaData(metaDataAccessor, align.getServiceUid(), align.getAgentId(), exceptionInfo.id(), align.getAgentStartTime());
+                    StringMetaDataBo stringMetaData = selectStringMetaData(prefetchedMetaData, align.getServiceUid(), align.getAgentId(), exceptionInfo.id(), align.getAgentStartTime());
                     align.setExceptionClass(stringMetaData.getStringValue());
                 }
             }
         };
     }
 
-    private StringMetaDataBo selectStringMetaData(MetaDataAccessor metaDataAccessor, ServiceUid serviceUid, String agentId, int cacheId, long agentStartTime) {
-        final List<StringMetaDataBo> metaDataList = metaDataAccessor.getStringMetaData(serviceUid, agentId, agentStartTime, cacheId);
+    private StringMetaDataBo selectStringMetaData(PrefetchedMetaData prefetchedMetaData, ServiceUid serviceUid, String agentId, int cacheId, long agentStartTime) {
+        final List<StringMetaDataBo> metaDataList = prefetchedMetaData.getStringMetaData(serviceUid, agentId, agentStartTime, cacheId);
         if (CollectionUtils.isEmpty(metaDataList)) {
             logger.warn("StringMetaData not Found serviceUid={}, agentId={}, cacheId={}, agentStartTime={}", serviceUid, agentId, cacheId, agentStartTime);
             return new StringMetaDataBo(serviceUid, agentId, agentStartTime, cacheId, "STRING-META-DATA-NOT-FOUND");
@@ -720,7 +720,7 @@ public class SpanServiceImpl implements SpanService {
     }
 
     public interface AnnotationReplacementCallback {
-        void replacement(Align align, List<AnnotationBo> annotationBoList, MetaDataAccessor metaDataAccessor);
+        void replacement(Align align, List<AnnotationBo> annotationBoList, PrefetchedMetaData prefetchedMetaData);
     }
 
     private SpanResult order(List<SpanBo> spans, Predicate<SpanBo> filter, boolean isReachedLimit) {
