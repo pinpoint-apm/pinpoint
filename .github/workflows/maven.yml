@@ -17,7 +17,8 @@ jobs:
     - name: Git checkout
       uses: actions/checkout@v5
     - name: Cache Maven packages
-      uses: actions/cache@v5
+      id: cache-m2
+      uses: actions/cache/restore@v5
       with:
         path: ~/.m2
         key: ${{ runner.os }}-m2-${{ hashFiles('**/pom.xml') }}
@@ -30,7 +31,8 @@ jobs:
         restore-keys: |
           ${{ runner.os }}-node-modules-
     - name: Cache node install
-      uses: actions/cache@v5
+      id: cache-node-install
+      uses: actions/cache/restore@v5
       with:
         path: 'node_install'
         key: ${{ runner.os }}-node_install-${{ hashFiles('**/pom.xml') }}
@@ -53,3 +55,16 @@ jobs:
       with:
         token: ${{ secrets.CODECOV_TOKEN }}
         name: codecov
+    # Save only on push so that pull requests do not each write their own 2.4 GB m2 cache.
+    - name: Save Maven packages
+      if: github.event_name == 'push' && steps.cache-m2.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v5
+      with:
+        path: ~/.m2
+        key: ${{ steps.cache-m2.outputs.cache-primary-key }}
+    - name: Save node install
+      if: github.event_name == 'push' && steps.cache-node-install.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v5
+      with:
+        path: 'node_install'
+        key: ${{ steps.cache-node-install.outputs.cache-primary-key }}
