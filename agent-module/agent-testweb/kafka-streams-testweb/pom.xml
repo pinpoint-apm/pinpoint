@@ -27,7 +27,7 @@
         <pinpoint.agent.jvmargument>
             ${pinpoint.agent.default.jvmargument}
         </pinpoint.agent.jvmargument>
-        <testweb.kafka3.version>3.8.1</testweb.kafka3.version>
+        <testweb.kafka3.version>3.9.2</testweb.kafka3.version>
     </properties>
 
 </project>
