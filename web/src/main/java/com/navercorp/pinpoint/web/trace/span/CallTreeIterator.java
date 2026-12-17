@@ -114,7 +114,16 @@ public class CallTreeIterator implements Iterator<CallTreeNode> {
             throw new IllegalStateException("A non-root CallTreeNode must have a previous node");
         }
 
-        return getStartTimeNanos(current) - getLastExecuteTimeNanos(current, prev);
+        final long gapNanos = getStartTimeNanos(current) - getLastExecuteTimeNanos(current, prev);
+        if (gapNanos < 0) {
+            // The current node started before the previous sibling ended, e.g. parallel calls of OpenTelemetry.
+            // Like the first async node, the gap is the time from the start of the parent.
+            final CallTreeNode parent = current.getParent();
+            if (parent != null) {
+                return getStartTimeNanos(current) - getStartTimeNanos(parent);
+            }
+        }
+        return gapNanos;
     }
 
 

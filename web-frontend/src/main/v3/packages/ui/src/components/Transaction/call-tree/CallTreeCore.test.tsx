@@ -154,8 +154,9 @@ describe('CallTreeCore', () => {
     expect(methodHeader.style.width).toBe(`${METHOD_COLUMN_MIN_SIZE}px`);
   });
 
-  // Siblings that overlap in time keep a negative gap; the tooltip has to say why.
-  test('should explain the parallel marker and a negative gap in the Gap tooltip', () => {
+  // The server measures the gap of an overlapping sibling from the start of its parent. A negative
+  // gap is left only for a call that started before its parent, and it has no tooltip.
+  test('should explain the parallel marker in the Gap tooltip', () => {
     const parallelRow = (fields: Partial<TransactionInfo.CallStackKeyValueMap>) =>
       row({ parentId: 10, isMethod: true, apiType: '', methodType: 0, ...fields });
     const first = parallelRow({
@@ -170,9 +171,16 @@ describe('CallTreeCore', () => {
       title: 'secondCall',
       beginOffsetNanos: 2_000_000,
       endOffsetNanos: 36_000_000,
-      gapNanos: -57_000_000,
+      gapNanos: 2_000_000,
     });
-    const parallelRows = [first, second];
+    const beforeParent = parallelRow({
+      id: 13,
+      title: 'beforeParentCall',
+      beginOffsetNanos: 59_000_000,
+      endOffsetNanos: 60_000_000,
+      gapNanos: -3_000_000,
+    });
+    const parallelRows = [first, second, beforeParent];
     render(
       <CallTreeCore
         data={parallelRows}
@@ -185,6 +193,8 @@ describe('CallTreeCore', () => {
 
     expect(titles).toHaveLength(2);
     expect(titles[0]).toMatch(/CALL_TREE_GAP_PARALLEL|same time/);
-    expect(titles[1]).toMatch(/CALL_TREE_GAP_OVERLAP|before the previous call ended/);
+    expect(titles[1]).toMatch(/CALL_TREE_GAP_PARALLEL|same time/);
+    // not parallel: no marker and no tooltip, also for a negative value
+    expect(screen.getByText('-3').title).toBe('');
   });
 });

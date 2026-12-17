@@ -15,6 +15,9 @@
  */
 package com.navercorp.pinpoint.web.trace.span;
 
+import com.navercorp.pinpoint.common.server.bo.SpanBo;
+import com.navercorp.pinpoint.common.server.bo.SpanEventBo;
+import com.navercorp.pinpoint.io.SpanVersion;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -478,6 +481,79 @@ public class CallTreeIteratorTest {
 
         CallTree callTree = factory.get(callStack.getEvents());
         assertCallTree(callTree, callStack.getStackEvents(), true);
+    }
+
+    @Test
+    public void overlappedSibling() {
+        // span 1000 ~ 1200
+        final SpanBo spanBo = newSpanBo(1000, 200);
+        final CallTree callTree = new SpanCallTree(new SpanAlign(spanBo));
+        // 1000 ~ 1100
+        callTree.add(1, newSpanEventAlign(spanBo, 0, 0, 100));
+        // 1050 ~ 1150, started before the previous sibling ended
+        callTree.add(-1, newSpanEventAlign(spanBo, 1, 50, 100));
+        // 1170 ~ 1180, started after the previous sibling ended
+        callTree.add(-1, newSpanEventAlign(spanBo, 2, 170, 10));
+
+        final List<Align> aligns = callTree.iterator().values();
+        assertEquals(4, aligns.size());
+        assertEquals(0, aligns.get(0).getGapMillis());
+        assertEquals(0, aligns.get(1).getGapMillis());
+        // from the start of the parent, not -50
+        assertEquals(50, aligns.get(2).getGapMillis());
+        // from the end of the previous sibling
+        assertEquals(20, aligns.get(3).getGapMillis());
+    }
+
+    @Test
+    public void overlappedSibling_nested() {
+        // span 1000 ~ 1200
+        final SpanBo spanBo = newSpanBo(1000, 200);
+        final CallTree callTree = new SpanCallTree(new SpanAlign(spanBo));
+        // parent 1010 ~ 1110
+        callTree.add(1, newSpanEventAlign(spanBo, 0, 10, 100));
+        // 1020 ~ 1070
+        callTree.add(2, newSpanEventAlign(spanBo, 1, 20, 50));
+        // 1030 ~ 1040, started before the previous sibling ended
+        callTree.add(-1, newSpanEventAlign(spanBo, 2, 30, 10));
+
+        final List<Align> aligns = callTree.iterator().values();
+        assertEquals(4, aligns.size());
+        assertEquals(10, aligns.get(1).getGapMillis());
+        assertEquals(10, aligns.get(2).getGapMillis());
+        // from the start of the parent event(1010), not -40
+        assertEquals(20, aligns.get(3).getGapMillis());
+    }
+
+    @Test
+    public void overlappedSibling_beforeParent() {
+        // span 1000 ~ 1200
+        final SpanBo spanBo = newSpanBo(1000, 200);
+        final CallTree callTree = new SpanCallTree(new SpanAlign(spanBo));
+        // 980 ~ 1100, started before the parent
+        callTree.add(1, newSpanEventAlign(spanBo, 0, -20, 120));
+        // 990 ~ 1000, started before the parent and before the previous sibling ended
+        callTree.add(-1, newSpanEventAlign(spanBo, 1, -10, 10));
+
+        final List<Align> aligns = callTree.iterator().values();
+        assertEquals(3, aligns.size());
+        assertEquals(-20, aligns.get(1).getGapMillis());
+        // from the start of the parent, not -110. It is still negative.
+        assertEquals(-10, aligns.get(2).getGapMillis());
+    }
+
+    private SpanBo newSpanBo(long startTime, int elapsed) {
+        final SpanBo spanBo = new SpanBo();
+        spanBo.setTraceTime(SpanVersion.TRACE_V1, startTime, elapsed);
+        return spanBo;
+    }
+
+    private SpanEventAlign newSpanEventAlign(SpanBo spanBo, int sequence, int startElapsed, int endElapsed) {
+        final SpanEventBo spanEventBo = new SpanEventBo();
+        spanEventBo.setSequence((short) sequence);
+        spanEventBo.setStartElapsed(startElapsed);
+        spanEventBo.setEndElapsed(endElapsed);
+        return new SpanEventAlign(spanBo, spanEventBo);
     }
 
     private void assertCallTree(CallTree callTree, List<StackEvent> stackEvents, boolean check) {
