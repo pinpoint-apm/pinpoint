@@ -61,7 +61,7 @@ Service types. They use the LLM range (3000–3999): the web server map draws th
 Annotation keys. Names follow the OpenTelemetry GenAI semantic conventions where one exists; values that every LLM
 plugin records but the conventions lack are `gen_ai.*` keys too (`gen_ai.status`, `gen_ai.request.params`), and only
 OpenAI-specific values use `openai.*`. The
-`gen_ai.*` keys and `error.type` (412–427) are shared with the other LLM SDK plugins and defined in commons
+`gen_ai.*` keys and `error.type` (412–427) are shared with the anthropic-java plugin and defined in commons
 `AnnotationKey`; the `openai.*` keys (428–429) are in this plugin's `type-provider.yml`. "call" marks what the request
 event records when it completes the call (see below).
 

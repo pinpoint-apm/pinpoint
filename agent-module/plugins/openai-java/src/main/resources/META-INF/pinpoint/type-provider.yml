@@ -1,7 +1,7 @@
 # The service types use the LLM range (3000~3999): the server map draws them as LLM nodes.
 # 3000 is kept for a generic LLM type, and each provider takes a hundred: OpenAI 3100~3199.
 # The gen_ai.* keys and error.type (412~427) are shared with the other LLM SDK plugins and defined in commons
-# AnnotationKey. The openai.* keys are 428~429.
+# AnnotationKey. The openai.* keys are 428~429, next to the anthropic.* keys of the anthropic-java plugin (430~431).
 serviceTypes:
     - code: 3100
       name: 'OPENAI'

@@ -1,0 +1,18 @@
+server:
+  port: 18080
+
+logging:
+  level:
+    root: info
+
+# Not "anthropic.*": Spring would bind the SDK's ANTHROPIC_BASE_URL environment variable, often set for Claude Code or a
+# proxy, to anthropic.base-url, and send the mocked client there (through the mock proxy, which cannot tunnel HTTPS).
+testweb:
+  anthropic:
+    # true: send both clients through an HTTP proxy to the local mock of the Messages API, which always starts.
+    # No API key is needed and no request leaves the machine; the base URL hosts below still become the ANTHROPIC
+    # destinations in Pinpoint. false: call the base URLs directly with a real API key.
+    mock: true
+    base-url: http://api.anthropic.com
+    gateway-base-url: http://llm-gateway.example.com:8443
+    api-key: ${ANTHROPIC_API_KEY:testweb-key}
