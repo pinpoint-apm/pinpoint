@@ -30,6 +30,7 @@
     <modules>
         <module>agent-proxy-plugin-testweb</module>
         <module>agentsdk-async-testweb</module>
+        <module>anthropic-java-plugin-testweb</module>
         <module>arcus-plugin-testweb</module>
         <module>aws-sdk-s3-plugin-testweb</module>
         <module>cassandra3-plugin-testweb</module>

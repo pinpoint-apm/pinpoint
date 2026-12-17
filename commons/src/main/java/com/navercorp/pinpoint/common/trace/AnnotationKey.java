@@ -148,6 +148,8 @@ import static com.navercorp.pinpoint.common.trace.AnnotationKeyProperty.VIEW_IN_
  * <tr><td>425</td><td>gen_ai.response.finish_reasons</td></tr>
  * <tr><td>426</td><td>gen_ai.request.params</td></tr>
  * <tr><td>427</td><td>gen_ai.response.id</td></tr>
+ * <tr><td>430</td><td>anthropic.response.tool_use</td></tr>
+ * <tr><td>431</td><td>anthropic.stream.events</td></tr>
  * <tr><td>923</td><td>marker.message</td></tr>
  * <tr><td>9000</td><td>gson.json.length</td></tr>
  * <tr><td>9001</td><td>jackson.json.length</td></tr>
