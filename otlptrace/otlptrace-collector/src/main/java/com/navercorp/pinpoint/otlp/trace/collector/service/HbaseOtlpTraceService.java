@@ -47,7 +47,10 @@ public class HbaseOtlpTraceService implements TraceService {
     private final ScatterService scatterService;
     private final ApplicationMapService applicationMapService;
     private final SpanStorePublisher publisher;
-    private final Executor grpcOtlpTraceServerExecutor;
+    // Runs the async-insert completion callback. A dedicated pool (not the gRPC server executor, so
+    // a burst of callbacks completed together by one HBase flush cannot starve incoming calls),
+    // wrapped so a rejected callback runs on the completing thread instead of being lost.
+    private final Executor insertCallbackExecutor;
     // Phase 1.5: the gRPC response is sent before the async span put completes, so a failure here
     // is not retryable by the client. Surface it (metric + throttled WARN) so the silent loss is
     // at least observable/alertable.
@@ -57,16 +60,21 @@ public class HbaseOtlpTraceService implements TraceService {
                                  ScatterService scatterService,
                                  ApplicationMapService applicationMapService,
                                  SpanStorePublisher spanStorePublisher,
-                                 @Qualifier("grpcOtlpTraceServerExecutor") Executor grpcOtlpTraceServerExecutor,
+                                 @Qualifier("otlpTraceInsertCallbackExecutor") Executor insertCallbackExecutor,
                                  MeterRegistry meterRegistry) {
         this.traceDao = Objects.requireNonNull(traceDao, "traceDao");
         this.scatterService = Objects.requireNonNull(scatterService, "scatterService");
         this.applicationMapService = Objects.requireNonNull(applicationMapService, "applicationMapService");
         this.publisher = Objects.requireNonNull(spanStorePublisher, "spanStorePublisher");
-        this.grpcOtlpTraceServerExecutor = Objects.requireNonNull(grpcOtlpTraceServerExecutor, "grpcSpanServerExecutor");
+        Objects.requireNonNull(meterRegistry, "meterRegistry");
+        final Counter callbackRejectedCounter = Counter.builder("collector.otlptrace.span.insert-callback.rejected")
+                .description("OTLP trace async-insert callbacks rejected by the callback executor and run on the completing thread")
+                .register(meterRegistry);
+        this.insertCallbackExecutor = new CallerRunsOnRejectExecutor(
+                Objects.requireNonNull(insertCallbackExecutor, "insertCallbackExecutor"), callbackRejectedCounter);
         this.asyncInsertErrorCounter = Counter.builder("collector.otlptrace.span.async-insert.error")
                 .description("OTLP trace async span HBase insert failures (response already acked)")
-                .register(Objects.requireNonNull(meterRegistry, "meterRegistry"));
+                .register(meterRegistry);
     }
 
     @Override
@@ -93,6 +101,6 @@ public class HbaseOtlpTraceService implements TraceService {
                 logger.trace("success {}", result);
             }
             publisher.publishEvent(event, result);
-        }, grpcOtlpTraceServerExecutor);
+        }, insertCallbackExecutor);
     }
 }

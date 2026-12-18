@@ -91,6 +91,13 @@ public class OtlpTraceCollectorGrpcModule {
 
     @Bean
     @Validated
+    @ConfigurationProperties("collector.receiver.grpc.otlp.trace.insert-callback.executor")
+    public MonitoringExecutorProperties otlpTraceInsertCallbackExecutorProperties() {
+        return new MonitoringExecutorProperties();
+    }
+
+    @Bean
+    @Validated
     @ConfigurationProperties("collector.receiver.grpc.otlp.trace.stream")
     public GrpcStreamProperties grpcOtlpTraceStreamProperties() {
         return new GrpcStreamProperties();
@@ -122,6 +129,14 @@ public class OtlpTraceCollectorGrpcModule {
     public FactoryBean<ExecutorService> grpcOtlpTraceServerExecutor(MonitoringExecutors executors) {
         String beanName = CallerUtils.getCallerMethodName();
         MonitoringExecutorProperties properties = grpcOtlpTraceServerExecutorProperties();
+        return executors.newExecutorFactoryBean(properties, beanName);
+    }
+
+    // HBase async-insert completion callback (HbaseOtlpTraceService), kept off the gRPC server executor.
+    @Bean
+    public FactoryBean<ExecutorService> otlpTraceInsertCallbackExecutor(MonitoringExecutors executors) {
+        String beanName = CallerUtils.getCallerMethodName();
+        MonitoringExecutorProperties properties = otlpTraceInsertCallbackExecutorProperties();
         return executors.newExecutorFactoryBean(properties, beanName);
     }
 }

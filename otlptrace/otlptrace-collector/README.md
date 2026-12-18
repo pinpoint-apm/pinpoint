@@ -56,8 +56,9 @@ OTLP exporter
 | Concurrent calls per connection | 128 | Conservative vs the main collector's 1024 |
 | keepalive | time 30s / timeout 60s, permit 10s + without_calls | Handles OTLP exporter idle PINGs (avoids GOAWAY too_many_pings) |
 | max header | 8KB | Accounts for the JWT Authorization header |
-| server executor | 4 threads / queue 256 | Serves both the gRPC handler and HBase async callbacks |
+| server executor | 4 threads / queue 256 | Serves the gRPC handler |
 | worker executor | 16 threads / queue 128 | Runs mapping + insert, AbortPolicy |
+| insert-callback executor | 2 threads / queue 4096 | HBase async-insert completion callback; on rejection the callback runs on the completing thread (`span.insert-callback.rejected`) |
 | in-flight byte admission | 256MB (Semaphore) | Code `@Value` default aligned to 256MB (matches this properties value) |
 
 ### Request handling flow (`GrpcOtlpTraceService.java:86-153`)
@@ -140,13 +141,23 @@ The gRPC path needs no counterpart (grpc-java decompresses `grpc-encoding: gzip`
 gRPC server executor (4 threads / queue 256)
   → [admission Semaphore: in-flight bytes 256MB]
   → worker executor (16 threads / queue 128, AbortPolicy)   ← runs mapping + insert
-  → AsyncPollerThread[] (span: at least 4, queue 10000 each) ← actual HBase batch put (100 rows / 100ms)
-  → (completion callback) returns to the server executor
+  → AsyncPollerThread[] (span: max(cpu/4, 2), queue 5000 each) ← actual HBase batch put (100 rows / 100ms)
+  → (completion callback) insert-callback executor (2 threads / queue 4096, caller-runs on rejection)
 ```
+
+- The completion callback (failure metric + throttled WARN + insert event) runs on a dedicated
+  executor, not the gRPC server executor: one poller flush completes many span puts at once, so a
+  callback burst must not compete with incoming gRPC calls. A rejected callback runs on the
+  completing thread and is counted as `collector.otlptrace.span.insert-callback.rejected`, so it is
+  never dropped — including for an already-failed (OVERFLOW) future, where a rejection would
+  otherwise be thrown back into `insertSpan` and fail the whole batch.
 
 - HBase writes: `hbase.client.put-writer=asyncPoller` — `AsyncPollingPutWriter` distributes to pollers
   by rowkey hash. On poller-queue saturation it returns a **failed future** carrying
   `RequestNotPermittedException(OVERFLOW)` (not a synchronous exception).
+- The span writer is sized by `hbase.client.put-writer.async-poller.default.*`, not
+  `async-poller.span.*`: `HbasePutWriterConfiguration#spanPutWriter` injects `defaultPollerOption`,
+  so of the `span.*` keys only `connectionSize` takes effect.
 - `span-put-writer.concurrency-limit=0` on the span path (no rate limiter).
 - Server-map stats: `BulkWriter` aggregates in memory and flushes every 5s (`SchedulerConfiguration`).
 
@@ -179,7 +190,7 @@ whether a failure **surfaces before the response**:
 |---|---|
 | admission / worker queue saturation | UNAVAILABLE → client retries, **no loss** |
 | synchronous exception during mapping | UNAVAILABLE → retry, **no loss** |
-| span put failure (incl. poller-queue overflow) | **Loss after a success response** — metric + throttled WARN only (Phase 1.5 constraint, documented at `HbaseOtlpTraceService.java:51-53`) |
+| span put failure (incl. poller-queue overflow) | **Loss after a success response** — metric + throttled WARN only (Phase 1.5 constraint, documented at `HbaseOtlpTraceService.java:54-56`) |
 | spanChunk put failure | **Fully ignored** — future discarded + success event always published |
 | scatter index failure | future discarded, no metric — loss that is invisible in scatter |
 | server-map stats | Up to 5s of increments lost on process death (acceptable by design) |
