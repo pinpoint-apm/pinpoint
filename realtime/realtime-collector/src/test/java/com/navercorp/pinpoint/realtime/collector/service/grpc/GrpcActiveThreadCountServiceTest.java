@@ -89,12 +89,7 @@ public class GrpcActiveThreadCountServiceTest {
                 Duration.ofHours(1000)
         );
 
-        ATCDemand demand = new ATCDemand();
-        demand.setId(0);
-        demand.setServiceName("service-name");
-        demand.setApplicationName("application-name");
-        demand.setAgentId("agent-id");
-        demand.setStartTimestamp(1234);
+        ATCDemand demand = new ATCDemand(0, "service-name", "application-name", "agent-id", 1234);
 
         List<ATCSupply> supplies = service.requestAsync(demand).collectList().block(Duration.ofSeconds(1));
         assertThat(supplies).hasSize(3);

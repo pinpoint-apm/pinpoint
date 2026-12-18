@@ -23,23 +23,20 @@ import jakarta.annotation.Nullable;
  */
 public class MonitorInfo {
 
-    private int stackDepth; // required
-    private @Nullable String stackFrame; // required
+    private final int stackDepth; // required
+    private final @Nullable String stackFrame; // required
+
+    public MonitorInfo(int stackDepth, @Nullable String stackFrame) {
+        this.stackDepth = stackDepth;
+        this.stackFrame = stackFrame;
+    }
 
     public int getStackDepth() {
         return stackDepth;
     }
 
-    public void setStackDepth(int stackDepth) {
-        this.stackDepth = stackDepth;
-    }
-
     @Nullable
     public String getStackFrame() {
         return stackFrame;
-    }
-
-    public void setStackFrame(@Nullable String stackFrame) {
-        this.stackFrame = stackFrame;
     }
 }

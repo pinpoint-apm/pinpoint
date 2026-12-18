@@ -126,9 +126,8 @@ public class AgentActiveThreadDumpListTest {
     private AgentActiveThreadDumpList createThreadDumpList(Thread[] threads) {
         List<ActiveThreadDump> activeThreadDumpList = new ArrayList<>();
         for (Thread thread : threads) {
-            ActiveThreadDump dump = new ActiveThreadDump();
-            dump.setStartTime(System.currentTimeMillis() - ThreadLocalRandom.current().nextLong(100000));
-            dump.setThreadDump(createThreadDump(thread));
+            long startTime = System.currentTimeMillis() - ThreadLocalRandom.current().nextLong(100000);
+            ActiveThreadDump dump = new ActiveThreadDump(startTime, 0L, createThreadDump(thread), false, null, null);
             activeThreadDumpList.add(dump);
         }
 
@@ -139,9 +138,8 @@ public class AgentActiveThreadDumpListTest {
     private AgentActiveThreadDumpList createThreadLightDumpList(Thread[] threads) {
         List<ActiveThreadDump> activeThreadLightDumpList = new ArrayList<>();
         for (Thread thread : threads) {
-            ActiveThreadDump dump = new ActiveThreadDump();
-            dump.setStartTime(System.currentTimeMillis() - ThreadLocalRandom.current().nextLong(100000));
-            dump.setThreadDump(createThreadLightDump(thread));
+            long startTime = System.currentTimeMillis() - ThreadLocalRandom.current().nextLong(100000);
+            ActiveThreadDump dump = new ActiveThreadDump(startTime, 0L, createThreadLightDump(thread), false, null, null);
             activeThreadLightDumpList.add(dump);
         }
 

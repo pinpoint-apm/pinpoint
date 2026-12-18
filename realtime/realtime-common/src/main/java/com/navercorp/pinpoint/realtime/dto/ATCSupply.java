@@ -15,7 +15,6 @@
  */
 package com.navercorp.pinpoint.realtime.dto;
 
-import com.navercorp.pinpoint.common.server.uid.ServiceUid;
 import com.navercorp.pinpoint.common.server.util.StringPrecondition;
 
 import java.util.List;
@@ -26,20 +25,32 @@ import java.util.Objects;
  */
 public class ATCSupply implements RealtimeSupply {
 
-    private String serviceName = ServiceUid.DEFAULT_SERVICE_UID_NAME;
-    private String applicationName;
-    private String agentId;
-    private long startTimestamp;
-    private String collectorId;
-    private List<Integer> values;
-    private Message message;
+    private final String serviceName;
+    private final String applicationName;
+    private final String agentId;
+    private final long startTimestamp;
+    private final String collectorId;
+    private final List<Integer> values;
+    private final Message message;
+
+    public ATCSupply(String serviceName,
+                     String applicationName,
+                     String agentId,
+                     long startTimestamp,
+                     String collectorId,
+                     List<Integer> values,
+                     Message message) {
+        this.serviceName = StringPrecondition.requireHasLength(serviceName, "serviceName");
+        this.applicationName = StringPrecondition.requireHasLength(applicationName, "applicationName");
+        this.agentId = StringPrecondition.requireHasLength(agentId, "agentId");
+        this.startTimestamp = startTimestamp;
+        this.collectorId = Objects.requireNonNull(collectorId, "collectorId");
+        this.values = Objects.requireNonNull(values, "values");
+        this.message = Objects.requireNonNull(message, "message");
+    }
 
     public String getServiceName() {
         return serviceName;
-    }
-
-    public void setServiceName(String serviceName) {
-        this.serviceName = StringPrecondition.requireHasLength(serviceName, "serviceName");
     }
 
     @SuppressWarnings("unused")
@@ -47,24 +58,12 @@ public class ATCSupply implements RealtimeSupply {
         return applicationName;
     }
 
-    public void setApplicationName(String applicationName) {
-        this.applicationName = StringPrecondition.requireHasLength(applicationName, "applicationName");
-    }
-
     public String getAgentId() {
         return agentId;
     }
 
-    public void setAgentId(String agentId) {
-        this.agentId = StringPrecondition.requireHasLength(agentId, "agentId");
-    }
-
     public long getStartTimestamp() {
         return startTimestamp;
-    }
-
-    public void setStartTimestamp(long startTimestamp) {
-        this.startTimestamp = startTimestamp;
     }
 
     @SuppressWarnings("unused")
@@ -72,37 +71,34 @@ public class ATCSupply implements RealtimeSupply {
         return collectorId;
     }
 
-    public void setCollectorId(String collectorId) {
-        this.collectorId = collectorId;
-    }
-
     public List<Integer> getValues() {
         return values;
-    }
-
-    public void setValues(List<Integer> values) {
-        this.values = values;
     }
 
     public Message getMessage() {
         return message;
     }
 
-    public void setMessage(Message message) {
-        this.message = message;
-    }
-
     @Override
     public boolean equals(Object o) {
-        if (this == o) return true;
-        if (o == null || getClass() != o.getClass()) return false;
+        if (o == null || getClass() != o.getClass()) {
+            return false;
+        }
+
         ATCSupply atcSupply = (ATCSupply) o;
-        return startTimestamp == atcSupply.startTimestamp && Objects.equals(applicationName, atcSupply.applicationName) && Objects.equals(agentId, atcSupply.agentId) && Objects.equals(collectorId, atcSupply.collectorId) && Objects.equals(values, atcSupply.values) && Objects.equals(message, atcSupply.message);
+        return startTimestamp == atcSupply.startTimestamp && serviceName.equals(atcSupply.serviceName) && applicationName.equals(atcSupply.applicationName) && agentId.equals(atcSupply.agentId) && collectorId.equals(atcSupply.collectorId) && values.equals(atcSupply.values) && message == atcSupply.message;
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(applicationName, agentId, startTimestamp, collectorId, values, message);
+        int result = serviceName.hashCode();
+        result = 31 * result + applicationName.hashCode();
+        result = 31 * result + agentId.hashCode();
+        result = 31 * result + Long.hashCode(startTimestamp);
+        result = 31 * result + collectorId.hashCode();
+        result = 31 * result + values.hashCode();
+        result = 31 * result + message.hashCode();
+        return result;
     }
 
     @Override
