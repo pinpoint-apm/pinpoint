@@ -86,10 +86,8 @@ public class GrpcActiveThreadDumpServiceTest {
                 lightSinkRepository
         );
 
-        ATDDemand demand = new ATDDemand();
-        demand.setId(0);
-        demand.setClusterKey(ClusterKey.parse("service-name:application-name:agent-id:1234"));
-        demand.setLight(false);
+        ClusterKey clusterKey = ClusterKey.parse("service-name:application-name:agent-id:1234");
+        ATDDemand demand = new ATDDemand(0, clusterKey, false, 0, null, null);
 
         ATDSupply dump = service.getDump(demand).block();
         assertThat(dump).isNotNull();
@@ -134,10 +132,8 @@ public class GrpcActiveThreadDumpServiceTest {
                 lightSinkRepository
         );
 
-        ATDDemand demand = new ATDDemand();
-        demand.setId(0);
-        demand.setClusterKey(ClusterKey.parse("service-name:application-name:agent-id:1234"));
-        demand.setLight(true);
+        ClusterKey clusterKey = ClusterKey.parse("service-name:application-name:agent-id:1234");
+        ATDDemand demand = new ATDDemand(0, clusterKey, true, 0, null, null);
 
         ATDSupply dump = service.getDump(demand).block();
         assertThat(dump).isNotNull();

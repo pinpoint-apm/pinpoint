@@ -60,13 +60,7 @@ public class RedisActiveThreadDumpService {
     ) {
         long id = this.incrementer.get();
 
-        ATDDemand demand = new ATDDemand();
-        demand.setId(id);
-        demand.setClusterKey(clusterKey);
-        demand.setLight(isLight);
-        demand.setLimit(limit);
-        demand.setThreadNameList(threadNames);
-        demand.setLocalTraceIdList(localTraceIds);
+        ATDDemand demand = new ATDDemand(id, clusterKey, isLight, limit, threadNames, localTraceIds);
 
         final Mono<ATDSupply> supplyFuture = this.dao.dump(demand);
         try {

@@ -73,9 +73,8 @@ public class AgentActiveThreadDumpListSerializerTest {
         List<ActiveThreadDump> activeThreadDumpList = new ArrayList<>();
         for (ThreadInfo threadInfo : allThreadInfo) {
             ThreadDumpMetricSnapshot snapshot = ThreadDumpUtils.createThreadDump(threadInfo);
-            ActiveThreadDump dump = new ActiveThreadDump();
-            dump.setStartTime(System.currentTimeMillis() - 1000);
-            dump.setThreadDump(createThreadDump(snapshot));
+            long startTime = System.currentTimeMillis() - 1000;
+            ActiveThreadDump dump = new ActiveThreadDump(startTime, 0L, createThreadDump(snapshot), false, null, null);
             activeThreadDumpList.add(dump);
         }
 

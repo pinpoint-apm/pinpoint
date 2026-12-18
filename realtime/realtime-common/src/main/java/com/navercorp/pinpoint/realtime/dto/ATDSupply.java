@@ -19,24 +19,30 @@ package com.navercorp.pinpoint.realtime.dto;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
+import java.util.Objects;
 
 /**
  * @author youngjin.kim2
  */
 public class ATDSupply implements RealtimeSupply {
 
-    private @Nullable List<ActiveThreadDump> threadDumps; // required
-    private @Nullable String type; // optional
-    private @Nullable String subType; // optional
-    private @Nullable String version; // optional
+    private final List<ActiveThreadDump> threadDumps; // required
+    private final @Nullable String type; // optional
+    private final @Nullable String subType; // optional
+    private final @Nullable String version; // optional
 
-    @Nullable
-    public List<ActiveThreadDump> getThreadDumps() {
-        return threadDumps;
+    public ATDSupply(List<ActiveThreadDump> threadDumps,
+                     @Nullable String type,
+                     @Nullable String subType,
+                     @Nullable String version) {
+        this.threadDumps = Objects.requireNonNull(threadDumps, "threadDumps");
+        this.type = type;
+        this.subType = subType;
+        this.version = version;
     }
 
-    public void setThreadDumps(@Nullable List<ActiveThreadDump> threadDumps) {
-        this.threadDumps = threadDumps;
+    public List<ActiveThreadDump> getThreadDumps() {
+        return threadDumps;
     }
 
     @Nullable
@@ -44,25 +50,13 @@ public class ATDSupply implements RealtimeSupply {
         return type;
     }
 
-    public void setType(@Nullable String type) {
-        this.type = type;
-    }
-
     @Nullable
     public String getSubType() {
         return subType;
     }
 
-    public void setSubType(@Nullable String subType) {
-        this.subType = subType;
-    }
-
     @Nullable
     public String getVersion() {
         return version;
-    }
-
-    public void setVersion(@Nullable String version) {
-        this.version = version;
     }
 }

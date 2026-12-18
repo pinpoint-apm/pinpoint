@@ -19,49 +19,48 @@ import com.navercorp.pinpoint.common.server.cluster.ClusterKey;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
+import java.util.Objects;
 
 /**
  * @author youngjin.kim2
  */
 public class ATDDemand implements RealtimeDemand {
 
-    private long id;
-    private ClusterKey clusterKey;
-    private boolean isLight;
-    private int limit; // optional
-    private @Nullable List<String> threadNameList; // optional
-    private @Nullable List<Long> localTraceIdList; // optional
+    private final long id;
+    private final ClusterKey clusterKey;
+    private final boolean light;
+    private final int limit; // optional
+    private final @Nullable List<String> threadNameList; // optional
+    private final @Nullable List<Long> localTraceIdList; // optional
+
+    public ATDDemand(long id,
+                     ClusterKey clusterKey,
+                     boolean light,
+                     int limit,
+                     @Nullable List<String> threadNameList,
+                     @Nullable List<Long> localTraceIdList) {
+        this.id = id;
+        this.clusterKey = Objects.requireNonNull(clusterKey, "clusterKey");
+        this.light = light;
+        this.limit = limit;
+        this.threadNameList = threadNameList;
+        this.localTraceIdList = localTraceIdList;
+    }
 
     public long getId() {
         return id;
-    }
-
-    public void setId(long id) {
-        this.id = id;
     }
 
     public ClusterKey getClusterKey() {
         return clusterKey;
     }
 
-    public void setClusterKey(ClusterKey clusterKey) {
-        this.clusterKey = clusterKey;
-    }
-
     public boolean isLight() {
-        return isLight;
-    }
-
-    public void setLight(boolean light) {
-        isLight = light;
+        return light;
     }
 
     public int getLimit() {
         return limit;
-    }
-
-    public void setLimit(int limit) {
-        this.limit = limit;
     }
 
     @Nullable
@@ -69,17 +68,9 @@ public class ATDDemand implements RealtimeDemand {
         return threadNameList;
     }
 
-    public void setThreadNameList(@Nullable List<String> threadNameList) {
-        this.threadNameList = threadNameList;
-    }
-
     @Nullable
     public List<Long> getLocalTraceIdList() {
         return localTraceIdList;
-    }
-
-    public void setLocalTraceIdList(@Nullable List<Long> localTraceIdList) {
-        this.localTraceIdList = localTraceIdList;
     }
 
     @Override
@@ -87,7 +78,7 @@ public class ATDDemand implements RealtimeDemand {
         return "ATDDemand{" +
                 "id=" + id +
                 ", clusterKey=" + clusterKey +
-                ", isLight=" + isLight +
+                ", isLight=" + light +
                 ", limit=" + limit +
                 ", threadNameList=" + threadNameList +
                 ", localTraceIdList=" + localTraceIdList +
