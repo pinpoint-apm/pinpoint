@@ -26,7 +26,8 @@ import java.util.Objects;
 public class ActiveThreadCountPublisher implements Publisher<PCmdActiveThreadCountRes> {
 
     private final FluxSink<PCmdActiveThreadCountRes> sink;
-    private ServerCallStreamObserver<Empty> streamObserver;
+    // set by the gRPC thread of the agent stream, read by the thread disposing the sink
+    private volatile ServerCallStreamObserver<Empty> streamObserver;
 
     public ActiveThreadCountPublisher(FluxSink<PCmdActiveThreadCountRes> sink) {
         this.sink = Objects.requireNonNull(sink, "sink");
@@ -51,8 +52,9 @@ public class ActiveThreadCountPublisher implements Publisher<PCmdActiveThreadCou
     }
 
     public void closeStream() {
-        if (this.streamObserver != null && this.streamObserver.isReady()) {
-            this.streamObserver.onCompleted();
+        final ServerCallStreamObserver<Empty> observer = this.streamObserver;
+        if (observer != null && observer.isReady()) {
+            observer.onCompleted();
         }
     }
 }
