@@ -102,15 +102,14 @@ class GrpcActiveThreadCountService implements ActiveThreadCountService {
     }
 
     private static ATCSupply intoSupply(ClusterKey clusterKey, PCmdActiveThreadCountRes res) {
-        ATCSupply supply = new ATCSupply();
-        supply.setMessage(ATCSupply.Message.OK);
-        supply.setValues(res.getActiveThreadCountList());
-        supply.setCollectorId(COLLECTOR_ID);
-        supply.setServiceName(clusterKey.getServiceName());
-        supply.setApplicationName(clusterKey.getApplicationName());
-        supply.setAgentId(clusterKey.getAgentId());
-        supply.setStartTimestamp(clusterKey.getStartTimestamp());
-        return supply;
+        return new ATCSupply(
+                clusterKey.getServiceName(),
+                clusterKey.getApplicationName(),
+                clusterKey.getAgentId(),
+                clusterKey.getStartTimestamp(),
+                COLLECTOR_ID,
+                res.getActiveThreadCountList(),
+                ATCSupply.Message.OK);
     }
 
 }

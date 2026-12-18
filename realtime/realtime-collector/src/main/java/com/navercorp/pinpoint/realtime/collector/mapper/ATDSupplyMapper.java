@@ -18,6 +18,9 @@ package com.navercorp.pinpoint.realtime.collector.mapper;
 import com.navercorp.pinpoint.grpc.trace.PCmdActiveThreadDumpRes;
 import com.navercorp.pinpoint.grpc.trace.PCmdActiveThreadLightDumpRes;
 import com.navercorp.pinpoint.realtime.dto.ATDSupply;
+import com.navercorp.pinpoint.realtime.dto.ActiveThreadDump;
+
+import java.util.List;
 
 import static com.navercorp.pinpoint.realtime.collector.mapper.MapperUtils.mapList;
 
@@ -27,21 +30,13 @@ import static com.navercorp.pinpoint.realtime.collector.mapper.MapperUtils.mapLi
 public class ATDSupplyMapper {
 
     public static ATDSupply from(PCmdActiveThreadDumpRes s) {
-        ATDSupply t = new ATDSupply();
-        t.setType(s.getType());
-        t.setVersion(s.getVersion());
-        t.setSubType(s.getSubType());
-        t.setThreadDumps(mapList(s.getThreadDumpList(), ActiveThreadDumpMapper::from));
-        return t;
+        List<ActiveThreadDump> threadDumps = mapList(s.getThreadDumpList(), ActiveThreadDumpMapper::from);
+        return new ATDSupply(threadDumps, s.getType(), s.getSubType(), s.getVersion());
     }
 
     public static ATDSupply from(PCmdActiveThreadLightDumpRes s) {
-        ATDSupply t = new ATDSupply();
-        t.setType(s.getType());
-        t.setVersion(s.getVersion());
-        t.setSubType(s.getSubType());
-        t.setThreadDumps(mapList(s.getThreadDumpList(), ActiveThreadDumpMapper::fromLight));
-        return t;
+        List<ActiveThreadDump> threadDumps = mapList(s.getThreadDumpList(), ActiveThreadDumpMapper::fromLight);
+        return new ATDSupply(threadDumps, s.getType(), s.getSubType(), s.getVersion());
     }
 
 }

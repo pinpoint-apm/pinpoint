@@ -15,73 +15,69 @@
  */
 package com.navercorp.pinpoint.realtime.dto;
 
-import com.navercorp.pinpoint.common.server.uid.ServiceUid;
 import com.navercorp.pinpoint.common.server.util.StringPrecondition;
-
-import java.util.Objects;
 
 /**
  * @author youngjin.kim2
  */
 public class ATCDemand implements RealtimeDemand {
 
-    private long id;
-    private String serviceName = ServiceUid.DEFAULT_SERVICE_UID_NAME;
-    private String applicationName;
-    private String agentId;
-    private long startTimestamp;
+    private final long id;
+    private final String serviceName;
+    private final String applicationName;
+    private final String agentId;
+    private final long startTimestamp;
+
+    public ATCDemand(long id,
+                     String serviceName,
+                     String applicationName,
+                     String agentId,
+                     long startTimestamp) {
+        this.id = id;
+        this.serviceName = StringPrecondition.requireHasLength(serviceName, "serviceName");
+        this.applicationName = StringPrecondition.requireHasLength(applicationName, "applicationName");
+        this.agentId = StringPrecondition.requireHasLength(agentId, "agentId");
+        this.startTimestamp = startTimestamp;
+    }
 
     public long getId() {
         return id;
-    }
-
-    public void setId(long id) {
-        this.id = id;
     }
 
     public String getServiceName() {
         return serviceName;
     }
 
-    public void setServiceName(String serviceName) {
-        this.serviceName = StringPrecondition.requireHasLength(serviceName, "serviceName");
-    }
-
     public String getApplicationName() {
         return applicationName;
-    }
-
-    public void setApplicationName(String applicationName) {
-        this.applicationName = StringPrecondition.requireHasLength(applicationName, "applicationName");
     }
 
     public String getAgentId() {
         return agentId;
     }
 
-    public void setAgentId(String agentId) {
-        this.agentId = StringPrecondition.requireHasLength(agentId, "agentId");
-    }
-
     public long getStartTimestamp() {
         return startTimestamp;
     }
 
-    public void setStartTimestamp(long startTimestamp) {
-        this.startTimestamp = startTimestamp;
-    }
-
     @Override
     public boolean equals(Object o) {
-        if (this == o) return true;
-        if (o == null || getClass() != o.getClass()) return false;
-        ATCDemand demand = (ATCDemand) o;
-        return id == demand.id && startTimestamp == demand.startTimestamp && Objects.equals(serviceName, demand.serviceName) && Objects.equals(applicationName, demand.applicationName) && Objects.equals(agentId, demand.agentId);
+        if (o == null || getClass() != o.getClass()) {
+            return false;
+        }
+
+        ATCDemand atcDemand = (ATCDemand) o;
+        return id == atcDemand.id && startTimestamp == atcDemand.startTimestamp && serviceName.equals(atcDemand.serviceName) && applicationName.equals(atcDemand.applicationName) && agentId.equals(atcDemand.agentId);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(id, serviceName, applicationName, agentId, startTimestamp);
+        int result = Long.hashCode(id);
+        result = 31 * result + serviceName.hashCode();
+        result = 31 * result + applicationName.hashCode();
+        result = 31 * result + agentId.hashCode();
+        result = 31 * result + Long.hashCode(startTimestamp);
+        return result;
     }
 
     @Override

@@ -23,27 +23,33 @@ import org.jspecify.annotations.Nullable;
  */
 public class ActiveThreadDump {
 
-    private long startTime; // required
-    private long localTraceId; // required
-    private @Nullable ThreadDumpBo threadDump; // required
-    private boolean sampled; // required
-    private @Nullable String transactionId; // optional
-    private @Nullable String entryPoint; // optional
+    private final long startTime; // required
+    private final long localTraceId; // required
+    private final @Nullable ThreadDumpBo threadDump; // required
+    private final boolean sampled; // required
+    private final @Nullable String transactionId; // optional
+    private final @Nullable String entryPoint; // optional
+
+    public ActiveThreadDump(long startTime,
+                            long localTraceId,
+                            @Nullable ThreadDumpBo threadDump,
+                            boolean sampled,
+                            @Nullable String transactionId,
+                            @Nullable String entryPoint) {
+        this.startTime = startTime;
+        this.localTraceId = localTraceId;
+        this.threadDump = threadDump;
+        this.sampled = sampled;
+        this.transactionId = transactionId;
+        this.entryPoint = entryPoint;
+    }
 
     public long getStartTime() {
         return startTime;
     }
 
-    public void setStartTime(long startTime) {
-        this.startTime = startTime;
-    }
-
     public long getLocalTraceId() {
         return localTraceId;
-    }
-
-    public void setLocalTraceId(long localTraceId) {
-        this.localTraceId = localTraceId;
     }
 
     @Nullable
@@ -51,16 +57,8 @@ public class ActiveThreadDump {
         return threadDump;
     }
 
-    public void setThreadDump(@Nullable ThreadDumpBo threadDump) {
-        this.threadDump = threadDump;
-    }
-
     public boolean isSampled() {
         return sampled;
-    }
-
-    public void setSampled(boolean sampled) {
-        this.sampled = sampled;
     }
 
     @Nullable
@@ -68,16 +66,8 @@ public class ActiveThreadDump {
         return transactionId;
     }
 
-    public void setTransactionId(@Nullable String transactionId) {
-        this.transactionId = transactionId;
-    }
-
     @Nullable
     public String getEntryPoint() {
         return entryPoint;
-    }
-
-    public void setEntryPoint(@Nullable String entryPoint) {
-        this.entryPoint = entryPoint;
     }
 }
