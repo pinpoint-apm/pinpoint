@@ -24,26 +24,24 @@ import com.navercorp.pinpoint.realtime.dto.ActiveThreadDump;
  */
 class ActiveThreadDumpMapper {
 
-    static ActiveThreadDump from(PActiveThreadDump s) {
-        final ActiveThreadDump t = new ActiveThreadDump();
-        t.setStartTime(s.getStartTime());
-        t.setLocalTraceId(s.getLocalTraceId());
-        t.setThreadDump(ThreadDumpMapper.from(s.getThreadDump()));
-        t.setSampled(s.getSampled());
-        t.setTransactionId(s.getTransactionId());
-        t.setEntryPoint(s.getEntryPoint());
-        return t;
+    static ActiveThreadDump from(PActiveThreadDump dump) {
+        return new ActiveThreadDump(
+                dump.getStartTime(),
+                dump.getLocalTraceId(),
+                ThreadDumpMapper.from(dump.getThreadDump()),
+                dump.getSampled(),
+                dump.getTransactionId(),
+                dump.getEntryPoint());
     }
 
-    static ActiveThreadDump fromLight(PActiveThreadLightDump s) {
-        final ActiveThreadDump t = new ActiveThreadDump();
-        t.setStartTime(s.getStartTime());
-        t.setLocalTraceId(s.getLocalTraceId());
-        t.setThreadDump(ThreadDumpMapper.from(s.getThreadDump()));
-        t.setSampled(s.getSampled());
-        t.setTransactionId(s.getTransactionId());
-        t.setEntryPoint(s.getEntryPoint());
-        return t;
+    static ActiveThreadDump fromLight(PActiveThreadLightDump dump) {
+        return new ActiveThreadDump(
+                dump.getStartTime(),
+                dump.getLocalTraceId(),
+                ThreadDumpMapper.from(dump.getThreadDump()),
+                dump.getSampled(),
+                dump.getTransactionId(),
+                dump.getEntryPoint());
     }
 
 }
