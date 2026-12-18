@@ -60,7 +60,7 @@ public class UnidirectionalLinkSelector implements LinkSelector {
         final SearchDepth outDepth = new SearchDepth(outSearchDepth);
         final SearchDepth inDepth = new SearchDepth(inSearchDepth);
 
-        LinkDataDuplexMap linkDataDuplexMap = new LinkDataDuplexMap();
+        LinkDataDuplexMap.Builder builder = LinkDataDuplexMap.newBuilder();
         List<Application> applications = filterApplications(sourceApplications);
 
         List<Application> outboundApplications = Collections.unmodifiableList(applications);
@@ -78,8 +78,8 @@ public class UnidirectionalLinkSelector implements LinkSelector {
             LinkDataDuplexMap inboundMap = applicationsMapCreator.createLinkDataDuplexMap(inboundApplications, inboundLinkSelectContext);
             logger.info("{} depth search end. outDepth:{}, inDepth:{}", LinkDirection.IN_LINK, inboundLinkSelectContext.getOutDepth(), inboundLinkSelectContext.getInDepth());
 
-            linkDataDuplexMap.addLinkDataDuplexMap(outboundMap);
-            linkDataDuplexMap.addLinkDataDuplexMap(inboundMap);
+            builder.addLinkDataDuplexMap(outboundMap);
+            builder.addLinkDataDuplexMap(inboundMap);
 
             List<Application> nextOutboundApplications = outboundLinkSelectContext.getNextApplications();
             List<Application> nextInboundApplications = inboundLinkSelectContext.getNextApplications();
@@ -90,8 +90,8 @@ public class UnidirectionalLinkSelector implements LinkSelector {
             outboundApplications = filterNextApplications(nextOutboundApplications, outboundLinkSelectContext);
             inboundApplications = filterNextApplications(nextInboundApplications, inboundLinkSelectContext);
         }
-        virtualLinkHandler.processVirtualLinks(linkDataDuplexMap, linkVisitChecker, timeWindow);
-        return linkDataDuplexMap;
+        virtualLinkHandler.processVirtualLinks(builder, linkVisitChecker, timeWindow);
+        return builder.build();
     }
 
     // nothing is searched from the applications found at the last depth

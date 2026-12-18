@@ -158,7 +158,6 @@ public class ServerInfoAppenderTest {
     public void terminalNode() {
         // Given
         Range range = Range.between(0, 60 * 1000);
-        LinkDataDuplexMap linkDataDuplexMap = new LinkDataDuplexMap();
 
         ServiceType terminalType = ServiceTypeFactory.of(2000, "TERMINAL", TERMINAL, INCLUDE_DESTINATION_ID);
         Application terminalApplication = new Application("Terminal", terminalType);
@@ -171,7 +170,7 @@ public class ServerInfoAppenderTest {
                 "wasAgent", ServiceType.TEST_STAND_ALONE,
                 "terminalNodeAddress", terminalType,
                 System.currentTimeMillis(), terminalType.getHistogramSchema().getNormalSlot().getSlotTime(), 1);
-        linkDataDuplexMap.addOutLinkData(linkData);
+        LinkDataDuplexMap linkDataDuplexMap = LinkDataDuplexMap.newBuilder().addOutLinkData(linkData).build();
         // When
         serverInfoAppender.appendServerInfo(range, nodeList, linkDataDuplexMap, timeoutMillis);
         // Then
@@ -182,7 +181,6 @@ public class ServerInfoAppenderTest {
     public void terminalNode_multipleInstances() {
         // Given
         Range range = Range.between(0, 60 * 1000);
-        LinkDataDuplexMap linkDataDuplexMap = new LinkDataDuplexMap();
 
         ServiceType terminalType = ServiceTypeFactory.of(2000, "TERMINAL", TERMINAL, INCLUDE_DESTINATION_ID);
         Application terminalApplication = new Application("Terminal", terminalType);
@@ -199,7 +197,7 @@ public class ServerInfoAppenderTest {
                 "wasAgent", ServiceType.TEST_STAND_ALONE,
                 "terminalNodeAddress2", terminalType,
                 System.currentTimeMillis(), terminalType.getHistogramSchema().getNormalSlot().getSlotTime(), 1);
-        linkDataDuplexMap.addOutLinkData(linkData);
+        LinkDataDuplexMap linkDataDuplexMap = LinkDataDuplexMap.newBuilder().addOutLinkData(linkData).build();
         // When
         serverInfoAppender.appendServerInfo(range, nodeList, linkDataDuplexMap, timeoutMillis);
         // Then

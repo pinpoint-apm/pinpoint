@@ -165,7 +165,7 @@ public class ApplicationMapBuilderTest {
         Range range = Range.between(0, 1000);
         TimeWindow timeWindow = new TimeWindow(range);
 
-        LinkDataDuplexMap linkDataDuplexMap = new LinkDataDuplexMap();
+        LinkDataDuplexMap linkDataDuplexMap = LinkDataDuplexMap.newBuilder().build();
 
         NodeHistogramFactory nodeHistogramFactory = new DefaultNodeHistogramFactory(mapResponseNodeHistogramDataSource);
         ServerGroupListFactory serverGroupListFactory = new DefaultServerGroupListFactory(agentInfoServerGroupListDataSource);
@@ -197,7 +197,7 @@ public class ApplicationMapBuilderTest {
         Range range = Range.between(0, 1000);
         TimeWindow timeWindow = new TimeWindow(range);
 
-        LinkDataDuplexMap linkDataDuplexMap = new LinkDataDuplexMap();
+        LinkDataDuplexMap linkDataDuplexMap = LinkDataDuplexMap.newBuilder().build();
 
         NodeHistogramFactory nodeHistogramFactory = new SimplifiedNodeHistogramFactory(mapResponseSimplifiedNodeHistogramDataSource);
         ServerGroupListFactory serverGroupListFactory = new DefaultServerGroupListFactory(agentInfoServerGroupListDataSource);

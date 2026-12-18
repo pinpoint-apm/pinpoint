@@ -819,18 +819,18 @@ public class ResponseTimeHistogramServiceImplTest {
     // out search rows go to the out link half, in search rows to the in link half
     private LinkSelector createLinkSelector(List<LinkKey> outLinkKeys, List<LinkKey> inLinkKeys, long timestamp) {
         return (sourceApplications, timeWindow, outSearchDepth, inSearchDepth) -> {
-            LinkDataDuplexMap linkDataDuplexMap = new LinkDataDuplexMap();
+            LinkDataDuplexMap.Builder builder = LinkDataDuplexMap.newBuilder();
             if (outSearchDepth > 0) {
                 for (LinkKey linkKey : outLinkKeys) {
-                    linkDataDuplexMap.addOutLinkData(createLinkData(linkKey.getFrom(), linkKey.getTo(), timestamp));
+                    builder.addOutLinkData(createLinkData(linkKey.getFrom(), linkKey.getTo(), timestamp));
                 }
             }
             if (inSearchDepth > 0) {
                 for (LinkKey linkKey : inLinkKeys) {
-                    linkDataDuplexMap.addInLinkData(createLinkData(linkKey.getFrom(), linkKey.getTo(), timestamp));
+                    builder.addInLinkData(createLinkData(linkKey.getFrom(), linkKey.getTo(), timestamp));
                 }
             }
-            return linkDataDuplexMap;
+            return builder.build();
         };
     }
 
@@ -842,11 +842,11 @@ public class ResponseTimeHistogramServiceImplTest {
                     throw new IllegalArgumentException("use UNIDIRECTIONAL link selector only. calleeSearchDepth: " + calleeSearchDepth);
                 }
 
-                LinkDataDuplexMap linkDataDuplexMap = new LinkDataDuplexMap();
+                LinkDataDuplexMap.Builder builder = LinkDataDuplexMap.newBuilder();
                 for (LinkKey linkKey : linkKeys) {
-                    linkDataDuplexMap.addOutLinkData(createLinkData(linkKey.getFrom(), linkKey.getTo(), timestamp));
+                    builder.addOutLinkData(createLinkData(linkKey.getFrom(), linkKey.getTo(), timestamp));
                 }
-                return linkDataDuplexMap;
+                return builder.build();
             }
         };
     }
@@ -859,11 +859,11 @@ public class ResponseTimeHistogramServiceImplTest {
                     throw new IllegalArgumentException("use UNIDIRECTIONAL link selector only. callerSearchDepth: " + callerSearchDepth);
                 }
 
-                LinkDataDuplexMap linkDataDuplexMap = new LinkDataDuplexMap();
+                LinkDataDuplexMap.Builder builder = LinkDataDuplexMap.newBuilder();
                 for (LinkKey linkKey : linkKeys) {
-                    linkDataDuplexMap.addInLinkData(createLinkData(linkKey.getFrom(), linkKey.getTo(), timestamp));
+                    builder.addInLinkData(createLinkData(linkKey.getFrom(), linkKey.getTo(), timestamp));
                 }
-                return linkDataDuplexMap;
+                return builder.build();
             }
         };
     }
