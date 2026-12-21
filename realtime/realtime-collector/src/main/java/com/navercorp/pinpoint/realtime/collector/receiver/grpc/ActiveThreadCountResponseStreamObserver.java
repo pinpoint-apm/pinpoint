@@ -60,7 +60,9 @@ public class ActiveThreadCountResponseStreamObserver implements StreamObserver<P
             return;
         }
 
-        logger.debug("Realtime flux item received: sinkId = {}", sinkId);
+        if (logger.isDebugEnabled()) {
+            logger.debug("Realtime flux item received: sinkId = {}", sinkId);
+        }
         if (!isHello) {
             publisher.publish(response);
         }
@@ -68,19 +70,22 @@ public class ActiveThreadCountResponseStreamObserver implements StreamObserver<P
 
     private ActiveThreadCountPublisher ensureSink(PCmdActiveThreadCountRes response) {
         if (this.sinkId == -1 || publisher == null) {
-            return initSink(response);
+            this.publisher = initSink(response);
         }
         return this.publisher;
     }
 
     private ActiveThreadCountPublisher initSink(PCmdActiveThreadCountRes response) {
         this.sinkId = this.extractSinkId(response);
-        this.publisher = this.sinkRepository.get(sinkId);
-        if (this.publisher == null) {
+        final ActiveThreadCountPublisher publisher = this.sinkRepository.get(sinkId);
+        if (publisher == null) {
             logger.warn("Failed to handle realtime flux item: sink {} not found", this.sinkId);
             return null;
-        } else {
-            publisher.setStreamObserver(this.serverCallStreamObserver);
+        }
+        if (!publisher.setStreamObserver(this.serverCallStreamObserver)) {
+            // more than one agent stream replied with the same sinkId; the sink belongs to the first one
+            logger.warn("Duplicate stream observer: sinkId = {}, this stream is rejected", this.sinkId);
+            return null;
         }
         return publisher;
     }
@@ -89,7 +94,9 @@ public class ActiveThreadCountResponseStreamObserver implements StreamObserver<P
     public void onError(Throwable t) {
         final Status status = Status.fromThrowable(t);
         if (Status.CANCELLED == status) {
-            logger.info("Stream cancelled: sinkId = {} {}", sinkId, status);
+            if (logger.isInfoEnabled()) {
+                logger.info("Stream cancelled: sinkId = {} {}", sinkId, status);
+            }
         } else {
             logger.warn("Stream error: sinkId = {}, {}", sinkId, status);
         }
@@ -105,7 +112,9 @@ public class ActiveThreadCountResponseStreamObserver implements StreamObserver<P
 
     @Override
     public void onCompleted() {
-        logger.info("Completed stream: sinkId = {}", this.sinkId);
+        if (logger.isInfoEnabled()) {
+            logger.info("Completed stream: sinkId = {}", this.sinkId);
+        }
 
         this.serverCallStreamObserver.onCompleted();
 

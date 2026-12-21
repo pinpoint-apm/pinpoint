@@ -27,6 +27,7 @@ import com.navercorp.pinpoint.grpc.trace.PCmdRequest;
 import com.navercorp.pinpoint.realtime.collector.receiver.ClusterPoint;
 import com.navercorp.pinpoint.realtime.collector.receiver.ClusterPointLocator;
 import com.navercorp.pinpoint.realtime.collector.receiver.grpc.GrpcAgentConnection;
+import com.navercorp.pinpoint.realtime.collector.sink.SinkHandle;
 import com.navercorp.pinpoint.realtime.collector.sink.SinkRepository;
 import com.navercorp.pinpoint.realtime.dto.CommandType;
 import io.grpc.Status;
@@ -105,7 +106,7 @@ public class ClusterPointController {
 
         List<GrpcAgentConnectionStats> result = new ArrayList<>(grpcAgentConnectionList.size());
         for (GrpcAgentConnection grpcAgentConnection : grpcAgentConnectionList) {
-            if (!grpcAgentConnection.getSupportCommandList().contains(CommandType.ECHO)) {
+            if (!grpcAgentConnection.isSupported(CommandType.ECHO)) {
                 result.add(new GrpcAgentConnectionStats(
                         grpcAgentConnection,
                         CheckConnectionStatusResult.STATUS_CHECK_NOT_SUPPORTED
@@ -215,12 +216,10 @@ public class ClusterPointController {
     // Multiple attempts only at timeout
     private CompletableFuture<PCmdEchoResponse> request0(GrpcAgentConnection conn, int maxCount) {
         Mono<PCmdEchoResponse> mono = Mono.create(sink -> {
-            long sinkId = this.echoSinkRepository.put(sink);
-            sink.onDispose(() -> {
-                this.echoSinkRepository.invalidate(sinkId);
-            });
+            SinkHandle handle = this.echoSinkRepository.put(sink);
+            sink.onDispose(handle::dispose);
             conn.request(PCmdRequest.newBuilder()
-                    .setRequestId(Long.valueOf(sinkId).intValue())
+                    .setRequestId((int) handle.id())
                     .setCommandEcho(PCmdEcho.newBuilder()
                             .setMessage("PING"))
                     .build());
@@ -255,7 +254,7 @@ public class ClusterPointController {
         return buffer.toString();
     }
 
-    private static class GrpcAgentConnectionStats {
+    public static class GrpcAgentConnectionStats {
 
         private final InetSocketAddress remoteAddress;
 
@@ -298,7 +297,7 @@ public class ClusterPointController {
         }
     }
 
-    private enum CheckConnectionStatusResult {
+    public enum CheckConnectionStatusResult {
 
         NOT_CHECKED,
         STATUS_CHECK_NOT_SUPPORTED,

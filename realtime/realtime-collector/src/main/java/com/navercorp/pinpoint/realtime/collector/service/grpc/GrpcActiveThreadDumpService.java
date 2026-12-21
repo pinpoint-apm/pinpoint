@@ -26,6 +26,7 @@ import com.navercorp.pinpoint.realtime.collector.receiver.grpc.GrpcAgentConnecti
 import com.navercorp.pinpoint.realtime.collector.service.ActiveThreadDumpService;
 import com.navercorp.pinpoint.realtime.collector.sink.ActiveThreadDumpPublisher;
 import com.navercorp.pinpoint.realtime.collector.sink.ActiveThreadLightDumpPublisher;
+import com.navercorp.pinpoint.realtime.collector.sink.SinkHandle;
 import com.navercorp.pinpoint.realtime.collector.sink.SinkRepository;
 import com.navercorp.pinpoint.realtime.dto.ATDDemand;
 import com.navercorp.pinpoint.realtime.dto.ATDSupply;
@@ -71,15 +72,15 @@ class GrpcActiveThreadDumpService implements ActiveThreadDumpService {
                 sink.error(new IgnoreDemandException("Connection not found"));
                 return;
             }
-            if (!conn.getSupportCommandList().contains(CommandType.ACTIVE_THREAD_DUMP)) {
+            if (!conn.isSupported(CommandType.ACTIVE_THREAD_DUMP)) {
                 sink.error(new RuntimeException("Command not supported"));
                 return;
             }
 
-            final long sinkId = this.sinkRepository.put(new ActiveThreadDumpPublisher(sink));
-            sink.onDispose(() -> this.sinkRepository.invalidate(sinkId));
+            final SinkHandle handle = this.sinkRepository.put(new ActiveThreadDumpPublisher(sink));
+            sink.onDispose(handle::dispose);
             conn.request(PCmdRequest.newBuilder()
-                    .setRequestId(Long.valueOf(sinkId).intValue())
+                    .setRequestId((int) handle.id())
                     .setCommandActiveThreadDump(ATDDemandMapper.intoDetailed(demand))
                     .build());
         }).map(ATDSupplyMapper::from);
@@ -94,15 +95,15 @@ class GrpcActiveThreadDumpService implements ActiveThreadDumpService {
                 sink.error(new IgnoreDemandException("Connection not found"));
                 return;
             }
-            if (!conn.getSupportCommandList().contains(CommandType.ACTIVE_THREAD_LIGHT_DUMP)) {
+            if (!conn.isSupported(CommandType.ACTIVE_THREAD_LIGHT_DUMP)) {
                 sink.error(new RuntimeException("Command not supported"));
                 return;
             }
 
-            final long sinkId = this.lightSinkRepository.put(new ActiveThreadLightDumpPublisher(sink));
-            sink.onDispose(() -> this.sinkRepository.invalidate(sinkId));
+            final SinkHandle handle = this.lightSinkRepository.put(new ActiveThreadLightDumpPublisher(sink));
+            sink.onDispose(handle::dispose);
             conn.request(PCmdRequest.newBuilder()
-                    .setRequestId(Long.valueOf(sinkId).intValue())
+                    .setRequestId((int) handle.id())
                     .setCommandActiveThreadLightDump(ATDDemandMapper.intoLight(demand))
                     .build());
         }).map(ATDSupplyMapper::from);
