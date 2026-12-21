@@ -7,6 +7,7 @@ import {
 import { Node, Edge } from '@pinpoint-fe/server-map';
 import { isNodeOfApplication } from '@pinpoint-fe/ui/src/utils/helper/serverMap';
 import { getCurrentRouterPath } from '@pinpoint-fe/ui/src/utils/helper/route';
+import { NodeFilterState } from '@pinpoint-fe/ui/src/utils/helper/mapNodeFilter';
 
 export type CurrentTarget = {
   id?: string;
@@ -176,3 +177,14 @@ export const currentServerAgentIdAtom = atom<string | undefined>((get) => {
 });
 
 export const serverMapChartTypeAtom = atom<'scatter' | 'heatmap'>('heatmap');
+
+/**
+ * map 노드 필터(검색 목록의 체크박스)의 상태와 그것을 정한 map(scope).
+ *
+ * 아톰에 두는 이유: 시간 범위를 바꾸면 map이 다시 조회되며 Suspense로 화면이 다시 마운트되는데,
+ * 그때도 숨긴 상태는 유지되어야 한다. scope(map 종류, service, 기준 application)가 바뀌면
+ * 초기화된다(→ `useMapNodeFilter`). 새로고침하면 처음 상태로 돌아간다.
+ */
+export const mapNodeFilterAtom = atom<{ scope: string; state: NodeFilterState } | undefined>(
+  undefined,
+);

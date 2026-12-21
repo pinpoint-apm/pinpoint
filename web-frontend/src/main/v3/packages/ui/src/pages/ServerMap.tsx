@@ -10,10 +10,14 @@ import {
   findNodeOrSubNodeOfApplication,
   getFormattedDateRange,
   getRealtimePath,
+  isNodeHidden,
   withServiceGroupChildren,
 } from '@pinpoint-fe/ui/src/utils';
 import { useConfiguration, useServerMapSearchParameters } from '@pinpoint-fe/ui/src/hooks';
-import { useServerMapCurrentTarget } from '@pinpoint-fe/ui/src/hooks/serverMap';
+import {
+  useServerMapCurrentTarget,
+  useMapNodeFilterState,
+} from '@pinpoint-fe/ui/src/hooks/serverMap';
 import {
   serverMapDataAtom,
   serverMapCurrentTargetAtom,
@@ -108,6 +112,8 @@ export const ServerMapPage = ({
   // 그려져 `applicationName` 없는 요청이 나간다(`/heatmap/applicationData` 400). (이슈 #10587)
   const serverMapCurrentTarget = useServerMapCurrentTarget();
   const serverMapData = useAtomValue(serverMapDataAtom);
+  // 노드 필터. map(`ServerMapFetcher`, `ServiceMapFetcher`)과 같은 scope로 읽는다(→ `useMapNodeFilter`).
+  const nodeFilter = useMapNodeFilterState();
   const [showFilter, setShowFilter] = React.useState(false);
   const [filter, setFilter] = React.useState<FilteredMap.FilterState>();
   const { t } = useTranslation();
@@ -167,7 +173,10 @@ export const ServerMapPage = ({
       application,
     );
 
-    if (!applicationInfo) {
+    // 숨긴 기준 노드는 고르지 않는다. map은 숨긴 노드가 선택되면 선택을 푸는데(`useClearHiddenTarget`),
+    // 여기서 다시 고르면 map이 다시 올 때마다 골랐다 풀기를 되풀이하고, 그 사이 우측 패널이 숨긴 노드를
+    // 조회한다.
+    if (!applicationInfo || isNodeHidden(nodeFilter, applicationInfo.key)) {
       return undefined;
     }
 

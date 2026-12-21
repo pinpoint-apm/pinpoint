@@ -7,6 +7,7 @@ import {
   searchParametersAtom,
   selectedServiceAtom,
   serverMapCurrentTargetAtom,
+  mapNodeFilterAtom,
 } from '@pinpoint-fe/ui/src/atoms';
 import { APP_PATH, ApplicationType } from '@pinpoint-fe/ui/src/constants';
 import { useClearApplicationOnServiceChange } from './useClearApplicationOnServiceChange';
@@ -45,6 +46,33 @@ describe('useClearApplicationOnServiceChange', () => {
       store.set(searchParametersAtom, { application: APP, searchParameters: {} });
       store.set(serverMapCurrentTargetAtom, TARGET);
       store.set(currentServerAtom, undefined);
+      store.set(mapNodeFilterAtom, undefined);
+    });
+  });
+
+  describe('the nodes hidden in the previous service map', () => {
+    const NODE_FILTER = {
+      scope: DEFAULT_SERVICE,
+      state: { hidden: new Set(['old-app^SPRING_BOOT']) },
+    };
+
+    test('are shown again when the service changes', () => {
+      act(() => {
+        store.set(mapNodeFilterAtom, NODE_FILTER);
+      });
+      renderClearHook(true);
+      act(() => {
+        store.set(selectedServiceAtom, 'svc-a');
+      });
+      expect(store.get(mapNodeFilterAtom)).toBeUndefined();
+    });
+
+    test('are kept on initial mount', () => {
+      act(() => {
+        store.set(mapNodeFilterAtom, NODE_FILTER);
+      });
+      renderClearHook(true);
+      expect(store.get(mapNodeFilterAtom)).toBe(NODE_FILTER);
     });
   });
 

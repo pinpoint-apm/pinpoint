@@ -14,6 +14,7 @@ import {
   useIsDefaultService,
   useServerMapSearchParameters,
 } from '@pinpoint-fe/ui/src/hooks';
+import { useClearHiddenTarget, useMapNodeFilter } from '@pinpoint-fe/ui/src/hooks/serverMap';
 import { useTranslation } from 'react-i18next';
 import {
   findServiceGroupLink,
@@ -79,6 +80,10 @@ export const ServiceMapFetcher = ({ shouldPoll, ...props }: ServiceMapFetcherPro
     applicationMapData: data?.applicationMapData,
   });
   const { t } = useTranslation();
+  // 노드 필터. DEFAULT service는 고른 application을 기준으로 그리므로 application을 바꾸면 다른 map이고,
+  // 숨긴 상태도 그때 초기화된다(→ `useMapNodeFilter`).
+  const [nodeFilter, setNodeFilter] = useMapNodeFilter();
+  useClearHiddenTarget(nodeFilter, baseNodeId);
 
   React.useEffect(() => {
     setDataAtom(data);
@@ -191,6 +196,8 @@ export const ServiceMapFetcher = ({ shouldPoll, ...props }: ServiceMapFetcherPro
       onFocusNode={() => setFocusNodeId(undefined)}
       baseNodeId={baseNodeId}
       inputPlaceHolder={t('COMMON.SEARCH_INPUT')}
+      nodeFilter={nodeFilter}
+      onChangeNodeFilter={setNodeFilter}
       {...props}
     />
   );

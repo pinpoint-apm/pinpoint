@@ -2,6 +2,7 @@ import cytoscape from 'cytoscape';
 import merge from 'lodash/merge';
 import { ServerMapProps } from '../../ui';
 import { defaultTheme, GraphStyle, ServerMapTheme } from './theme';
+import { HIDDEN_CLASS } from '../../core/visibility';
 
 export const getTheme = (theme: ServerMapTheme) => {
   return merge({}, defaultTheme, theme);
@@ -82,6 +83,13 @@ export const getServerMapStyle = ({
       selector: 'edge:loop' as const,
       style: {
         ...theme.edge?.loop,
+      },
+    },
+    {
+      // display: none이 아니라 visibility: hidden으로 숨긴다(이유는 HIDDEN_CLASS 참고).
+      selector: `.${HIDDEN_CLASS}`,
+      style: {
+        visibility: 'hidden' as const,
       },
     },
   ];

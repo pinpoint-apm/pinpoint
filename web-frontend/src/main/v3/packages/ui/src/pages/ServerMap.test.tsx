@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import React from 'react';
 import { act, render, screen } from '@testing-library/react';
 import { createStore, Provider, useAtomValue, useSetAtom } from 'jotai';
@@ -68,6 +68,12 @@ vi.mock('@pinpoint-fe/ui/src/hooks/serverMap', async () => ({
   ).useServerMapCurrentTarget,
   useFilterWizardOnClickApply: () => vi.fn(),
   useServerMapOnClickMenuItem: () => vi.fn(),
+  useMapNodeFilterState: () => mockNodeFilter.current,
+}));
+
+// 노드 필터의 scope 계산(service·application)은 훅의 테스트가 본다. 여기서는 숨긴 상태만 넣는다.
+const mockNodeFilter = vi.hoisted(() => ({
+  current: { hidden: new Set<string>() } as { hidden: ReadonlySet<string> },
 }));
 
 const SERVICE = 'blogService';
@@ -224,6 +230,50 @@ describe('ServerMapPage without a base application', () => {
  * 조회 구간을 바꾸면 map이 다시 오는데, 고른 노드가 새 map에 없을 수 있다. 그 선택을 남겨 두면
  * 응답에 없는 노드를 표시용 필드로 조회해 `/histogram/statistics`가 400을 받는다. (이슈 #11316)
  */
+describe('ServerMapPage when the base node is hidden', () => {
+  const a1 = appNode(`${SERVICE}^a-1^TOMCAT`, 'a-1');
+
+  afterEach(() => {
+    mockNodeFilter.current = { hidden: new Set() };
+  });
+
+  test('does not select the hidden base node when a new map arrives', () => {
+    mockNodeFilter.current = { hidden: new Set([a1.key]) };
+    renderPage(`/serviceMap/${SERVICE}/a-1@TOMCAT?${PERIOD}`, undefined, {
+      requiresApplication: true,
+    });
+
+    act(() => deliver(mapOf([a1])));
+
+    expect(currentTarget()).toBeUndefined();
+  });
+
+  test('does not select the hidden base node when the search period changes', () => {
+    const s3 = appNode(`${SERVICE}^S3^S3`, 'S3', 'S3');
+    mockNodeFilter.current = { hidden: new Set([a1.key]) };
+    const store = renderPage(`/serviceMap/${SERVICE}/a-1@TOMCAT?${PERIOD}`, undefined, {
+      requiresApplication: true,
+    });
+    act(() => deliver(mapOf([a1, s3])));
+    act(() =>
+      store.set(serverMapCurrentTargetAtom, {
+        id: s3.key,
+        applicationName: 'S3',
+        serviceType: 'S3',
+        type: 'node',
+      }),
+    );
+
+    act(() =>
+      datePicker.onChange?.({
+        formattedDates: { from: '2026-11-25-10-00-00', to: '2026-11-26-10-00-00' },
+      }),
+    );
+
+    expect(currentTarget()).toBeUndefined();
+  });
+});
+
 describe('ServerMapPage when a new map arrives', () => {
   const a1 = appNode(`${SERVICE}^a-1^TOMCAT`, 'a-1');
   const s3 = appNode(`${SERVICE}^S3^S3`, 'S3', 'S3');
