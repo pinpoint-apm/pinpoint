@@ -151,6 +151,7 @@ public class ApplicationOutCallMetricQueryService implements MetricQueryService 
                 case NEQ -> !name.equals(value);
                 case CONTAINS -> name.contains(value);
                 case NOT_CONTAINS -> !name.contains(value);
+                case STARTS_WITH -> name.startsWith(value);
             };
             if (!matches) {
                 return false;
