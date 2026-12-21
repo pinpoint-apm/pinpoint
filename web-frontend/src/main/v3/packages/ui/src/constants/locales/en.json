@@ -66,6 +66,7 @@
     "SCATTER_CHART_STATIC_WARN": "To view the scatter chart by agent,\nplease switch the heatmap to a scatter chart.",
     "HEATMAP_API_ERROR_MESSAGE": "If the heatmap call error persists,\nplease refer to the scatter chart.",
     "SELECT_NODE_FOR_CHART": "Select a node on the map to see its charts.",
+    "NODE_FILTER_ALL": "Show or hide all nodes",
     "QUERY_OPTION": {
       "TITLE": "Server-map Query Option",
       "DESC": "Set the query options for the Server-map",

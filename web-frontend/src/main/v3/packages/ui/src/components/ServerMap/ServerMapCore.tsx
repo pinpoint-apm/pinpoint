@@ -18,6 +18,18 @@ import {
   getServerImagePath,
   getTimeSeriesApdexInfo,
   ServerMapSearchItem,
+  EMPTY_NODE_FILTER_STATE,
+  getHiddenElementIds,
+  getNodeGraph,
+  getVisibleLinkStatistics,
+  getVisibleMergedKeys,
+  hasHiddenNodeInGraph,
+  hideNodes,
+  isNodeHidden,
+  isServiceGroupVisible,
+  NodeFilterState,
+  showNodes,
+  syncUserNodes,
 } from '@pinpoint-fe/ui/src/utils';
 import {
   ServerMapMenu,
@@ -118,6 +130,13 @@ export interface ServerMapCoreProps extends Omit<ServerMapComponentProps, 'data'
    * 그 화면이 없는 곳(MCP Apps 뷰)에서 쓴다. Apdex hover 팝업과 service group 자식 목록 팝업은 그대로 뜬다.
    */
   disableMenu?: boolean;
+  /**
+   * 노드 필터. `onChangeNodeFilter`와 함께 주면 검색 목록에 체크박스를 그리고, 체크를 푼
+   * 노드와 그 노드에 닿는 링크를 숨긴다. 숨긴 노드도 자리는 그대로 차지해 다른 노드는 움직이지 않는다.
+   * 규칙은 `utils/helper/mapNodeFilter.ts`에 있다.
+   */
+  nodeFilter?: NodeFilterState;
+  onChangeNodeFilter?: (next: NodeFilterState) => void;
 }
 
 export const ServerMapCore = ({
@@ -140,6 +159,8 @@ export const ServerMapCore = ({
   queryOption,
   inputPlaceHolder,
   disableMenu,
+  nodeFilter,
+  onChangeNodeFilter,
   ...props
 }: ServerMapCoreProps) => {
   const isEmpty = data?.applicationMapData?.nodeDataArray.length === 0;
@@ -482,6 +503,70 @@ export const ServerMapCore = ({
       ),
     [data],
   );
+
+  // 노드 필터. 숨김은 application 단위로 정하므로 연결 관계도 group을 풀어 application 단위로 본다.
+  const nodeGraph = React.useMemo(
+    () =>
+      getNodeGraph(
+        data?.applicationMapData?.nodeDataArray as GetServerMap.NodeData[] | undefined,
+        data?.applicationMapData?.linkDataArray as GetServerMap.LinkData[] | undefined,
+      ),
+    [data],
+  );
+  const isNodeFilterEnabled = !!nodeFilter && !!onChangeNodeFilter;
+  // map이 다시 오면(실시간 갱신, 시간 범위 변경) 연결 관계가 바뀔 수 있다. USER 노드의 숨김을 지금
+  // 연결로 다시 정한다 — 숨길 때의 연결로 정해 둔 채면, USER가 보이는 노드를 새로 호출해도 숨겨진 채 남는다.
+  React.useEffect(() => {
+    if (!nodeFilter || !onChangeNodeFilter) {
+      return;
+    }
+    const synced = syncUserNodes(nodeFilter, nodeGraph);
+    if (synced !== nodeFilter) {
+      onChangeNodeFilter(synced);
+    }
+  }, [nodeGraph, nodeFilter, onChangeNodeFilter]);
+  const hiddenIds = React.useMemo(
+    () => (nodeFilter ? getHiddenElementIds(nodeFilter, mapView) : undefined),
+    [nodeFilter, mapView],
+  );
+  const isSubNodeHidden = (key: string) => !!nodeFilter && isNodeHidden(nodeFilter, key);
+  // group 링크(`subLinks` 보유). 라벨의 호출 수에서 숨긴 application에 닿는 안쪽 링크를 뺄 때 쓴다.
+  // 숫자를 그래프 데이터에 담지 않는다 — 데이터를 다시 넘기면 배치가 다시 돌아 보던 자리를 잃는다.
+  const groupLinkByKey = React.useMemo(
+    () => new Map(mapView.links.filter((link) => link.subLinks).map((link) => [link.key, link])),
+    [mapView],
+  );
+  const searchListNodeFilter = React.useMemo(() => {
+    if (!nodeFilter || !onChangeNodeFilter) {
+      return undefined;
+    }
+    return {
+      isChecked: ({ node, isServiceGroup }: ServerMapSearchItem) =>
+        isServiceGroup
+          ? isServiceGroupVisible(nodeFilter, node)
+          : !isNodeHidden(nodeFilter, node.key),
+      // USER 노드는 직접 숨기거나 보이게 할 수 없다. 이어진 노드를 따라서만 숨겨지고 돌아온다.
+      isDisabled: ({ node, isServiceGroup }: ServerMapSearchItem) =>
+        !isServiceGroup && nodeGraph.userKeys.has(node.key),
+      // 지금 map에 있는 노드만 센다. map에 없는 숨긴 노드는 다시 오면 숨겨진 채 그려지고, 그때 다시
+      // 센다. All을 켜면 map에 없는 key까지 모두 풀린다.
+      isAllChecked: !hasHiddenNodeInGraph(nodeFilter, nodeGraph),
+      onAllCheckedChange: (checked: boolean) => {
+        onChangeNodeFilter(
+          checked
+            ? EMPTY_NODE_FILTER_STATE
+            : hideNodes(nodeFilter, [...nodeGraph.adjacency.keys()], nodeGraph),
+        );
+      },
+      // group의 체크박스는 소속 application 전체를 한꺼번에 숨기거나 보이게 한다.
+      onCheckedChange: ({ node, isServiceGroup }: ServerMapSearchItem, checked: boolean) => {
+        const keys = isServiceGroup ? (node.subNodes ?? []).map(({ key }) => key) : [node.key];
+        onChangeNodeFilter(
+          checked ? showNodes(nodeFilter, keys, nodeGraph) : hideNodes(nodeFilter, keys, nodeGraph),
+        );
+      },
+    };
+  }, [nodeFilter, onChangeNodeFilter, nodeGraph]);
 
   useUpdateEffect(() => {
     onMergeStateChange?.();
@@ -842,6 +927,7 @@ export const ServerMapCore = ({
               inputPlaceHolder={inputPlaceHolder}
               list={searchList}
               onClickItem={handleClickSearchListItem}
+              nodeFilter={searchListNodeFilter}
             />
             {onApplyChangedOption && (
               <ServerMapQueryOption queryOption={queryOption} onApply={onApplyChangedOption} />
@@ -968,7 +1054,10 @@ export const ServerMapCore = ({
               {popperContentType === SERVERMAP_MENU_CONTENT_TYPE.SERVICE_GROUP_LIST &&
                 (() => {
                   const search = serviceGroupSearch.trim().toLowerCase();
-                  const subNodes = serviceGroupTargetRef.current?.subNodes ?? [];
+                  // 숨긴 자식은 목록에도 보이지 않는다. 고르면 그래프에 없는 노드가 선택된다.
+                  const subNodes = (serviceGroupTargetRef.current?.subNodes ?? []).filter(
+                    ({ key }) => !isSubNodeHidden(key),
+                  );
                   const filteredSubNodes = search
                     ? subNodes.filter((n) => n.applicationName?.toLowerCase().includes(search))
                     : subNodes;
@@ -1034,7 +1123,9 @@ export const ServerMapCore = ({
               {popperContentType === SERVERMAP_MENU_CONTENT_TYPE.SERVICE_GROUP_LINK_LIST &&
                 (() => {
                   const search = serviceGroupSearch.trim().toLowerCase();
-                  const subLinks = serviceGroupLinkTargetRef.current?.subLinks ?? [];
+                  const subLinks = (serviceGroupLinkTargetRef.current?.subLinks ?? []).filter(
+                    ({ from, to }) => !isSubNodeHidden(from) && !isSubNodeHidden(to),
+                  );
                   const filteredSubLinks = search
                     ? subLinks.filter(
                         (l) =>
@@ -1146,20 +1237,30 @@ export const ServerMapCore = ({
                 `;
                   }}
                   renderNodeLabel={(node) => {
+                    // 묶음 노드는 일부만 숨길 수 있다. 숨긴 노드는 개수에서 뺀다(모두 숨기면 묶음 노드도 숨겨진다).
+                    if (nodeFilter && node?.nodes) {
+                      return `total: ${getVisibleMergedKeys(nodeFilter, node.nodes).length}`;
+                    }
                     return node?.label ?? '';
                   }}
                   renderEdgeLabel={(edge: MergedEdge) => {
-                    if (edge?.transactionInfo?.totalCount) {
-                      return `${addCommas(edge?.transactionInfo?.totalCount)}${
-                        edge.transactionInfo?.avgResponseTime
-                          ? ` (${edge.transactionInfo.avgResponseTime} ms)`
+                    const groupLink = groupLinkByKey.get(edge?.id);
+                    const transactionInfo =
+                      (nodeFilter &&
+                        groupLink &&
+                        getVisibleLinkStatistics(nodeFilter, groupLink)) ||
+                      edge?.transactionInfo;
+                    if (transactionInfo?.totalCount) {
+                      return `${addCommas(transactionInfo.totalCount)}${
+                        transactionInfo.avgResponseTime
+                          ? ` (${transactionInfo.avgResponseTime} ms)`
                           : ''
                       }`;
                     } else if (edge?.edges) {
-                      return `${edge.edges.reduce(
-                        (acc, curr) => acc + curr.transactionInfo?.totalCount,
-                        0,
-                      )}`;
+                      // 묶음 링크도 숨긴 노드로 가는 링크는 합계에서 뺀다.
+                      return `${edge.edges
+                        .filter(({ target }) => !nodeFilter || !isNodeHidden(nodeFilter, target))
+                        .reduce((acc, curr) => acc + curr.transactionInfo?.totalCount, 0)}`;
                     }
                     return '';
                   }}
@@ -1173,6 +1274,7 @@ export const ServerMapCore = ({
                   cy={(cy) => {
                     cyRef.current = cy;
                   }}
+                  hiddenIds={isNodeFilterEnabled ? hiddenIds : undefined}
                   {...props}
                 />
               )

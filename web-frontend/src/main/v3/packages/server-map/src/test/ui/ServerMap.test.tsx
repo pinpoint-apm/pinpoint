@@ -29,8 +29,12 @@ vi.mock('cytoscape', () => {
       removeData: vi.fn(),
       destroy: vi.fn(),
       data: vi.fn(),
+      elements: vi.fn(() => ({
+        removeClass: vi.fn(),
+      })),
       nodes: vi.fn(() => ({
         map: vi.fn(() => []),
+        forEach: vi.fn(),
         style: vi.fn(),
         filter: vi.fn(() => ({
           map: vi.fn(() => []),

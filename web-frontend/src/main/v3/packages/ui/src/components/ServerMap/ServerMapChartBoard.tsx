@@ -40,6 +40,7 @@ import {
   getSelectedTargetApplication,
   getServerImagePath,
   getUnknownNodeBaseApplication,
+  isNodeHidden,
 } from '@pinpoint-fe/ui/src/utils';
 import { cn } from '@pinpoint-fe/ui/src/lib';
 import { RxChevronRight } from 'react-icons/rx';
@@ -50,6 +51,7 @@ import {
   useServerMapCurrentTarget,
   useServerMapCurrentTargetData,
 } from '@pinpoint-fe/ui/src/hooks/serverMap/useServerMapCurrentTarget';
+import { useMapNodeFilterState } from '@pinpoint-fe/ui/src/hooks/serverMap/useMapNodeFilter';
 
 export interface ServerMapChartsBoardProps extends ServerMapChartsBoardFetcherProps {}
 
@@ -88,6 +90,8 @@ export const ServerMapChartsBoardFetcher = ({
   const { t } = useTranslation();
   const experimentalOption = useExperimentals();
   const { application, dateRange, queryOption, pathname } = useServerMapSearchParameters();
+  // 노드 필터. map과 같은 scope로 읽는다(→ `useMapNodeFilter`). 묶음 노드 목록에서 숨긴 노드를 뺀다.
+  const nodeFilter = useMapNodeFilterState();
 
   const chartType = useAtomValue(serverMapChartTypeAtom);
   const scatterData = useAtomValue(scatterDataAtom);
@@ -196,7 +200,9 @@ export const ServerMapChartsBoardFetcher = ({
         : [];
 
     return ((serverMapData?.applicationMapData.nodeDataArray as GetServerMap.NodeData[]) || [])
-      .filter(({ key }: GetServerMap.NodeData) => nodeIds.includes(key))
+      .filter(
+        ({ key }: GetServerMap.NodeData) => nodeIds.includes(key) && !isNodeHidden(nodeFilter, key),
+      )
       .sort((node1, node2) => node2.totalCount - node1.totalCount);
   };
 

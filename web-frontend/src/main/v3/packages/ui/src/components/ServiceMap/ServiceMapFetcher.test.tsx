@@ -22,6 +22,11 @@ vi.mock('@pinpoint-fe/ui/src/hooks', () => ({
   }),
 }));
 
+vi.mock('@pinpoint-fe/ui/src/hooks/serverMap', () => ({
+  useMapNodeFilter: () => [{ hidden: new Set() }, vi.fn()],
+  useClearHiddenTarget: () => undefined,
+}));
+
 // cytoscape를 끌고 오는 실제 map은 이 테스트의 관심사가 아니다. 조회 파라미터만 본다.
 vi.mock('../ServerMap/ServerMapCore', () => ({
   ServerMapCore: () => null,

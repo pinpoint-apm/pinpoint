@@ -5,6 +5,7 @@ import dagre, { DagreLayoutOptions } from 'cytoscape-dagre';
 import { Node, Edge, MergedNode, MergedEdge, MergeInfo } from '../types';
 import { getMergedData } from '../core/merge';
 import { syncEdges } from '../core/edge';
+import { applyHiddenElements, applyHiddenMemberCounts } from '../core/visibility';
 import { findDrawnElement, getHighlightTarget } from '../core/selection';
 import {
   placeGroupChanges,
@@ -63,6 +64,11 @@ export interface ServerMapProps extends Pick<
     isSelected?: boolean,
   ) => string;
   cy?: (cy: cytoscape.Core) => void;
+  /**
+   * 숨길 노드·링크의 id. 노드를 숨기면 그 노드에 닿는 링크도 함께 숨긴다.
+   * 숨긴 요소도 자리는 그대로 차지하므로(배치 계산에 그대로 들어간다) 다른 노드의 위치는 바뀌지 않는다.
+   */
+  hiddenIds?: string[];
 }
 
 export const ServerMap = ({
@@ -84,6 +90,7 @@ export const ServerMap = ({
   className,
   style,
   cy,
+  hiddenIds,
 }: ServerMapProps) => {
   const containerRef = React.useRef<HTMLDivElement>(null);
   const cyRef = React.useRef<cytoscape.Core | undefined>(undefined);
@@ -94,6 +101,11 @@ export const ServerMap = ({
   const highlightedIdRef = React.useRef<string | undefined>(undefined);
   // 펼칠 때 주변 노드를 비켜 세운 양(기준 노드 id → 이동량). 다시 묶을 때 되돌린다.
   const shiftsRef = React.useRef(new Map<string, ShiftRecord>());
+  // 데이터 effect가 최신 값을 읽도록 ref에 둔다(그 effect의 deps는 data뿐이다).
+  const hiddenIdsRef = React.useRef(hiddenIds);
+  hiddenIdsRef.current = hiddenIds;
+  const renderNodeRef = React.useRef(renderNode);
+  renderNodeRef.current = renderNode;
 
   React.useEffect(() => {
     return () => {
@@ -193,6 +205,13 @@ export const ServerMap = ({
 
           // 링크는 노드와 따로 맞춘다. 노드가 그대로여도 링크만 생기거나 없어질 수 있다.
           isEdgesChanged = syncEdges(cy, newEdges);
+          applyHiddenElements(cy, hiddenIdsRef.current);
+          applyHiddenMemberCounts(
+            cy,
+            hiddenIdsRef.current,
+            renderNodeRef.current,
+            highlightedIdRef.current,
+          );
         });
 
         const added = addedNodes ?? [];
@@ -338,6 +357,15 @@ export const ServerMap = ({
       highlightElement(selectedElement);
     }
   }, [selectedId]);
+
+  // 숨길 목록만 바뀌면 배치는 건드리지 않고 클래스만 다시 입힌다.
+  React.useEffect(() => {
+    const cy = cyRef.current;
+    if (cy) {
+      applyHiddenElements(cy, hiddenIds);
+      applyHiddenMemberCounts(cy, hiddenIds, renderNodeRef.current, highlightedIdRef.current);
+    }
+  }, [hiddenIds]);
 
   const handleClickNode = (param: Parameters<ClickEventHandler<MergedNode>>[0]) => {
     onClickNode?.(param);

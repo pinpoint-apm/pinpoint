@@ -6,6 +6,7 @@ import {
   searchParametersAtom,
   selectedServiceAtom,
   serverMapCurrentTargetAtom,
+  mapNodeFilterAtom,
 } from '@pinpoint-fe/ui/src/atoms';
 import { ApplicationType } from '@pinpoint-fe/ui/src/constants';
 import { getServiceMapPath, getServiceNameFromPath } from '@pinpoint-fe/ui/src/utils';
@@ -22,6 +23,7 @@ import { getServiceMapPath, getServiceNameFromPath } from '@pinpoint-fe/ui/src/u
  *    map에 있던 노드를 가리키므로 새 service에서는 존재하지 않는다. 남겨두면 ChartsBoard가
  *    없는 노드를 기준으로 조회를 시작하는데, 새 경로에는 기준 application도 없어서
  *    applicationName 없는 요청이 나가 400을 받는다. (아톰은 전역이라 화면 remount로도 안 지워진다.)
+ *    map 노드 필터(숨긴 노드)도 비운다. service를 바꾸면 처음부터 다시 보여야 한다.
  * 3) 새 service의 servicemap(`/serviceMap/{serviceName}`)으로 soft navigate 한다.
  *    serviceName을 경로에 실어야 그 화면의 모든 조회가 URL 기준으로 해석된다(진실의 원천).
  *    react-router `navigate`는 basename을 자동으로 붙이므로 경로를 그대로 넘기면 된다.
@@ -48,6 +50,7 @@ export const useClearApplicationOnServiceChange = (enabled: boolean) => {
   const setSearchParameters = useSetAtom(searchParametersAtom);
   const setServerMapCurrentTarget = useSetAtom(serverMapCurrentTargetAtom);
   const setCurrentServer = useSetAtom(currentServerAtom);
+  const setMapNodeFilter = useSetAtom(mapNodeFilterAtom);
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const prevSelectedServiceRef = React.useRef(selectedService);
@@ -60,6 +63,7 @@ export const useClearApplicationOnServiceChange = (enabled: boolean) => {
     // 이전 service의 map에서 고른 선택 무효화. 어느 경로로 바뀌었든 무효다.
     setServerMapCurrentTarget(undefined);
     setCurrentServer(undefined);
+    setMapNodeFilter(undefined);
 
     // 경로가 이미 새 service를 가리키면 사용자가 주소창에서 바꿔 들어온 것이다. 화면을 옮기지 않는다.
     if (getServiceNameFromPath(pathname) === selectedService) {
@@ -77,6 +81,7 @@ export const useClearApplicationOnServiceChange = (enabled: boolean) => {
     setSearchParameters,
     setServerMapCurrentTarget,
     setCurrentServer,
+    setMapNodeFilter,
     navigate,
   ]);
 };

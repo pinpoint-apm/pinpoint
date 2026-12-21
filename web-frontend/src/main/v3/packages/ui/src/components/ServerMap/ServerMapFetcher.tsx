@@ -11,6 +11,7 @@ import {
   useGetServerMapDataV2,
   useServerMapSearchParameters,
 } from '@pinpoint-fe/ui/src/hooks';
+import { useClearHiddenTarget, useMapNodeFilter } from '@pinpoint-fe/ui/src/hooks/serverMap';
 import { useTranslation } from 'react-i18next';
 import { getBaseNodeId, getServerImagePath, parseBaseNodeId } from '@pinpoint-fe/ui/src/utils';
 import { ServerMapCore, ServerMapCoreProps } from './ServerMapCore';
@@ -38,6 +39,13 @@ export const ServerMapFetcher = ({ shouldPoll, ...props }: ServerMapFetcherProps
     queryOption,
   });
   const { t } = useTranslation();
+  const baseNodeId = getBaseNodeId({
+    application,
+    applicationMapData: data?.applicationMapData,
+  });
+  // 노드 필터(servicemap과 같다). 기준 application을 바꾸면 다른 map이라 숨긴 상태도 초기화된다.
+  const [nodeFilter, setNodeFilter] = useMapNodeFilter();
+  useClearHiddenTarget(nodeFilter, baseNodeId);
 
   React.useEffect(() => {
     setDataAtom(data);
@@ -74,12 +82,7 @@ export const ServerMapFetcher = ({ shouldPoll, ...props }: ServerMapFetcherProps
 
   const handleMergeStateChange = () => {
     if (data) {
-      const { applicationName, serviceType } = parseBaseNodeId(
-        getBaseNodeId({
-          application,
-          applicationMapData: data?.applicationMapData,
-        }),
-      );
+      const { applicationName, serviceType } = parseBaseNodeId(baseNodeId);
 
       setServerMapCurrentTarget({
         applicationName,
@@ -99,11 +102,10 @@ export const ServerMapFetcher = ({ shouldPoll, ...props }: ServerMapFetcherProps
       onClickNode={handleClickNode}
       onClickEdge={handleClickEdge}
       onMergeStateChange={handleMergeStateChange}
-      baseNodeId={getBaseNodeId({
-        application,
-        applicationMapData: data?.applicationMapData,
-      })}
+      baseNodeId={baseNodeId}
       inputPlaceHolder={t('COMMON.SEARCH_INPUT')}
+      nodeFilter={nodeFilter}
+      onChangeNodeFilter={setNodeFilter}
       {...props}
     />
   );

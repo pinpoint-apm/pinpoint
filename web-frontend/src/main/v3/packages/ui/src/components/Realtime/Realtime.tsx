@@ -34,7 +34,8 @@ import {
   serverMapChartTypeAtom,
 } from '@pinpoint-fe/ui/src/atoms';
 import { APP_SETTING_KEYS, ApplicationType, GetServerMap } from '@pinpoint-fe/ui/src/constants';
-import { getServerImagePath } from '@pinpoint-fe/ui/src/utils';
+import { getServerImagePath, isNodeHidden } from '@pinpoint-fe/ui/src/utils';
+import { useMapNodeFilterState } from '@pinpoint-fe/ui/src/hooks/serverMap/useMapNodeFilter';
 import { cn } from '@pinpoint-fe/ui/src/lib';
 
 export interface RealtimeProps {
@@ -63,6 +64,8 @@ export const Realtime = ({ MapView = ServerMap, requiresApplication = true }: Re
   const serverMapCurrentTarget = useServerMapCurrentTarget();
   const currentTargetData = useServerMapCurrentTargetData() as GetServerMap.NodeData;
   const serverMapData = useAtomValue(serverMapDataAtom);
+  // 노드 필터. map과 같은 scope로 읽는다(→ `useMapNodeFilter`).
+  const nodeFilter = useMapNodeFilterState();
   const { t } = useTranslation();
   // 기준 application이 필요 없는 map은 고를 대상이 없으므로 곧바로 그린다.
   const showMap = !requiresApplication || !!application;
@@ -121,8 +124,11 @@ export const Realtime = ({ MapView = ServerMap, requiresApplication = true }: Re
         ? edges.map((edge) => edge.target)
         : [];
 
+    // 노드 필터로 숨긴 노드는 목록에서 뺀다(`ServerMapChartBoard`와 같다).
     return serverMapData?.applicationMapData.nodeDataArray
-      ?.filter(({ key }: GetServerMap.NodeData) => nodeIds.includes(key))
+      ?.filter(
+        ({ key }: GetServerMap.NodeData) => nodeIds.includes(key) && !isNodeHidden(nodeFilter, key),
+      )
       .sort((node1, node2) => node2.totalCount - node1.totalCount);
   };
 
