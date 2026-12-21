@@ -14,12 +14,10 @@ import com.navercorp.pinpoint.common.server.env.ProfileResolveListener;
 import com.navercorp.pinpoint.common.server.util.ServerBootLogger;
 import com.navercorp.pinpoint.exceptiontrace.collector.ExceptionTraceCollectorConfig;
 import com.navercorp.pinpoint.inspector.collector.InspectorCollectorConfig;
-import com.navercorp.pinpoint.log.collector.LogCollectorModule;
 import com.navercorp.pinpoint.metric.collector.MetricCollectorApp;
 import com.navercorp.pinpoint.otlp.collector.OtlpMetricCollectorConfig;
 import com.navercorp.pinpoint.otlp.log.collector.OtlpLogCollectorModule;
 import com.navercorp.pinpoint.otlp.trace.collector.OtlpTraceCollectorApp;
-import com.navercorp.pinpoint.redis.RedisPropertySources;
 import com.navercorp.pinpoint.uristat.collector.UriStatCollectorConfig;
 import org.springframework.boot.Banner;
 import org.springframework.boot.SpringBootConfiguration;
@@ -85,15 +83,6 @@ public class PinpointCollectorStarter {
                     OtlpLogCollectorModule.class
             );
             otlpTraceAppBuilder.build().run(args);
-        }
-
-        if (types.hasType(CollectorType.LOG)) {
-            logger.info(String.format("Start %s collector", CollectorType.LOG));
-            SpringApplicationBuilder logAppBuilder = createAppBuilder(builder, 0,
-                    LogCollectorModule.class,
-                    RedisPropertySources.class
-            ).web(WebApplicationType.NONE);
-            logAppBuilder.build().run(args);
         }
 
     }
