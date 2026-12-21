@@ -27,7 +27,7 @@ public class AlarmFilter {
      * Filter match operator, serialized as its name.
      */
     public enum Op {
-        EQ, NEQ, CONTAINS, NOT_CONTAINS
+        EQ, NEQ, CONTAINS, NOT_CONTAINS, STARTS_WITH
     }
 
     @NotBlank(message = "filter key must not be blank")

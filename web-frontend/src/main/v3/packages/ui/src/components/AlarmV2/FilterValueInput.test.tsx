@@ -151,6 +151,7 @@ describe('FilterValueInput', () => {
 
   test.each([
     ['a part of a value', { op: 'CONTAINS' }],
+    ['the start of a value', { op: 'STARTS_WITH' }],
     ['a key without a list', { filterKey: 'callee' }],
     ['a rule without an application', { applicationName: undefined }],
   ])('is a text field for %s', async (_, props) => {

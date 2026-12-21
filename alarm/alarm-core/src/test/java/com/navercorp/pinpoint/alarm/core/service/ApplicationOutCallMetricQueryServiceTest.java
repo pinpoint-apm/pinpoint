@@ -115,6 +115,19 @@ class ApplicationOutCallMetricQueryServiceTest {
         assertEquals(8.0, value(result, "total_count"));
     }
 
+    @Test
+    void aStartsWithFilterMeasuresOnlyTheHostsWithThatPrefix() {
+        MetricQueryResult result = query(List.of("total_count"),
+                List.of(new AlarmFilter("callee_host", AlarmFilter.Op.STARTS_WITH, "10.0.")),
+                links -> {
+                    addCall(links, "db", "10.0.0.1:3306", FAST_SLOT, 3);
+                    addCall(links, "db", "192.10.0.2:3306", FAST_SLOT, 40);
+                    addCall(links, "db", "10.1.0.3:3306", FAST_SLOT, 5);
+                });
+
+        assertEquals(3.0, value(result, "total_count"));
+    }
+
     // The v1 alarm matched calls by host, and an outside domain has no callee application.
     @Test
     void aHostFilterMeasuresOnlyTheCallsToThatHost() {

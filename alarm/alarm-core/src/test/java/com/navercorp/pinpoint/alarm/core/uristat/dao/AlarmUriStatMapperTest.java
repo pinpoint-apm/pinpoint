@@ -52,19 +52,20 @@ class AlarmUriStatMapperTest {
                 new UriStatAlarmQuery.Filter("uri", AlarmFilter.Op.EQ, "/a"),
                 new UriStatAlarmQuery.Filter("agentId", AlarmFilter.Op.NEQ, "agent-1"),
                 new UriStatAlarmQuery.Filter("uri", AlarmFilter.Op.CONTAINS, "/api"),
-                new UriStatAlarmQuery.Filter("uri", AlarmFilter.Op.NOT_CONTAINS, "health")));
+                new UriStatAlarmQuery.Filter("uri", AlarmFilter.Op.NOT_CONTAINS, "health"),
+                new UriStatAlarmQuery.Filter("uri", AlarmFilter.Op.STARTS_WITH, "/v2")));
         assertEquals(AlarmFilter.Op.values().length, query.getFilters().size(),
                 "one filter per operator, so a new operator needs a case here and in the mapper");
-        String predicates = "AND uri = ? AND agentId != ? AND STRPOS(uri, ?) >= 0 AND STRPOS(uri, ?) < 0";
+        String predicates = "AND uri = ? AND agentId != ? AND STRPOS(uri, ?) >= 0 AND STRPOS(uri, ?) < 0 AND STRPOS(uri, ?) = 0";
 
         BoundSql totals = boundSql("selectTotals", query);
         assertTrue(text(totals).contains(predicates), text(totals));
-        assertEquals(List.of("tenant", "service", "app", 1000L, 2000L, "/a", "agent-1", "/api", "health"),
+        assertEquals(List.of("tenant", "service", "app", 1000L, 2000L, "/a", "agent-1", "/api", "health", "/v2"),
                 parameters(totals));
 
         BoundSql lines = boundSql("selectLines", new UriStatLineQuery(query, "total_count", ComparisonOp.GT, 0, 10));
         assertTrue(text(lines).contains(predicates), text(lines));
-        assertEquals(List.of("tenant", "service", "app", 1000L, 2000L, "/a", "agent-1", "/api", "health", 0.0, 10),
+        assertEquals(List.of("tenant", "service", "app", 1000L, 2000L, "/a", "agent-1", "/api", "health", "/v2", 0.0, 10),
                 parameters(lines));
     }
 

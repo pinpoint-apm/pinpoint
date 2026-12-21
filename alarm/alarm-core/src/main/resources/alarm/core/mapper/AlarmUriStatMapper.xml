@@ -37,6 +37,7 @@
                   <when test="f.op.name() == 'NEQ'">AND ${f.column} != #{f.value}</when>
                   <when test="f.op.name() == 'CONTAINS'">AND STRPOS(${f.column}, #{f.value}) &gt;= 0</when>
                   <when test="f.op.name() == 'NOT_CONTAINS'">AND STRPOS(${f.column}, #{f.value}) &lt; 0</when>
+                  <when test="f.op.name() == 'STARTS_WITH'">AND STRPOS(${f.column}, #{f.value}) = 0</when>
               </choose>
           </foreach>
     </sql>

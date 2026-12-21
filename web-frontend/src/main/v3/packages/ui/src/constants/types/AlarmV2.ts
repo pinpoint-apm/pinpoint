@@ -20,7 +20,7 @@ export namespace AlarmV2Rule {
 
   export interface AlarmFilter {
     key: string;
-    op: 'EQ' | 'NEQ' | 'CONTAINS' | 'NOT_CONTAINS';
+    op: 'EQ' | 'NEQ' | 'CONTAINS' | 'NOT_CONTAINS' | 'STARTS_WITH';
     value: string;
   }
 

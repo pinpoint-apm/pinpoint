@@ -55,7 +55,7 @@ const MAX_FILTER_VALUE_LENGTH = 512;
 const MAX_CONDITION_NODE_COUNT = 10;
 /** Mirrors AlarmValidationConstants.MAX_WINDOW_SEC on the server, which is the authority. */
 const MAX_WINDOW_SEC = 86400;
-const FILTER_OPERATORS = ['EQ', 'NEQ', 'CONTAINS', 'NOT_CONTAINS'] as const;
+const FILTER_OPERATORS = ['EQ', 'NEQ', 'CONTAINS', 'NOT_CONTAINS', 'STARTS_WITH'] as const;
 const CONDITION_OPERATORS = ['AND', 'OR'] as const;
 const CONDITION_OPS = ['>', '>=', '<', '<=', '=', '=='] as const;
 const CONDITION_TRIGGERS = ['NEW_GROUP', 'STATUS_CHANGE', 'PRIORITY_CHANGE'] as const;
