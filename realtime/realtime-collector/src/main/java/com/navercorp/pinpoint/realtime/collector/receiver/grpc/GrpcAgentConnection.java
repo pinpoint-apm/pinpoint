@@ -19,7 +19,7 @@ package com.navercorp.pinpoint.realtime.collector.receiver.grpc;
 import com.navercorp.pinpoint.common.server.cluster.ClusterKey;
 import com.navercorp.pinpoint.grpc.trace.PCmdRequest;
 import com.navercorp.pinpoint.realtime.collector.receiver.ClusterPoint;
-import com.navercorp.pinpoint.realtime.collector.receiver.SupportedCommandUtils;
+import com.navercorp.pinpoint.realtime.collector.receiver.SupportedCommands;
 import com.navercorp.pinpoint.realtime.dto.CommandType;
 import io.grpc.stub.ServerCallStreamObserver;
 
@@ -35,7 +35,7 @@ public class GrpcAgentConnection implements ClusterPoint {
     private final InetSocketAddress remoteAddress;
     private final ClusterKey clusterKey;
     private final ServerCallStreamObserver<PCmdRequest> requestObserver;
-    private final List<CommandType> supportCommandList;
+    private final SupportedCommands supportedCommands;
 
     public GrpcAgentConnection(
             InetSocketAddress remoteAddress,
@@ -46,7 +46,7 @@ public class GrpcAgentConnection implements ClusterPoint {
         this.remoteAddress = Objects.requireNonNull(remoteAddress, "remoteAddress");
         this.clusterKey = Objects.requireNonNull(clusterKey, "clusterKey");
         this.requestObserver = Objects.requireNonNull(requestObserver, "requestObserver");
-        this.supportCommandList = SupportedCommandUtils.newSupportCommandList(supportCommandList);
+        this.supportedCommands = SupportedCommands.of(supportCommandList);
     }
 
     public void request(PCmdRequest command) {
@@ -60,8 +60,8 @@ public class GrpcAgentConnection implements ClusterPoint {
         return this.clusterKey;
     }
 
-    public List<CommandType> getSupportCommandList() {
-        return supportCommandList;
+    public boolean isSupported(CommandType commandType) {
+        return this.supportedCommands.isSupported(commandType);
     }
 
     public InetSocketAddress getRemoteAddress() {

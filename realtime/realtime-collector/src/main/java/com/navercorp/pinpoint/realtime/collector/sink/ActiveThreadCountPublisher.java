@@ -22,11 +22,17 @@ import io.grpc.stub.ServerCallStreamObserver;
 import reactor.core.publisher.FluxSink;
 
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicReferenceFieldUpdater;
 
 public class ActiveThreadCountPublisher implements Publisher<PCmdActiveThreadCountRes> {
 
+    @SuppressWarnings("rawtypes")
+    private static final AtomicReferenceFieldUpdater<ActiveThreadCountPublisher, ServerCallStreamObserver> STREAM_OBSERVER
+            = AtomicReferenceFieldUpdater.newUpdater(ActiveThreadCountPublisher.class, ServerCallStreamObserver.class, "streamObserver");
+
     private final FluxSink<PCmdActiveThreadCountRes> sink;
-    private ServerCallStreamObserver<Empty> streamObserver;
+    // set by the gRPC thread of the agent stream, read by the thread disposing the sink
+    private volatile ServerCallStreamObserver<Empty> streamObserver;
 
     public ActiveThreadCountPublisher(FluxSink<PCmdActiveThreadCountRes> sink) {
         this.sink = Objects.requireNonNull(sink, "sink");
@@ -46,13 +52,17 @@ public class ActiveThreadCountPublisher implements Publisher<PCmdActiveThreadCou
         this.sink.complete();
     }
 
-    public void setStreamObserver(ServerCallStreamObserver<Empty> streamObserver) {
-        this.streamObserver = streamObserver;
+    /**
+     * @return false if another stream observer was already set, which is kept
+     */
+    public boolean setStreamObserver(ServerCallStreamObserver<Empty> streamObserver) {
+        return STREAM_OBSERVER.compareAndSet(this, null, streamObserver);
     }
 
     public void closeStream() {
-        if (this.streamObserver != null && this.streamObserver.isReady()) {
-            this.streamObserver.onCompleted();
+        final ServerCallStreamObserver<Empty> observer = this.streamObserver;
+        if (observer != null && observer.isReady()) {
+            observer.onCompleted();
         }
     }
 }

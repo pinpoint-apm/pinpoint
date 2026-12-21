@@ -33,10 +33,10 @@ public class SimpleSinkRepository<T> implements SinkRepository<T> {
     }
 
     @Override
-    public long put(T sink) {
+    public SinkHandle put(T sink) {
         long id = idCounter.incrementAndGet();
         this.map.put(id, sink);
-        return id;
+        return new SimpleSinkHandle(id);
     }
 
     @Override
@@ -44,8 +44,7 @@ public class SimpleSinkRepository<T> implements SinkRepository<T> {
         return this.map.get(id);
     }
 
-    @Override
-    public void invalidate(long id) {
+    protected void invalidate(long id) {
         this.map.remove(id);
     }
 
@@ -54,6 +53,29 @@ public class SimpleSinkRepository<T> implements SinkRepository<T> {
         T t = this.map.get(id);
         if (t instanceof Publisher<?> publisher) {
             publisher.error(th);
+        }
+    }
+
+    private class SimpleSinkHandle implements SinkHandle {
+        private final long id;
+
+        private SimpleSinkHandle(long id) {
+            this.id = id;
+        }
+
+        @Override
+        public long id() {
+            return id;
+        }
+
+        @Override
+        public void dispose() {
+            invalidate(id);
+        }
+
+        @Override
+        public String toString() {
+            return "SinkHandle{id=" + id + '}';
         }
     }
 }

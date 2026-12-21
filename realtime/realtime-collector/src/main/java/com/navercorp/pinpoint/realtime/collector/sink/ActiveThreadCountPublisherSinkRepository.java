@@ -24,7 +24,7 @@ public class ActiveThreadCountPublisherSinkRepository extends SimpleSinkReposito
     }
 
     @Override
-    public void invalidate(long id) {
+    protected void invalidate(long id) {
         ActiveThreadCountPublisher publisher = this.map.remove(id);
         if (publisher != null) {
             publisher.closeStream();

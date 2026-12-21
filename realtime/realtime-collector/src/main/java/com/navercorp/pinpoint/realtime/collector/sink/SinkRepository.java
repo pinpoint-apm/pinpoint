@@ -20,11 +20,9 @@ package com.navercorp.pinpoint.realtime.collector.sink;
  */
 public interface SinkRepository<S> {
 
-    long put(S sink);
+    SinkHandle put(S sink);
 
     S get(long id);
-
-    void invalidate(long id);
 
     void error(long id, Throwable th);
 }

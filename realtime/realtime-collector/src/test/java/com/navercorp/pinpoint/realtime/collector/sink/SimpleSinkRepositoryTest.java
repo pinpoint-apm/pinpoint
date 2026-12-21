@@ -16,9 +16,15 @@
 package com.navercorp.pinpoint.realtime.collector.sink;
 
 import org.junit.jupiter.api.Test;
+import reactor.core.Disposable;
 import reactor.core.publisher.FluxSink;
+import reactor.core.publisher.Mono;
+import reactor.core.publisher.MonoSink;
 
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * @author youngjin.kim2
@@ -31,6 +37,62 @@ public class SimpleSinkRepositoryTest {
         SinkRepository<FluxSink<Integer>> sinkRepository = new SimpleSinkRepository<>(idCounter);
         int numProcessor = Runtime.getRuntime().availableProcessors();
         SinkRepositoryTest.test(sinkRepository, numProcessor, 10000);
+    }
+
+    @Test
+    public void disposeHandle() {
+        SinkRepository<String> first = new SimpleSinkRepository<>(new AtomicLong(0));
+        SinkRepository<String> second = new SimpleSinkRepository<>(new AtomicLong(0));
+
+        SinkHandle firstHandle = first.put("first");
+        SinkHandle secondHandle = second.put("second");
+        assertThat(firstHandle.id()).isEqualTo(secondHandle.id());
+
+        firstHandle.dispose();
+
+        assertThat(first.get(firstHandle.id())).isNull();
+        assertThat(second.get(secondHandle.id())).isEqualTo("second");
+    }
+
+    @Test
+    public void disposeOnSuccess() {
+        SinkRepository<MonoSink<String>> repository = new SimpleSinkRepository<>(new AtomicLong(0));
+        AtomicReference<SinkHandle> handleRef = new AtomicReference<>();
+        Mono<String> mono = Mono.create(sink -> {
+            SinkHandle handle = repository.put(sink);
+            sink.onDispose(handle::dispose);
+            handleRef.set(handle);
+        });
+        AtomicReference<String> result = new AtomicReference<>();
+        mono.subscribe(result::set);
+
+        long id = handleRef.get().id();
+        MonoSink<String> sink = repository.get(id);
+        assertThat(sink).isNotNull();
+
+        sink.success("response");
+
+        assertThat(result.get()).isEqualTo("response");
+        assertThat(repository.get(id)).isNull();
+    }
+
+    @Test
+    public void disposeOnCancel() {
+        SinkRepository<MonoSink<String>> repository = new SimpleSinkRepository<>(new AtomicLong(0));
+        AtomicReference<SinkHandle> handleRef = new AtomicReference<>();
+        Mono<String> mono = Mono.create(sink -> {
+            SinkHandle handle = repository.put(sink);
+            sink.onDispose(handle::dispose);
+            handleRef.set(handle);
+        });
+        Disposable subscription = mono.subscribe();
+
+        long id = handleRef.get().id();
+        assertThat(repository.get(id)).isNotNull();
+
+        subscription.dispose();
+
+        assertThat(repository.get(id)).isNull();
     }
 
 }
