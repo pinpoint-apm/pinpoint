@@ -166,4 +166,102 @@ describe('applyHiddenMemberCounts', () => {
 
     expect(cy.data('a').data.imgArr).toEqual(['a']);
   });
+
+  describe('picture on the node', () => {
+    // 인라인 스타일을 읽으려면 스타일이 켜져 있어야 한다.
+    const createStyledCy = () =>
+      cytoscape({
+        headless: true,
+        styleEnabled: true,
+        elements: [
+          { data: { id: 'group' } },
+          { data: { id: 'a' } },
+          { data: { id: 'a~group', source: 'a', target: 'group' } },
+        ],
+      });
+    const setGroupData = (cy: cytoscape.Core, group: Record<string, unknown>) =>
+      cy.data({ group: { data: { id: 'group', label: 'B', ...group } } });
+    const imageOf = (cy: cytoscape.Core) =>
+      decodeURIComponent(String(cy.getElementById('group').style('background-image')));
+
+    it('puts the picture of the new data on the node even when the count stays the same', () => {
+      const cy = createStyledCy();
+      setGroupData(cy, {
+        subNodesCount: 3,
+        memberIds: ['b1', 'b2', 'b3'],
+        imgArr: ['old'],
+      });
+      applyHiddenMemberCounts(cy, [], renderNode);
+
+      // 실시간 갱신: 같은 개수지만 상태가 바뀐 그림이 왔다.
+      setGroupData(cy, {
+        subNodesCount: 3,
+        memberIds: ['b1', 'b2', 'b3'],
+        imgArr: ['new'],
+      });
+      applyHiddenMemberCounts(cy, [], renderNode);
+
+      expect(imageOf(cy)).toContain('new');
+    });
+
+    it('drops the redrawn picture when new data makes the visible count match again', () => {
+      const cy = createStyledCy();
+      setGroupData(cy, {
+        subNodesCount: 3,
+        memberIds: ['b1', 'b2', 'b3'],
+        imgArr: ['three'],
+      });
+      applyHiddenMemberCounts(cy, ['b1'], renderNode);
+      expect(imageOf(cy)).toContain('count:2');
+
+      // b1이 빠지고 b4가 들어왔다. 보이는 것은 3개로 데이터와 같다.
+      setGroupData(cy, {
+        subNodesCount: 3,
+        memberIds: ['b2', 'b3', 'b4'],
+        imgArr: ['fresh-three'],
+      });
+      applyHiddenMemberCounts(cy, ['b1'], renderNode);
+
+      expect(imageOf(cy)).toContain('fresh-three');
+    });
+
+    it('uses the highlighted picture for the highlighted node', () => {
+      const cy = createStyledCy();
+      setGroupData(cy, {
+        subNodesCount: 3,
+        memberIds: ['b1', 'b2', 'b3'],
+        imgArr: ['plain'],
+        imgArrHighlight: ['highlight'],
+      });
+
+      applyHiddenMemberCounts(cy, [], renderNode, 'group');
+
+      expect(imageOf(cy)).toContain('highlight');
+    });
+
+    it('uses the highlighted picture for the ends of a highlighted link', () => {
+      const cy = createStyledCy();
+      setGroupData(cy, {
+        subNodesCount: 3,
+        memberIds: ['b1', 'b2', 'b3'],
+        imgArr: ['plain'],
+        imgArrHighlight: ['highlight'],
+      });
+
+      applyHiddenMemberCounts(cy, [], renderNode, 'a~group');
+
+      expect(imageOf(cy)).toContain('highlight');
+    });
+
+    it('refreshes a group node that has no member list', () => {
+      const cy = createStyledCy();
+      setGroupData(cy, { subNodesCount: 3, imgArr: ['old'] });
+      applyHiddenMemberCounts(cy, [], renderNode);
+
+      setGroupData(cy, { subNodesCount: 4, imgArr: ['new'] });
+      applyHiddenMemberCounts(cy, [], renderNode);
+
+      expect(imageOf(cy)).toContain('new');
+    });
+  });
 });

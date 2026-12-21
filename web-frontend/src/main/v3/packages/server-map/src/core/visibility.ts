@@ -47,12 +47,15 @@ export const applyHiddenElements = (cy: cytoscape.Core, hiddenIds: string[] = []
 };
 
 /**
- * 묶음 노드(service group, `memberIds`와 `subNodesCount`를 가진 노드)의 개수에서 숨긴 자식을 빼고 그
- * 노드의 그림만 다시 그린다. 개수는 그림(SVG) 안에 있어 데이터로 다시 넘기면 배치가 다시 돌아 보던 자리를
+ * service group 노드(`subNodesCount`를 가진 노드)의 그림을 지금 데이터로 다시 입힌다. 숨긴 자식이 있으면
+ * 개수에서 빼고 그린다. 개수는 그림(SVG) 안에 있어 데이터로 다시 넘기면 배치가 다시 돌아 보던 자리를
  * 잃는다 — 그래서 여기서 그림만 바꾼다.
  *
- * 그림은 `cy.data`에 둔 `imgArr`/`imgArrHighlight`이고, 묶음 노드는 인라인 스타일로 입혀진다
- * (`ServerMap`의 `resetNodeImages`). 하이라이트된 노드는 하이라이트 그림으로 입힌다.
+ * 그림은 `cy.data`에 둔 `imgArr`/`imgArrHighlight`이고, group 노드는 인라인 스타일로 입혀진다
+ * (`ServerMap`의 `resetNodeImages`). 인라인 스타일은 스타일시트보다 우선하므로, 데이터가 와서 `cy.data`가
+ * 바뀌어도 누군가 다시 입히기 전까지는 옛 그림(개수·상태)이 남는다. 그래서 개수가 그대로여도 매번 입힌다.
+ *
+ * 하이라이트된 노드(하이라이트된 링크라면 그 양 끝)는 하이라이트 그림으로 입힌다.
  */
 export const applyHiddenMemberCounts = (
   cy: cytoscape.Core,
@@ -61,22 +64,40 @@ export const applyHiddenMemberCounts = (
   highlightedId?: string,
 ) => {
   const ids = new Set(hiddenIds);
+  const highlightedNodeIds = new Set<string>();
+  if (highlightedId) {
+    const highlighted = cy.getElementById(highlightedId);
+    (highlighted.isEdge() ? highlighted.connectedNodes() : highlighted).forEach((node) => {
+      highlightedNodeIds.add(node.id());
+    });
+  }
+
   cy.nodes().forEach((node) => {
     const entry = cy.data(node.id());
     const data = entry?.data as
-      (Node & { imgArr?: string[]; visibleSubNodesCount?: number }) | undefined;
-    if (!data || data.subNodesCount === undefined || !Array.isArray(data.memberIds)) {
+      | (Node & { imgArr?: string[]; imgArrHighlight?: string[]; visibleSubNodesCount?: number })
+      | undefined;
+    if (!data || data.subNodesCount === undefined) {
       return;
     }
-    const count = data.memberIds.filter((id) => !ids.has(id)).length;
-    if (count === (data.visibleSubNodesCount ?? data.subNodesCount)) {
-      return;
+    const count = Array.isArray(data.memberIds)
+      ? data.memberIds.filter((id) => !ids.has(id)).length
+      : data.subNodesCount;
+    // 지금 그림에 그려진 개수. 다시 그린 적이 없으면 데이터의 개수다.
+    if (count !== (data.visibleSubNodesCount ?? data.subNodesCount)) {
+      const shown = { ...data, subNodesCount: count };
+      const withImage = (svg: string) => (data.imgPath ? [data.imgPath, svg] : [svg]);
+      entry.data = {
+        ...data,
+        imgArr: withImage(getNodeSVGString(shown, renderNode)),
+        imgArrHighlight: withImage(getNodeSVGString(shown, renderNode, true)),
+        visibleSubNodesCount: count,
+      };
     }
-    const shown = { ...data, subNodesCount: count };
-    const withImage = (svg: string) => (data.imgPath ? [data.imgPath, svg] : [svg]);
-    const imgArr = withImage(getNodeSVGString(shown, renderNode));
-    const imgArrHighlight = withImage(getNodeSVGString(shown, renderNode, true));
-    entry.data = { ...data, imgArr, imgArrHighlight, visibleSubNodesCount: count };
-    node.style('background-image', node.id() === highlightedId ? imgArrHighlight : imgArr);
+    const { imgArr, imgArrHighlight } = entry.data;
+    const image = highlightedNodeIds.has(node.id()) ? (imgArrHighlight ?? imgArr) : imgArr;
+    if (image) {
+      node.style('background-image', image);
+    }
   });
 };
