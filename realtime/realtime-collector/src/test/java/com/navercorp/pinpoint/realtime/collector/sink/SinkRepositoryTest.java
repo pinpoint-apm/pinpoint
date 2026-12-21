@@ -45,11 +45,11 @@ public class SinkRepositoryTest {
 
     static void test(SinkRepository<FluxSink<Integer>> sinkRepository) {
         Flux<Integer> flux = Flux.create(sink -> {
-            long sinkId = sinkRepository.put(sink);
+            SinkHandle handle = sinkRepository.put(sink);
             Mono.delay(Duration.ofMillis(1))
                     .publishOn(Schedulers.boundedElastic())
-                    .subscribe(t -> provide(sinkRepository, sinkId));
-            sink.onDispose(() -> sinkRepository.invalidate(sinkId));
+                    .subscribe(t -> provide(sinkRepository, handle.id()));
+            sink.onDispose(handle::dispose);
         });
         List<Integer> result = flux.collectList().block();
         assertThat(result).hasSameElementsAs(List.of(0, 1, 2, 3, 4));

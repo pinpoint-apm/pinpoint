@@ -23,6 +23,7 @@ import com.navercorp.pinpoint.realtime.collector.receiver.grpc.GrpcAgentConnecti
 import com.navercorp.pinpoint.realtime.collector.receiver.grpc.GrpcAgentConnectionRepository;
 import com.navercorp.pinpoint.realtime.collector.service.EchoService;
 import com.navercorp.pinpoint.realtime.collector.sink.EchoPublisher;
+import com.navercorp.pinpoint.realtime.collector.sink.SinkHandle;
 import com.navercorp.pinpoint.realtime.collector.sink.SinkRepository;
 import com.navercorp.pinpoint.realtime.dto.CommandType;
 import com.navercorp.pinpoint.realtime.dto.Echo;
@@ -54,15 +55,15 @@ class GrpcEchoService implements EchoService {
                 sink.error(new IgnoreDemandException("Connection not found"));
                 return;
             }
-            if (!conn.getSupportCommandList().contains(CommandType.ECHO)) {
+            if (!conn.isSupported(CommandType.ECHO)) {
                 sink.error(new RuntimeException("Command not supported"));
                 return;
             }
 
-            final long sinkId = this.sinkRepository.put(new EchoPublisher(sink));
-            sink.onDispose(() -> this.sinkRepository.invalidate(sinkId));
+            final SinkHandle handle = this.sinkRepository.put(new EchoPublisher(sink));
+            sink.onDispose(handle::dispose);
             conn.request(PCmdRequest.newBuilder()
-                    .setRequestId(Long.valueOf(sinkId).intValue())
+                    .setRequestId((int) handle.id())
                     .setCommandEcho(PCmdEcho.newBuilder()
                             .setMessage(echo.getMessage()))
                     .build());

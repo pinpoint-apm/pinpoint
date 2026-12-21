@@ -38,10 +38,10 @@ public class SimpleSinkRepository<T> implements SinkRepository<T> {
     }
 
     @Override
-    public long put(T sink) {
+    public SinkHandle put(T sink) {
         long id = idCounter.incrementAndGet();
         this.map.put(id, sink);
-        return id;
+        return new SimpleSinkHandle(id);
     }
 
     @Override
@@ -50,8 +50,7 @@ public class SimpleSinkRepository<T> implements SinkRepository<T> {
     }
 
     // closes the removed sink if it is AutoCloseable
-    @Override
-    public void invalidate(long id) {
+    private void invalidate(long id) {
         final T sink = this.map.remove(id);
         if (sink instanceof AutoCloseable closeable) {
             try {
@@ -67,6 +66,29 @@ public class SimpleSinkRepository<T> implements SinkRepository<T> {
         T t = this.map.get(id);
         if (t instanceof Publisher<?> publisher) {
             publisher.error(th);
+        }
+    }
+
+    private class SimpleSinkHandle implements SinkHandle {
+        private final long id;
+
+        private SimpleSinkHandle(long id) {
+            this.id = id;
+        }
+
+        @Override
+        public long id() {
+            return id;
+        }
+
+        @Override
+        public void dispose() {
+            invalidate(id);
+        }
+
+        @Override
+        public String toString() {
+            return "SinkHandle{id=" + id + '}';
         }
     }
 }

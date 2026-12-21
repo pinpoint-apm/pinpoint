@@ -25,7 +25,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * @author youngjin.kim2
  */
-public class SupportedCommandUtilsTest {
+public class SupportedCommandsTest {
 
     private static final List<CommandType> TYPES = List.of(
             CommandType.ECHO,
@@ -40,8 +40,23 @@ public class SupportedCommandUtilsTest {
 
     @Test
     public void testConverting() {
-        List<CommandType> result = SupportedCommandUtils.newSupportCommandList(CODES);
-        assertThat(result).hasSameElementsAs(TYPES);
+        SupportedCommands result = SupportedCommands.of(CODES);
+        for (CommandType type : CommandType.values()) {
+            assertThat(result.isSupported(type)).isEqualTo(TYPES.contains(type));
+        }
+    }
+
+    @Test
+    public void testUnknownCode() {
+        SupportedCommands result = SupportedCommands.of(List.of(-1, (int) CommandType.ECHO.getCode()));
+        assertThat(result.isSupported(CommandType.ECHO)).isTrue();
+        assertThat(result.isSupported(CommandType.ACTIVE_THREAD_COUNT)).isFalse();
+    }
+
+    @Test
+    public void testEmpty() {
+        assertThat(SupportedCommands.of(null).isSupported(CommandType.ECHO)).isFalse();
+        assertThat(SupportedCommands.of(List.of()).isSupported(CommandType.ECHO)).isFalse();
     }
 
 }
