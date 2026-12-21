@@ -26,6 +26,7 @@ import com.navercorp.pinpoint.realtime.collector.receiver.grpc.GrpcAgentConnecti
 import com.navercorp.pinpoint.realtime.collector.receiver.grpc.GrpcAgentConnectionRepository;
 import com.navercorp.pinpoint.realtime.collector.service.ActiveThreadCountService;
 import com.navercorp.pinpoint.realtime.collector.sink.ActiveThreadCountPublisher;
+import com.navercorp.pinpoint.realtime.collector.sink.SinkHandle;
 import com.navercorp.pinpoint.realtime.collector.sink.SinkRepository;
 import com.navercorp.pinpoint.realtime.dto.ATCDemand;
 import com.navercorp.pinpoint.realtime.dto.ATCSupply;
@@ -81,17 +82,15 @@ class GrpcActiveThreadCountService implements ActiveThreadCountService {
                         sink.error(new IgnoreDemandException("Connection not found"));
                         return;
                     }
-                    if (!conn.getSupportCommandList().contains(CommandType.ACTIVE_THREAD_COUNT)) {
+                    if (!conn.isSupported(CommandType.ACTIVE_THREAD_COUNT)) {
                         sink.error(new RuntimeException("Command not supported"));
                         return;
                     }
 
-                    final long sinkId = this.sinkRepository.put(new ActiveThreadCountPublisher(sink));
-                    sink.onDispose(() -> {
-                        this.sinkRepository.invalidate(sinkId);
-                    });
+                    final SinkHandle handle = this.sinkRepository.put(new ActiveThreadCountPublisher(sink));
+                    sink.onDispose(handle::dispose);
                     conn.request(PCmdRequest.newBuilder()
-                            .setRequestId((int) sinkId)
+                            .setRequestId((int) handle.id())
                             .setCommandActiveThreadCount(PCmdActiveThreadCount.newBuilder())
                             .build());
                 })

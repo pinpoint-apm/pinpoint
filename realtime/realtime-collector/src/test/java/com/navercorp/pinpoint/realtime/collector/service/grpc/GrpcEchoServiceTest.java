@@ -24,6 +24,7 @@ import com.navercorp.pinpoint.realtime.collector.receiver.grpc.GrpcAgentConnecti
 import com.navercorp.pinpoint.realtime.collector.receiver.grpc.GrpcAgentConnectionRepository;
 import com.navercorp.pinpoint.realtime.collector.service.EchoService;
 import com.navercorp.pinpoint.realtime.collector.sink.EchoPublisher;
+import com.navercorp.pinpoint.realtime.collector.sink.SinkHandle;
 import com.navercorp.pinpoint.realtime.collector.sink.SinkRepository;
 import com.navercorp.pinpoint.realtime.dto.CommandType;
 import com.navercorp.pinpoint.realtime.dto.Echo;
@@ -32,7 +33,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -48,16 +48,18 @@ public class GrpcEchoServiceTest {
 
     private static final long SINK_ID = 0;
 
+    @Mock SinkHandle sinkHandle;
     @Mock SinkRepository<EchoPublisher> sinkRepository;
     @Mock GrpcAgentConnection connection;
     @Mock GrpcAgentConnectionRepository connectionRepository;
     @Test
     public void test() {
         AtomicReference<EchoPublisher> sinkRef = new AtomicReference<>();
+        doReturn(SINK_ID).when(sinkHandle).id();
 
         doAnswer(inv -> {
             sinkRef.set(inv.getArgument(0));
-            return SINK_ID;
+            return sinkHandle;
         }).when(sinkRepository).put(any());
 
         doAnswer(inv -> {
@@ -70,8 +72,8 @@ public class GrpcEchoServiceTest {
             return null;
         }).when(connection).request(any());
 
-        doReturn(List.of(CommandType.ECHO)).when(connection)
-                .getSupportCommandList();
+        doReturn(true).when(connection)
+                .isSupported(CommandType.ECHO);
 
         ClusterKey clusterKey = ClusterKey.parse("service-name:application-name:agent-id:1234");
         doReturn(connection).when(connectionRepository)

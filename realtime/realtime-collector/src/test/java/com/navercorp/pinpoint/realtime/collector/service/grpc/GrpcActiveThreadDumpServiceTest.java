@@ -26,6 +26,7 @@ import com.navercorp.pinpoint.realtime.collector.receiver.grpc.GrpcAgentConnecti
 import com.navercorp.pinpoint.realtime.collector.service.ActiveThreadDumpService;
 import com.navercorp.pinpoint.realtime.collector.sink.ActiveThreadDumpPublisher;
 import com.navercorp.pinpoint.realtime.collector.sink.ActiveThreadLightDumpPublisher;
+import com.navercorp.pinpoint.realtime.collector.sink.SinkHandle;
 import com.navercorp.pinpoint.realtime.collector.sink.SinkRepository;
 import com.navercorp.pinpoint.realtime.dto.ATDDemand;
 import com.navercorp.pinpoint.realtime.dto.ATDSupply;
@@ -35,7 +36,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -51,6 +51,7 @@ public class GrpcActiveThreadDumpServiceTest {
 
     private static final long SINK_ID = 0;
 
+    @Mock SinkHandle sinkHandle;
     @Mock SinkRepository<ActiveThreadDumpPublisher> detailSinkRepository;
     @Mock SinkRepository<ActiveThreadLightDumpPublisher> lightSinkRepository;
     @Mock GrpcAgentConnection connection;
@@ -58,10 +59,11 @@ public class GrpcActiveThreadDumpServiceTest {
     @Test
     public void testDetailDump() {
         AtomicReference<ActiveThreadDumpPublisher> sinkRef = new AtomicReference<>();
+        doReturn(SINK_ID).when(sinkHandle).id();
 
         doAnswer(inv -> {
             sinkRef.set(inv.getArgument(0));
-            return SINK_ID;
+            return sinkHandle;
         }).when(detailSinkRepository).put(any());
 
         doAnswer(inv -> {
@@ -74,8 +76,8 @@ public class GrpcActiveThreadDumpServiceTest {
             return null;
         }).when(connection).request(any());
 
-        doReturn(List.of(CommandType.ACTIVE_THREAD_DUMP)).when(connection)
-                .getSupportCommandList();
+        doReturn(true).when(connection)
+                .isSupported(CommandType.ACTIVE_THREAD_DUMP);
 
         doReturn(connection).when(connectionRepository)
                 .getConnection(ClusterKey.parse("service-name:application-name:agent-id:1234"));
@@ -104,10 +106,11 @@ public class GrpcActiveThreadDumpServiceTest {
     @Test
     public void testLightDump() {
         AtomicReference<ActiveThreadLightDumpPublisher> sinkRef = new AtomicReference<>();
+        doReturn(SINK_ID).when(sinkHandle).id();
 
         doAnswer(inv -> {
             sinkRef.set(inv.getArgument(0));
-            return SINK_ID;
+            return sinkHandle;
         }).when(lightSinkRepository).put(any());
 
         doAnswer(inv -> {
@@ -120,8 +123,8 @@ public class GrpcActiveThreadDumpServiceTest {
             return null;
         }).when(connection).request(any());
 
-        doReturn(List.of(CommandType.ACTIVE_THREAD_LIGHT_DUMP)).when(connection)
-                .getSupportCommandList();
+        doReturn(true).when(connection)
+                .isSupported(CommandType.ACTIVE_THREAD_LIGHT_DUMP);
 
         doReturn(connection).when(connectionRepository)
                 .getConnection(ClusterKey.parse("service-name:application-name:agent-id:1234"));
