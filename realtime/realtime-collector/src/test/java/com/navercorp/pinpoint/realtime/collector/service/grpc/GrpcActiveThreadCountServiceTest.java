@@ -24,6 +24,7 @@ import com.navercorp.pinpoint.realtime.collector.receiver.grpc.GrpcAgentConnecti
 import com.navercorp.pinpoint.realtime.collector.receiver.grpc.GrpcAgentConnectionRepository;
 import com.navercorp.pinpoint.realtime.collector.service.ActiveThreadCountService;
 import com.navercorp.pinpoint.realtime.collector.sink.ActiveThreadCountPublisher;
+import com.navercorp.pinpoint.realtime.collector.sink.SinkHandle;
 import com.navercorp.pinpoint.realtime.collector.sink.SinkRepository;
 import com.navercorp.pinpoint.realtime.dto.ATCDemand;
 import com.navercorp.pinpoint.realtime.dto.ATCSupply;
@@ -51,6 +52,7 @@ public class GrpcActiveThreadCountServiceTest {
 
     private static final long SINK_ID = 0;
 
+    @Mock SinkHandle sinkHandle;
     @Mock SinkRepository<ActiveThreadCountPublisher> sinkRepository;
     @Mock GrpcAgentConnection connection;
     @Mock GrpcAgentConnectionRepository connectionRepository;
@@ -58,10 +60,11 @@ public class GrpcActiveThreadCountServiceTest {
     public void test() {
         AtomicInteger seqCounter = new AtomicInteger(0);
         AtomicReference<ActiveThreadCountPublisher> sinkRef = new AtomicReference<>();
+        doReturn(SINK_ID).when(sinkHandle).id();
 
         doAnswer(inv -> {
             sinkRef.set(inv.getArgument(0));
-            return SINK_ID;
+            return sinkHandle;
         }).when(sinkRepository).put(any());
 
         doAnswer(inv -> {
@@ -77,8 +80,8 @@ public class GrpcActiveThreadCountServiceTest {
             return null;
         }).when(connection).request(any());
 
-        doReturn(List.of(CommandType.ACTIVE_THREAD_COUNT)).when(connection)
-                .getSupportCommandList();
+        doReturn(true).when(connection)
+                .isSupported(CommandType.ACTIVE_THREAD_COUNT);
 
         doReturn(connection).when(connectionRepository)
                 .getConnection(ClusterKey.parse("service-name:application-name:agent-id:1234"));

@@ -251,7 +251,6 @@ public class GrpcCommandService extends ProfilerCommandServiceGrpc.ProfilerComma
         long sinkId = response.getCommonResponse().getResponseId();
         final EchoPublisher publisher = this.echoSinkRepo.get(sinkId);
         emitMono(response, responseObserver, publisher);
-        this.echoSinkRepo.invalidate(sinkId);
     }
 
     @Override
@@ -259,7 +258,6 @@ public class GrpcCommandService extends ProfilerCommandServiceGrpc.ProfilerComma
         long sinkId = response.getCommonResponse().getResponseId();
         final ActiveThreadDumpPublisher publisher = this.activeThreadDumpSinkRepo.get(sinkId);
         emitMono(response, responseObserver, publisher);
-        this.activeThreadDumpSinkRepo.invalidate(sinkId);
     }
 
     @Override
@@ -267,7 +265,6 @@ public class GrpcCommandService extends ProfilerCommandServiceGrpc.ProfilerComma
         long sinkId = response.getCommonResponse().getResponseId();
         final ActiveThreadLightDumpPublisher publisher = this.activeThreadLightDumpSinkRepo.get(sinkId);
         emitMono(response, responseObserver, publisher);
-        this.activeThreadLightDumpSinkRepo.invalidate(sinkId);
     }
 
     @Override
