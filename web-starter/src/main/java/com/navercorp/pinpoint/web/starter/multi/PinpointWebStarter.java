@@ -20,7 +20,6 @@ import com.navercorp.pinpoint.common.server.util.ServerBootLogger;
 import com.navercorp.pinpoint.datasource.MainDataSourcePropertySource;
 import com.navercorp.pinpoint.exceptiontrace.web.ExceptionTraceWebConfig;
 import com.navercorp.pinpoint.inspector.web.InspectorWebConfig;
-import com.navercorp.pinpoint.log.web.LogWebModule;
 import com.navercorp.pinpoint.login.basic.PinpointBasicLoginConfig;
 import com.navercorp.pinpoint.metric.web.MetricWebConfig;
 import com.navercorp.pinpoint.otlp.web.OtlpMetricWebConfig;
@@ -64,7 +63,6 @@ public class PinpointWebStarter {
                     MetricWebConfig.class,
                     UriStatWebConfig.class,
                     InspectorWebConfig.class,
-                    LogWebModule.class,
                     ExceptionTraceWebConfig.class,
                     OtlpMetricWebConfig.class
             );
