@@ -1,0 +1,55 @@
+{
+  "schemaName": "heatmapStatLink",
+  "dimensionFieldSpecs": [
+    {
+      "name": "serviceName",
+      "dataType": "STRING",
+      "defaultNullValue": "DEFAULT"
+    },
+    {
+      "name": "applicationName",
+      "dataType": "STRING",
+      "maxLength": 4096
+    },
+    {
+      "name": "sortKey",
+      "dataType": "STRING",
+      "maxLength": 4352
+    },
+    {
+      "name": "destination",
+      "dataType": "STRING",
+      "maxLength": 4096
+    },
+    {
+      "name": "result",
+      "dataType": "STRING"
+    },
+    {
+      "name": "elapsedTime",
+      "dataType": "INT"
+    },
+    {
+      "name": "applicationServiceType",
+      "dataType": "INT"
+    },
+    {
+      "name": "destinationServiceType",
+      "dataType": "INT"
+    }
+  ],
+  "metricFieldSpecs": [
+    {
+      "name": "countValue",
+      "dataType": "INT"
+    }
+  ],
+  "dateTimeFieldSpecs": [
+    {
+      "name": "roundedEventTime",
+      "dataType": "TIMESTAMP",
+      "format": "1:MILLISECONDS:EPOCH",
+      "granularity": "1:MILLISECONDS"
+    }
+  ]
+}

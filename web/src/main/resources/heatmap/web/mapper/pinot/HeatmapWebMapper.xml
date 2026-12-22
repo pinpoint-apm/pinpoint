@@ -61,4 +61,92 @@
         LIMIT ${limit}
     </select>
 
+    <select id="selectHeatmapLink" parameterType="HeatmapLinkSearchKey" resultMap="HeatmapResultCellMap">
+        SELECT
+            result,
+            DATETIME_CONVERT(roundedEventTime, '1:MILLISECONDS:EPOCH', '1:MILLISECONDS:EPOCH','#{timePrecision.timeSize}:${timePrecision.timeUnit}') AS aggregatedTime,
+            CASE
+                WHEN elapsedTime > #{largestMultiple} THEN #{maxYAsix}
+                WHEN elapsedTime <![CDATA[ <= ]]> #{minYAsix} THEN #{minYAsix}
+                ELSE (ROUND(elapsedTime - #{minYAsix} + #{elapsedTimeInterval} - 1, #{elapsedTimeInterval}) + #{minYAsix})
+            END AS bucketElapsedTime,
+            SUM(countValue) AS count
+        FROM ${tableName}
+        WHERE
+            serviceName = #{serviceName}
+            AND applicationName = #{applicationName}
+            <if test="applicationServiceType != null">
+            AND applicationServiceType = #{applicationServiceType}
+            </if>
+            AND destination IN
+            <foreach collection="destinations" item="destination" open="(" separator="," close=")">
+                #{destination}
+            </foreach>
+            <if test="destinationServiceType != null">
+            AND destinationServiceType = #{destinationServiceType}
+            </if>
+            AND roundedEventTime BETWEEN #{range.from} AND #{range.to}
+        GROUP BY result, aggregatedTime, bucketElapsedTime
+        ORDER BY aggregatedTime ASC
+        LIMIT ${limit}
+    </select>
+
+    <select id="selectHeatmapLinkByTypeRange" parameterType="HeatmapLinkTypeRangeSearchKey" resultMap="HeatmapResultCellMap">
+        SELECT
+            result,
+            DATETIME_CONVERT(roundedEventTime, '1:MILLISECONDS:EPOCH', '1:MILLISECONDS:EPOCH','#{timePrecision.timeSize}:${timePrecision.timeUnit}') AS aggregatedTime,
+            CASE
+                WHEN elapsedTime > #{largestMultiple} THEN #{maxYAsix}
+                WHEN elapsedTime <![CDATA[ <= ]]> #{minYAsix} THEN #{minYAsix}
+                ELSE (ROUND(elapsedTime - #{minYAsix} + #{elapsedTimeInterval} - 1, #{elapsedTimeInterval}) + #{minYAsix})
+            END AS bucketElapsedTime,
+            SUM(countValue) AS count
+        FROM ${tableName}
+        WHERE
+            serviceName = #{serviceName}
+            AND applicationName = #{applicationName}
+            <if test="applicationServiceType != null">
+            AND applicationServiceType = #{applicationServiceType}
+            </if>
+            AND destination IN
+            <foreach collection="destinations" item="destination" open="(" separator="," close=")">
+                #{destination}
+            </foreach>
+            AND destinationServiceType BETWEEN #{minDestinationServiceType} AND #{maxDestinationServiceType}
+            AND roundedEventTime BETWEEN #{range.from} AND #{range.to}
+        GROUP BY result, aggregatedTime, bucketElapsedTime
+        ORDER BY aggregatedTime ASC
+        LIMIT ${limit}
+    </select>
+
+    <select id="selectHeatmapInLink" parameterType="HeatmapInLinkSearchKey" resultMap="HeatmapResultCellMap">
+        SELECT
+            result,
+            DATETIME_CONVERT(roundedEventTime, '1:MILLISECONDS:EPOCH', '1:MILLISECONDS:EPOCH','#{timePrecision.timeSize}:${timePrecision.timeUnit}') AS aggregatedTime,
+            CASE
+                WHEN elapsedTime > #{largestMultiple} THEN #{maxYAsix}
+                WHEN elapsedTime <![CDATA[ <= ]]> #{minYAsix} THEN #{minYAsix}
+                ELSE (ROUND(elapsedTime - #{minYAsix} + #{elapsedTimeInterval} - 1, #{elapsedTimeInterval}) + #{minYAsix})
+            END AS bucketElapsedTime,
+            SUM(countValue) AS count
+        FROM ${tableName}
+        WHERE
+            serviceName = #{serviceName}
+            AND applicationName = #{applicationName}
+            <if test="applicationServiceType != null">
+            AND applicationServiceType = #{applicationServiceType}
+            </if>
+            <if test="callerServiceUid != null">
+            AND callerServiceUid = #{callerServiceUid}
+            </if>
+            AND callerApplicationName = #{callerApplicationName}
+            <if test="callerServiceType != null">
+            AND callerServiceType = #{callerServiceType}
+            </if>
+            AND roundedEventTime BETWEEN #{range.from} AND #{range.to}
+        GROUP BY result, aggregatedTime, bucketElapsedTime
+        ORDER BY aggregatedTime ASC
+        LIMIT ${limit}
+    </select>
+
 </mapper>

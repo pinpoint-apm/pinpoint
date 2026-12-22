@@ -19,9 +19,14 @@ package com.navercorp.pinpoint.collector.heatmap.config;
 import com.navercorp.pinpoint.collector.heatmap.counter.HeatmapCounter;
 import com.navercorp.pinpoint.collector.heatmap.dao.HeatmapDao;
 import com.navercorp.pinpoint.collector.heatmap.scheduler.HeatmapFlusher;
+import com.navercorp.pinpoint.collector.heatmap.service.LinkHeatmapService;
+import com.navercorp.pinpoint.collector.heatmap.vo.HeatmapInLinkKey;
+import com.navercorp.pinpoint.collector.heatmap.vo.HeatmapOutLinkKey;
 import com.navercorp.pinpoint.collector.heatmap.vo.HeatmapStatKey;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.TaskScheduler;
@@ -73,5 +78,70 @@ public class HeatmapSchedulerConfiguration {
             return heatmapDao::insertAgentStat;
         }
         return (key, count) -> CompletableFuture.completedFuture(null);
+    }
+
+    @Bean
+    @ConditionalOnProperty(name = "kafka.heatmap.link.enabled", havingValue = "true")
+    public HeatmapCounter<HeatmapOutLinkKey> heatmapOutLinkCounter() {
+        return new HeatmapCounter<>();
+    }
+
+    @Bean
+    @ConditionalOnExpression("${kafka.heatmap.link.enabled:false} or ${kafka.heatmap.in-link.enabled:false}")
+    public LinkHeatmapService linkHeatmapService(ObjectProvider<HeatmapCounter<HeatmapOutLinkKey>> heatmapOutLinkCounter,
+                                                 ObjectProvider<HeatmapCounter<HeatmapInLinkKey>> heatmapInLinkCounter,
+                                                 HeatmapProperties heatmapProperties) {
+        return new LinkHeatmapService(heatmapOutLinkCounter.getIfAvailable(), heatmapProperties.isUserLinkEnabled(),
+                heatmapInLinkCounter.getIfAvailable());
+    }
+
+    @Bean
+    @ConditionalOnProperty(name = "kafka.heatmap.link.enabled", havingValue = "true")
+    public TaskScheduler heatmapOutLinkScheduler() {
+        ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
+        scheduler.setPoolSize(1);
+        scheduler.setThreadNamePrefix("Pinpoint-HeatmapOutLink-Flusher-");
+        scheduler.setDaemon(true);
+        scheduler.setWaitForTasksToCompleteOnShutdown(true);
+        scheduler.setAwaitTerminationSeconds(10);
+        return scheduler;
+    }
+
+    @Bean
+    @ConditionalOnProperty(name = "kafka.heatmap.link.enabled", havingValue = "true")
+    public HeatmapFlusher<HeatmapOutLinkKey> heatmapOutLinkFlusher(HeatmapCounter<HeatmapOutLinkKey> heatmapOutLinkCounter,
+                                                             HeatmapDao heatmapDao,
+                                                             @Qualifier("heatmapOutLinkScheduler") TaskScheduler scheduler,
+                                                             HeatmapProperties heatmapProperties) {
+        return new HeatmapFlusher<>(heatmapOutLinkCounter, heatmapDao::insertOutLinkStat,
+                scheduler, heatmapProperties.getOutLinkAggregationInterval(), heatmapProperties.getFlushTimeout());
+    }
+
+    @Bean
+    @ConditionalOnProperty(name = "kafka.heatmap.in-link.enabled", havingValue = "true")
+    public HeatmapCounter<HeatmapInLinkKey> heatmapInLinkCounter() {
+        return new HeatmapCounter<>();
+    }
+
+    @Bean
+    @ConditionalOnProperty(name = "kafka.heatmap.in-link.enabled", havingValue = "true")
+    public TaskScheduler heatmapInLinkScheduler() {
+        ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
+        scheduler.setPoolSize(1);
+        scheduler.setThreadNamePrefix("Pinpoint-HeatmapInLink-Flusher-");
+        scheduler.setDaemon(true);
+        scheduler.setWaitForTasksToCompleteOnShutdown(true);
+        scheduler.setAwaitTerminationSeconds(10);
+        return scheduler;
+    }
+
+    @Bean
+    @ConditionalOnProperty(name = "kafka.heatmap.in-link.enabled", havingValue = "true")
+    public HeatmapFlusher<HeatmapInLinkKey> heatmapInLinkFlusher(HeatmapCounter<HeatmapInLinkKey> heatmapInLinkCounter,
+                                                             HeatmapDao heatmapDao,
+                                                             @Qualifier("heatmapInLinkScheduler") TaskScheduler scheduler,
+                                                             HeatmapProperties heatmapProperties) {
+        return new HeatmapFlusher<>(heatmapInLinkCounter, heatmapDao::insertInLinkStat,
+                scheduler, heatmapProperties.getInLinkAggregationInterval(), heatmapProperties.getFlushTimeout());
     }
 }

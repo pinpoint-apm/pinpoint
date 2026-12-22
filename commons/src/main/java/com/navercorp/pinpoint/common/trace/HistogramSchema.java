@@ -21,6 +21,10 @@ package com.navercorp.pinpoint.common.trace;
  * @author jaehong.kim
  */
 public interface HistogramSchema {
+    // the fast slot is split into this many elapsed time buckets of the heatmap.
+    // normal schema(1s) : 200ms, fast schema(100ms) : 20ms
+    int HEATMAP_BUCKET_PER_FAST_SLOT = 5;
+
     Schema getSchema();
 
     int getTypeCode();

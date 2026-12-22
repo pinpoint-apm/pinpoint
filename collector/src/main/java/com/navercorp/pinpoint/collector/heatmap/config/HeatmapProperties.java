@@ -16,6 +16,8 @@
 
 package com.navercorp.pinpoint.collector.heatmap.config;
 
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -26,6 +28,10 @@ import java.time.Duration;
  */
 @Component
 public class HeatmapProperties {
+
+    static final long MIN_LINK_AGGREGATION_INTERVAL_MILLIS = 1000;
+
+    private final Logger logger = LogManager.getLogger(this.getClass());
 
     @Value("${kafka.heatmap.app.enabled:true}")
     private boolean appEnabled;
@@ -47,6 +53,64 @@ public class HeatmapProperties {
     private boolean agentEnabled;
     @Value("${kafka.heatmap.agent.topic:heatmap-stat}")
     private String agentTopic;
+
+    @Value("${kafka.heatmap.link.enabled:false}")
+    private boolean outLinkEnabled;
+
+    @Value("${kafka.heatmap.link.topic:heatmap-stat-link}")
+    private String outLinkTopic;
+
+    @Value("${kafka.heatmap.link.aggregation.interval-ms:10000}")
+    private long outLinkAggregationIntervalMillis;
+
+    // USER -> application is stored as the out link of USER
+    @Value("${kafka.heatmap.link.user.enabled:true}")
+    private boolean userLinkEnabled;
+
+    @Value("${kafka.heatmap.in-link.enabled:false}")
+    private boolean inLinkEnabled;
+
+    @Value("${kafka.heatmap.in-link.topic:heatmap-stat-in-link}")
+    private String inLinkTopic;
+
+    @Value("${kafka.heatmap.in-link.aggregation.interval-ms:10000}")
+    private long inLinkAggregationIntervalMillis;
+
+    public boolean isOutLinkEnabled() {
+        return outLinkEnabled;
+    }
+
+    public String getOutLinkTopic() {
+        return outLinkTopic;
+    }
+
+    public Duration getOutLinkAggregationInterval() {
+        return linkAggregationInterval("kafka.heatmap.link.aggregation.interval-ms", outLinkAggregationIntervalMillis);
+    }
+
+    public boolean isUserLinkEnabled() {
+        return userLinkEnabled;
+    }
+
+    public boolean isInLinkEnabled() {
+        return inLinkEnabled;
+    }
+
+    public String getInLinkTopic() {
+        return inLinkTopic;
+    }
+
+    public Duration getInLinkAggregationInterval() {
+        return linkAggregationInterval("kafka.heatmap.in-link.aggregation.interval-ms", inLinkAggregationIntervalMillis);
+    }
+
+    private Duration linkAggregationInterval(String name, long intervalMillis) {
+        if (intervalMillis < MIN_LINK_AGGREGATION_INTERVAL_MILLIS) {
+            logger.warn("{}:{} is too small. use {}", name, intervalMillis, MIN_LINK_AGGREGATION_INTERVAL_MILLIS);
+            return Duration.ofMillis(MIN_LINK_AGGREGATION_INTERVAL_MILLIS);
+        }
+        return Duration.ofMillis(intervalMillis);
+    }
 
     public boolean isAppEnabled() {
         return appEnabled;

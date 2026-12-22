@@ -1,0 +1,78 @@
+{
+  "tableName": "heatmapStatInLink",
+  "tableType": "REALTIME",
+  "segmentsConfig": {
+    "timeColumnName": "roundedEventTime",
+    "timeType": "MILLISECONDS",
+    "schemaName": "heatmapStatInLink",
+    "replicasPerPartition": "3",
+    "retentionTimeUnit": "DAYS",
+    "retentionTimeValue": "7"
+  },
+  "tenants": {},
+  "tableIndexConfig": {
+    "sortedColumn": [
+      "sortKey"
+    ],
+    "invertedIndexColumns": [
+      "applicationName",
+      "callerApplicationName"
+    ],
+    "noDictionaryColumns": [
+      "countValue"
+    ],
+    "varLengthDictionaryColumns": [
+      "sortKey",
+      "applicationName",
+      "callerApplicationName"
+    ],
+    "loadMode": "MMAP",
+    "segmentPartitionConfig": {
+      "columnPartitionMap": {
+        "applicationName": {
+          "functionName": "Murmur",
+          "numPartitions": 1
+        }
+      }
+    },
+    "streamConfigs": {
+      "streamType": "kafka",
+      "stream.kafka.consumer.type": "lowlevel",
+      "stream.kafka.topic.name": "heatmap-stat-in-link",
+      "stream.kafka.decoder.class.name": "org.apache.pinot.plugin.stream.kafka.KafkaJSONMessageDecoder",
+      "stream.kafka.consumer.factory.class.name": "org.apache.pinot.plugin.stream.kafka20.KafkaConsumerFactory",
+      "stream.kafka.broker.list": "localhost:19092",
+      "realtime.segment.flush.threshold.rows": "0",
+      "realtime.segment.flush.threshold.time": "24h",
+      "realtime.segment.flush.threshold.segment.size": "64M",
+      "stream.kafka.consumer.prop.auto.offset.reset": "smallest"
+    }
+  },
+  "ingestionConfig": {
+    "transformConfigs": [
+      {
+        "columnName": "roundedEventTime",
+        "transformFunction": "DATETIME_CONVERT(eventTime, '1:MILLISECONDS:EPOCH', '1:MILLISECONDS:EPOCH', '10:SECONDS')"
+      },
+      {
+        "columnName": "sortKey",
+        "transformFunction": "concat(serviceName, applicationName, '#')"
+      }
+    ],
+    "aggregationConfigs": [
+      {
+        "columnName": "countValue",
+        "aggregationFunction": "SUM(count)"
+      }
+    ]
+  },
+  "metadata": {
+    "customConfigs": {}
+  },
+  "routing": {
+    "segmentPrunerTypes": [
+      "time",
+      "partition"
+    ]
+  }
+}

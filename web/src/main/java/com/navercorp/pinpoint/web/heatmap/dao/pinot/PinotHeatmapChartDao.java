@@ -18,8 +18,11 @@ package com.navercorp.pinpoint.web.heatmap.dao.pinot;
 
 import com.navercorp.pinpoint.web.heatmap.dao.HeatmapChartDao;
 import com.navercorp.pinpoint.web.heatmap.vo.HeatmapAgentSearchKey;
+import com.navercorp.pinpoint.web.heatmap.vo.HeatmapInLinkSearchKey;
+import com.navercorp.pinpoint.web.heatmap.vo.HeatmapLinkSearchKey;
 import com.navercorp.pinpoint.web.heatmap.vo.HeatmapCell;
 import com.navercorp.pinpoint.web.heatmap.vo.HeatmapResultCell;
+import com.navercorp.pinpoint.web.heatmap.vo.HeatmapLinkTypeRangeSearchKey;
 import com.navercorp.pinpoint.web.heatmap.vo.HeatmapSearchKey;
 import org.mybatis.spring.SqlSessionTemplate;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -53,5 +56,20 @@ public class PinotHeatmapChartDao implements HeatmapChartDao {
     @Override
     public List<HeatmapResultCell> getHeatmapDataFromAgentTable(HeatmapAgentSearchKey searchKey) {
         return syncTemplate.selectList(NAMESPACE + "selectHeatmapFromAgentTable", searchKey);
+    }
+
+    @Override
+    public List<HeatmapResultCell> getHeatmapLinkData(HeatmapLinkSearchKey searchKey) {
+        return syncTemplate.selectList(NAMESPACE + "selectHeatmapLink", searchKey);
+    }
+
+    @Override
+    public List<HeatmapResultCell> getHeatmapLinkDataByTypeRange(HeatmapLinkTypeRangeSearchKey searchKey) {
+        return syncTemplate.selectList(NAMESPACE + "selectHeatmapLinkByTypeRange", searchKey);
+    }
+
+    @Override
+    public List<HeatmapResultCell> getHeatmapInLinkData(HeatmapInLinkSearchKey searchKey) {
+        return syncTemplate.selectList(NAMESPACE + "selectHeatmapInLink", searchKey);
     }
 }
