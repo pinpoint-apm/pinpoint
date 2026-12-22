@@ -133,6 +133,22 @@ import static com.navercorp.pinpoint.common.trace.AnnotationKeyProperty.VIEW_IN_
  * <tr><td>320</td><td>hbase.client.params</td></tr>
  * <tr><td>321</td><td>hbase.table.name</td></tr>
  * <tr><td>330</td><td>memory.usage</td></tr>
+ * <tr><td>412</td><td>gen_ai.provider.name</td></tr>
+ * <tr><td>413</td><td>gen_ai.operation.name</td></tr>
+ * <tr><td>414</td><td>gen_ai.request.stream</td></tr>
+ * <tr><td>415</td><td>gen_ai.usage.cache_read.input_tokens</td></tr>
+ * <tr><td>416</td><td>gen_ai.usage.cache_write.input_tokens</td></tr>
+ * <tr><td>417</td><td>gen_ai.response.time_to_first_chunk</td></tr>
+ * <tr><td>418</td><td>gen_ai.client.operation.duration</td></tr>
+ * <tr><td>419</td><td>gen_ai.status</td></tr>
+ * <tr><td>420</td><td>error.type</td></tr>
+ * <tr><td>421</td><td>gen_ai.request.model</td></tr>
+ * <tr><td>422</td><td>gen_ai.response.model</td></tr>
+ * <tr><td>423</td><td>gen_ai.usage.input_tokens</td></tr>
+ * <tr><td>424</td><td>gen_ai.usage.output_tokens</td></tr>
+ * <tr><td>425</td><td>gen_ai.response.finish_reasons</td></tr>
+ * <tr><td>426</td><td>gen_ai.request.params</td></tr>
+ * <tr><td>427</td><td>gen_ai.response.id</td></tr>
  * <tr><td>923</td><td>marker.message</td></tr>
  * <tr><td>9000</td><td>gson.json.length</td></tr>
  * <tr><td>9001</td><td>jackson.json.length</td></tr>
@@ -285,4 +301,43 @@ public interface AnnotationKey {
     // namespace and a time value inside it would read as a token count. Source is the bare
     // ttft_ms key (Claude Code) — OTel semconv defines TTFT only as a metric, not a span attribute.
     AnnotationKey GEN_AI_TTFT = AnnotationKeyFactory.of(411, "gen_ai.ttft", VIEW_IN_RECORD_SET);
+
+    // OpenTelemetry GenAI semantic-convention attributes recorded by the LLM SDK plugins.
+    // Defined once here because a code and a name can be registered only once, while every provider records them.
+    // Provider-specific values stay in each plugin's type-provider.yml.
+    // A plugin records each LLM call on the span event that completes it: the request event of a synchronous call, or
+    // the event recorded when a stream or an asynchronous call ends. That event carries gen_ai.provider.name, recorded
+    // once per call, and the other values of the call but gen_ai.request.params, which stays on the request event, so
+    // the call can be read from that one event.
+    // Codes 412~427, after the OpenTelemetry keys; the plugin keys follow them.
+    AnnotationKey GEN_AI_PROVIDER_NAME = AnnotationKeyFactory.of(412, "gen_ai.provider.name", VIEW_IN_RECORD_SET);
+    AnnotationKey GEN_AI_OPERATION_NAME = AnnotationKeyFactory.of(413, "gen_ai.operation.name", VIEW_IN_RECORD_SET);
+    // The plugins record true, only for a stream: the semconv reads an unset value as not a stream. Hidden in the call
+    // tree, where gen_ai.request.params and the API of a plugin's stream completion event show it.
+    AnnotationKey GEN_AI_REQUEST_STREAM = AnnotationKeyFactory.of(414, "gen_ai.request.stream");
+    // Input tokens read from and written to the provider's prompt cache: both are parts of gen_ai.usage.input_tokens.
+    AnnotationKey GEN_AI_USAGE_CACHE_READ_INPUT_TOKENS = AnnotationKeyFactory.of(415, "gen_ai.usage.cache_read.input_tokens", VIEW_IN_RECORD_SET);
+    AnnotationKey GEN_AI_USAGE_CACHE_WRITE_INPUT_TOKENS = AnnotationKeyFactory.of(416, "gen_ai.usage.cache_write.input_tokens", VIEW_IN_RECORD_SET);
+    // Seconds (double), from the start of a stream to its first chunk.
+    AnnotationKey GEN_AI_RESPONSE_TIME_TO_FIRST_CHUNK = AnnotationKeyFactory.of(417, "gen_ai.response.time_to_first_chunk", VIEW_IN_RECORD_SET);
+    // Not a semconv span attribute but the value of the gen_ai.client.operation.duration metric: seconds (double), from
+    // the start of the call to the end of its response. Recorded on an event that ends a call after its request event
+    // (a stream, an asynchronous call); that event starts when the call ends. A synchronous call's event spans the call.
+    AnnotationKey GEN_AI_CLIENT_OPERATION_DURATION = AnnotationKeyFactory.of(418, "gen_ai.client.operation.duration", VIEW_IN_RECORD_SET);
+    // Not a semconv attribute: how the call ended, "completed", "error", or "closed" when a stream ended, or its caller
+    // closed it, before its finish reason came. Unset when the plugin does not see the end, e.g. of a stream it does
+    // not observe.
+    AnnotationKey GEN_AI_STATUS = AnnotationKeyFactory.of(419, "gen_ai.status", VIEW_IN_RECORD_SET);
+    // What failed the call: the class name of the exception. Hidden in the call tree, which shows the exception itself.
+    AnnotationKey ERROR_TYPE = AnnotationKeyFactory.of(420, "error.type");
+    AnnotationKey GEN_AI_REQUEST_MODEL = AnnotationKeyFactory.of(421, "gen_ai.request.model", VIEW_IN_RECORD_SET);
+    AnnotationKey GEN_AI_RESPONSE_MODEL = AnnotationKeyFactory.of(422, "gen_ai.response.model", VIEW_IN_RECORD_SET);
+    // All input tokens, cached ones included (the semconv meaning; Anthropic reports cache reads and writes apart).
+    AnnotationKey GEN_AI_USAGE_INPUT_TOKENS = AnnotationKeyFactory.of(423, "gen_ai.usage.input_tokens", VIEW_IN_RECORD_SET);
+    AnnotationKey GEN_AI_USAGE_OUTPUT_TOKENS = AnnotationKeyFactory.of(424, "gen_ai.usage.output_tokens", VIEW_IN_RECORD_SET);
+    // Comma-separated, one per choice: in the order of the choices, or for a stream in the order they finished.
+    AnnotationKey GEN_AI_RESPONSE_FINISH_REASONS = AnnotationKeyFactory.of(425, "gen_ai.response.finish_reasons", VIEW_IN_RECORD_SET);
+    // Not a semconv attribute: a summary of the request's generation parameters, e.g. "stream=false, max_tokens=1024".
+    AnnotationKey GEN_AI_REQUEST_PARAMS = AnnotationKeyFactory.of(426, "gen_ai.request.params", VIEW_IN_RECORD_SET);
+    AnnotationKey GEN_AI_RESPONSE_ID = AnnotationKeyFactory.of(427, "gen_ai.response.id");
 }

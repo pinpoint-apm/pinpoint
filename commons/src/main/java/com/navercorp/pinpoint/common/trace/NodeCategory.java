@@ -13,7 +13,9 @@ public enum NodeCategory {
 
     MESSAGE_BROKER((byte) 30),
 
-    CACHE((byte) 40);
+    CACHE((byte) 40),
+
+    LLM((byte) 60);
 
 //    ROUTER((byte) 50),
 

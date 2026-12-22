@@ -168,7 +168,10 @@ import static com.navercorp.pinpoint.common.trace.ServiceTypeProperty.TERMINAL;
  * <h3>Database Sandbox (2900 ~ 2999)</h3>
  *
  *
- * <h3>RESERVED (3000 ~ 4999)</h3>
+ * <h3>LLM (3000 ~ 3999)</h3>
+ *
+ *
+ * <h3>RESERVED (4000 ~ 4999)</h3>
  *
  *
  * <h3>Library (5000 ~ 7499)</h3>
