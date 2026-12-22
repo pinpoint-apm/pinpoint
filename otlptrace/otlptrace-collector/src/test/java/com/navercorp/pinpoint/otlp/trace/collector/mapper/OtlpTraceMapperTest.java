@@ -109,7 +109,8 @@ class OtlpTraceMapperTest {
                         new PulsarMessagingConsumerHandler(),
                         new RocketMQMessagingConsumerHandler(),
                         new ActiveMQMessagingConsumerHandler()), messagingTypeResolver),
-                new OtlpAttributeBoMapper(8192));
+                new OtlpAttributeBoMapper(8192),
+                256);
         OtlpTraceSpanEventMapper spanEventMapper = new OtlpTraceSpanEventMapper(
                 eventMapper,
                 new OtlpTraceLinkMapper(json, 8192),
@@ -119,7 +120,8 @@ class OtlpTraceMapperTest {
                 new OtlpEnvoyRecorder(),
                 exceptionInfoResolver,
                 new OtlpAttributeBoMapper(8192),
-                8192);
+                8192,
+                256);
         OtlpTraceSpanChunkMapper spanChunkMapper = new OtlpTraceSpanChunkMapper(spanEventMapper);
         return new OtlpTraceMapper(spanMapper, spanEventMapper, spanChunkMapper,
                 new OtlpAgentInfoMapper(), new OtlpExceptionMapper(2048, 256, 2048, new SimpleMeterRegistry()),

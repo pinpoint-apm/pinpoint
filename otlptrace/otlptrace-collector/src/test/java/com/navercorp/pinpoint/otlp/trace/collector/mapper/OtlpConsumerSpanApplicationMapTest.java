@@ -258,6 +258,7 @@ class OtlpConsumerSpanApplicationMapTest {
                         new PulsarMessagingConsumerHandler(),
                         new RocketMQMessagingConsumerHandler(),
                         new ActiveMQMessagingConsumerHandler()), messagingTypeResolver),
-                new OtlpAttributeBoMapper(8192));
+                new OtlpAttributeBoMapper(8192),
+                256);
     }
 }

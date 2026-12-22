@@ -64,6 +64,7 @@ public class OtlpTraceSpanEventMapper {
     private final OtlpExceptionInfoResolver exceptionInfoResolver;
     private final OtlpAttributeBoMapper attributeBoMapper;
     private final int sqlMaxBytes;
+    private final int scopeMaxBytes;
 
     public OtlpTraceSpanEventMapper(OtlpTraceEventMapper eventMapper,
                                     OtlpTraceLinkMapper linkMapper,
@@ -73,7 +74,8 @@ public class OtlpTraceSpanEventMapper {
                                     OtlpEnvoyRecorder envoyRecorder,
                                     OtlpExceptionInfoResolver exceptionInfoResolver,
                                     OtlpAttributeBoMapper attributeBoMapper,
-                                    @Value("${pinpoint.collector.otlptrace.sql.max-bytes:8192}") int sqlMaxBytes) {
+                                    @Value("${pinpoint.collector.otlptrace.sql.max-bytes:8192}") int sqlMaxBytes,
+                                    @Value("${pinpoint.collector.otlptrace.scope.max-bytes:256}") int scopeMaxBytes) {
         this.eventMapper = Objects.requireNonNull(eventMapper, "eventMapper");
         this.linkMapper = Objects.requireNonNull(linkMapper, "linkMapper");
         this.dbSystemTypeResolver = new OtlpDbSystemTypeResolver(
@@ -87,6 +89,10 @@ public class OtlpTraceSpanEventMapper {
             throw new IllegalArgumentException("sqlMaxBytes must be >= 0: " + sqlMaxBytes);
         }
         this.sqlMaxBytes = sqlMaxBytes;
+        if (scopeMaxBytes < 1) {
+            throw new IllegalArgumentException("scopeMaxBytes must be >= 1: " + scopeMaxBytes);
+        }
+        this.scopeMaxBytes = scopeMaxBytes;
     }
 
     List<SpanEventBo> map(long spanStartTimeNanos, Span span, InstrumentationScope scope) {
@@ -188,7 +194,7 @@ public class OtlpTraceSpanEventMapper {
         spanEventBo.addAnnotation(AnnotationBo.of(AnnotationKey.OPENTELEMETRY_PARENT_SPAN_ID.getCode(), OtlpTraceMapperUtils.getParentSpanId(span.getParentSpanId())));
         // instrumentation scope identity ("name@version") — omitted when the SDK left the
         // scope name unset, so scope-less spans stay annotation-free.
-        final String scopeValue = OtlpTraceMapperUtils.formatScope(scope);
+        final String scopeValue = OtlpTraceMapperUtils.formatScope(scope, scopeMaxBytes);
         if (scopeValue != null) {
             spanEventBo.addAnnotation(AnnotationBo.of(AnnotationKey.OPENTELEMETRY_SCOPE.getCode(), scopeValue));
         }
