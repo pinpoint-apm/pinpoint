@@ -21,6 +21,7 @@ import com.navercorp.pinpoint.collector.receiver.BindAddress;
 import com.navercorp.pinpoint.collector.receiver.grpc.flow.RateLimitClientStreamServerInterceptor;
 import com.navercorp.pinpoint.collector.receiver.grpc.service.DefaultServerRequestFactory;
 import com.navercorp.pinpoint.collector.receiver.grpc.service.ServerRequestFactory;
+import com.navercorp.pinpoint.collector.receiver.grpc.service.SpanEventLimit;
 import com.navercorp.pinpoint.collector.receiver.grpc.service.SpanService;
 import com.navercorp.pinpoint.collector.receiver.grpc.service.StreamCloseOnError;
 import com.navercorp.pinpoint.common.server.io.ServerRequest;
@@ -112,7 +113,7 @@ public class SpanServerTestMain {
         UidFetcher uidFetcher = mock(UidFetcher.class);
         when(uidFetcherStreamService.newUidFetcher()).thenReturn(uidFetcher);
 
-        SpanService spanService = new SpanService(handler1, handler2, uidFetcherStreamService, executor, serverRequestFactory, StreamCloseOnError.FALSE);
+        SpanService spanService = new SpanService(handler1, handler2, uidFetcherStreamService, executor, serverRequestFactory, StreamCloseOnError.FALSE, new SpanEventLimit(5001, 100000));
         return ServerInterceptors.intercept(spanService, rateLimit);
     }
 

@@ -22,6 +22,7 @@ import com.navercorp.pinpoint.collector.receiver.grpc.ServerInterceptorFactory;
 import com.navercorp.pinpoint.collector.receiver.grpc.flow.RateLimitClientStreamServerInterceptor;
 import com.navercorp.pinpoint.collector.receiver.grpc.monitor.Monitor;
 import com.navercorp.pinpoint.collector.receiver.grpc.service.ServerRequestFactory;
+import com.navercorp.pinpoint.collector.receiver.grpc.service.SpanEventLimit;
 import com.navercorp.pinpoint.collector.receiver.grpc.service.SpanService;
 import com.navercorp.pinpoint.collector.receiver.grpc.service.StreamCloseOnError;
 import com.navercorp.pinpoint.collector.receiver.grpc.service.UidGuardedHandler;
@@ -80,6 +81,17 @@ public class GrpcSpanReceiverConfiguration {
         }
     }
 
+    /**
+     * A span event sequence is 0 to {@code collector.spanEvent.sequence.limit}, so one span or span
+     * chunk holds at most one more event than that limit.
+     */
+    @Bean
+    public SpanEventLimit spanEventLimit(@Value("${collector.spanEvent.sequence.limit:5000}") int sequenceLimit,
+                                         @Value("${collector.receiver.grpc.span.batch.span-event-max:100000}") int maxPerBatch) {
+        final int maxPerSpan = Math.max(sequenceLimit, 0) + 1;
+        return new SpanEventLimit(maxPerSpan, Math.max(maxPerBatch, maxPerSpan));
+    }
+
     @Bean
     public ServerServiceDefinition spanServerServiceDefinition(SimpleHandler<PSpan> spanHandler,
                                                                SimpleHandler<PSpanChunk> spanCheckHandler,
@@ -89,9 +101,10 @@ public class GrpcSpanReceiverConfiguration {
                                                                @Qualifier("spanStreamExecutorInterceptor")
                                                                ServerInterceptor serverInterceptor,
                                                                ServerRequestFactory serverRequestFactory,
-                                                               StreamCloseOnError streamCloseOnError) {
+                                                               StreamCloseOnError streamCloseOnError,
+                                                               SpanEventLimit spanEventLimit) {
         BindableService spanService = new SpanService(new UidGuardedHandler<>(spanHandler), new UidGuardedHandler<>(spanCheckHandler),
-                uidFetcherStreamService, executor, serverRequestFactory, streamCloseOnError);
+                uidFetcherStreamService, executor, serverRequestFactory, streamCloseOnError, spanEventLimit);
         return ServerInterceptors.intercept(spanService, serverInterceptor);
     }
 
