@@ -17,6 +17,8 @@
 package com.navercorp.pinpoint.collector.heatmap.dao;
 
 import com.navercorp.pinpoint.collector.heatmap.vo.HeatmapAgentStat;
+import com.navercorp.pinpoint.collector.heatmap.vo.HeatmapInLinkKey;
+import com.navercorp.pinpoint.collector.heatmap.vo.HeatmapOutLinkKey;
 import com.navercorp.pinpoint.collector.heatmap.vo.HeatmapStat;
 import com.navercorp.pinpoint.collector.heatmap.vo.HeatmapStatKey;
 
@@ -33,4 +35,8 @@ public interface HeatmapDao {
     CompletableFuture<?> insertAgentStat(HeatmapAgentStat heatmapAgentStat);
 
     CompletableFuture<?> insertAgentStat(HeatmapStatKey key, long count);
+
+    CompletableFuture<?> insertOutLinkStat(HeatmapOutLinkKey key, long count);
+
+    CompletableFuture<?> insertInLinkStat(HeatmapInLinkKey key, long count);
 }

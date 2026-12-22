@@ -16,6 +16,7 @@
 
 package com.navercorp.pinpoint.web.heatmap.service;
 
+import com.navercorp.pinpoint.common.server.bo.Application;
 import com.navercorp.pinpoint.common.timeseries.window.TimeWindow;
 import com.navercorp.pinpoint.web.heatmap.vo.HeatMapData;
 
@@ -31,6 +32,11 @@ public class EmptyHeatmapService implements HeatmapChartService {
 
     @Override
     public HeatMapData getHeatmapDataFromAgentTable(String serviceName, String applicationName, String agentId, TimeWindow timeWindow, int minYAxis, int maxYAxis) {
+        throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public HeatMapData getHeatmapLinkData(Application from, Application to, TimeWindow timeWindow, int minYAxis, int maxYAxis) {
         throw new UnsupportedOperationException();
     }
 }

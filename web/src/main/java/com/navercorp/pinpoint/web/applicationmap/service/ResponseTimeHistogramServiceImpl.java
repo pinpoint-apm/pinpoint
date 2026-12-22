@@ -327,6 +327,6 @@ public class ResponseTimeHistogramServiceImpl implements ResponseTimeHistogramSe
         if (serverMapDataFilter == null) {
             return linkDataMap.getLinkData(new LinkKey(fromApplication, toApplication));
         }
-        return serverMapDataFilter.linkDataFiltering(linkDataMap, fromApplication, toApplication);
+        return serverMapDataFilter.findLinkData(linkDataMap, fromApplication, toApplication);
     }
 }

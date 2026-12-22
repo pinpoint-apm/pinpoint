@@ -19,6 +19,10 @@ package com.navercorp.pinpoint.collector.heatmap.dao.pinot;
 import com.navercorp.pinpoint.collector.heatmap.config.HeatmapProperties;
 import com.navercorp.pinpoint.collector.heatmap.dao.HeatmapDao;
 import com.navercorp.pinpoint.collector.heatmap.vo.HeatmapAgentStat;
+import com.navercorp.pinpoint.collector.heatmap.vo.HeatmapInLinkKey;
+import com.navercorp.pinpoint.collector.heatmap.vo.HeatmapInLinkRecord;
+import com.navercorp.pinpoint.collector.heatmap.vo.HeatmapOutLinkKey;
+import com.navercorp.pinpoint.collector.heatmap.vo.HeatmapOutLinkRecord;
 import com.navercorp.pinpoint.collector.heatmap.vo.HeatmapStat;
 import com.navercorp.pinpoint.collector.heatmap.vo.HeatmapStatKey;
 import com.navercorp.pinpoint.collector.heatmap.vo.HeatmapStatRecord;
@@ -42,6 +46,8 @@ public class PinotHeatmapDao implements HeatmapDao {
     private final TopicNameManager topicNameManager;
     private final int keyPartitionCount;
     private final String agentTopic;
+    private final String outLinkTopic;
+    private final String inLinkTopic;
 
     public PinotHeatmapDao(KafkaTemplate<String, HeatmapStat> kafkaHeatmapStatTemplate,
                            @Qualifier("kafkaHeatmapRecordTemplate") KafkaTemplate<String, Object> kafkaHeatmapRecordTemplate,
@@ -51,6 +57,8 @@ public class PinotHeatmapDao implements HeatmapDao {
         this.topicNameManager = new TopicNameManager(heatmapProperties.getHeatmapTopicPrefix(), heatmapProperties.getHeatMapTopicPaddingLength(), heatmapProperties.getHeatmapTopicCount());
         this.keyPartitionCount = heatmapProperties.getHeatmapKeyPartitionCount();
         this.agentTopic = Objects.requireNonNull(heatmapProperties.getAgentTopic(), "agentTopic");
+        this.outLinkTopic = Objects.requireNonNull(heatmapProperties.getOutLinkTopic(), "outLinkTopic");
+        this.inLinkTopic = Objects.requireNonNull(heatmapProperties.getInLinkTopic(), "inLinkTopic");
     }
 
     @Override
@@ -82,5 +90,17 @@ public class PinotHeatmapDao implements HeatmapDao {
     public CompletableFuture<?> insertAgentStat(HeatmapStatKey key, long count) {
         HeatmapAgentStat record = HeatmapAgentStat.of(key, count);
         return kafkaHeatmapRecordTemplate.send(agentTopic, record.getAgentId(), record);
+    }
+
+    @Override
+    public CompletableFuture<?> insertOutLinkStat(HeatmapOutLinkKey key, long count) {
+        HeatmapOutLinkRecord record = HeatmapOutLinkRecord.of(key, count);
+        return kafkaHeatmapRecordTemplate.send(outLinkTopic, record.applicationName(), record);
+    }
+
+    @Override
+    public CompletableFuture<?> insertInLinkStat(HeatmapInLinkKey key, long count) {
+        HeatmapInLinkRecord record = HeatmapInLinkRecord.of(key, count);
+        return kafkaHeatmapRecordTemplate.send(inLinkTopic, record.applicationName(), record);
     }
 }

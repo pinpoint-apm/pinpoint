@@ -16,6 +16,7 @@
 
 package com.navercorp.pinpoint.web.heatmap.service;
 
+import com.navercorp.pinpoint.common.server.bo.Application;
 import com.navercorp.pinpoint.common.timeseries.window.TimeWindow;
 import com.navercorp.pinpoint.web.heatmap.vo.HeatMapData;
 
@@ -28,4 +29,6 @@ public interface HeatmapChartService {
 
     // agentId null : application level aggregated from the agent table
     HeatMapData getHeatmapDataFromAgentTable(String serviceName, String applicationName, String agentId, TimeWindow timeWindow, int minYAxis, int maxYAxis);
+
+    HeatMapData getHeatmapLinkData(Application from, Application to, TimeWindow timeWindow, int minYAxis, int maxYAxis);
 }

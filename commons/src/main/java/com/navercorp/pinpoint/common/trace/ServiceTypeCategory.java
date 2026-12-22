@@ -54,6 +54,14 @@ public enum ServiceTypeCategory {
         this.histogramSchema = Objects.requireNonNull(histogramSchema, "histogramSchema");
     }
 
+    public int getMinCode() {
+        return minCode;
+    }
+
+    public int getMaxCode() {
+        return maxCode;
+    }
+
     public NodeCategory nodeCategory() {
         return nodeCategory;
     }

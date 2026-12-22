@@ -17,8 +17,11 @@
 package com.navercorp.pinpoint.web.heatmap.dao;
 
 import com.navercorp.pinpoint.web.heatmap.vo.HeatmapAgentSearchKey;
+import com.navercorp.pinpoint.web.heatmap.vo.HeatmapInLinkSearchKey;
+import com.navercorp.pinpoint.web.heatmap.vo.HeatmapLinkSearchKey;
 import com.navercorp.pinpoint.web.heatmap.vo.HeatmapCell;
 import com.navercorp.pinpoint.web.heatmap.vo.HeatmapResultCell;
+import com.navercorp.pinpoint.web.heatmap.vo.HeatmapLinkTypeRangeSearchKey;
 import com.navercorp.pinpoint.web.heatmap.vo.HeatmapSearchKey;
 
 import java.util.List;
@@ -30,4 +33,10 @@ public interface HeatmapChartDao {
     List<HeatmapCell> getHeatmapAppData(HeatmapSearchKey heatmapSearchKey);
 
     List<HeatmapResultCell> getHeatmapDataFromAgentTable(HeatmapAgentSearchKey searchKey);
+
+    List<HeatmapResultCell> getHeatmapLinkData(HeatmapLinkSearchKey searchKey);
+
+    List<HeatmapResultCell> getHeatmapLinkDataByTypeRange(HeatmapLinkTypeRangeSearchKey searchKey);
+
+    List<HeatmapResultCell> getHeatmapInLinkData(HeatmapInLinkSearchKey searchKey);
 }

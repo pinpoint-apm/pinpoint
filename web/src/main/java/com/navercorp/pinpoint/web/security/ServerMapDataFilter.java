@@ -38,10 +38,13 @@ public interface ServerMapDataFilter {
     // true if the link between the two applications must be rejected
     boolean filterLink(Application fromApplication, Application toApplication);
 
-    // the link data of the requested link as the server map shows it, or null if there is none
+    // only the stored link data of the requested link is left, empty if there is none
     // linkDataMap is the search result of one side of the link
-    LinkData linkDataFiltering(LinkDataMap linkDataMap, Application fromApplication, Application toApplication);
-    
+    LinkDataMap linkDataFiltering(LinkDataMap linkDataMap, Application fromApplication, Application toApplication);
+
+    // the link data of linkDataFiltering as the server map shows it, or null if there is none
+    LinkData findLinkData(LinkDataMap linkDataMap, Application fromApplication, Application toApplication);
+
     boolean filter(WebSocketSession webSocketSession, RequestMessage requestMessage);
     
     CloseStatus getCloseStatus(RequestMessage requestMessage);

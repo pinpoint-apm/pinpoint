@@ -23,12 +23,14 @@ import com.navercorp.pinpoint.collector.applicationmap.model.ApplicationMapModel
 import com.navercorp.pinpoint.collector.applicationmap.model.InLinkRow;
 import com.navercorp.pinpoint.collector.applicationmap.model.OutLinkRow;
 import com.navercorp.pinpoint.collector.applicationmap.model.ResponseTimeRow;
+import com.navercorp.pinpoint.common.profiler.logging.ThrottledLogger;
 import com.navercorp.pinpoint.common.server.bo.SpanBo;
 import com.navercorp.pinpoint.common.server.bo.SpanChunkBo;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.springframework.stereotype.Service;
 
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -39,30 +41,47 @@ import java.util.Objects;
 public class HbaseApplicationMapService implements ApplicationMapService {
 
     private final Logger logger = LogManager.getLogger(getClass());
+    private final ThrottledLogger tLogger = ThrottledLogger.getUncountedIntervalLogger(logger);
     private final HostApplicationMapDao hostApplicationMapDao;
 
     private final LinkService linkService;
 
     private final ApplicationMapBuilder applicationMapBuilder;
 
+    private final List<ApplicationMapModelListener> listeners;
+
     public HbaseApplicationMapService(HostApplicationMapDao hostApplicationMapDao,
                                       LinkService linkService,
-                                      ApplicationMapBuilder applicationMapBuilder) {
+                                      ApplicationMapBuilder applicationMapBuilder,
+                                      List<ApplicationMapModelListener> listeners) {
         this.hostApplicationMapDao = Objects.requireNonNull(hostApplicationMapDao, "hostApplicationMapDao");
         this.linkService = Objects.requireNonNull(linkService, "linkService");
         this.applicationMapBuilder = Objects.requireNonNull(applicationMapBuilder, "applicationMapBuilder");
+        this.listeners = List.copyOf(Objects.requireNonNull(listeners, "listeners"));
     }
 
     @Override
     public void insertSpanChunk(final SpanChunkBo spanChunkBo) {
         final ApplicationMapModel model = applicationMapBuilder.build(spanChunkBo);
         write(model);
+        notifyListeners(spanChunkBo.getSpanOwner().getServiceName(), model);
     }
 
     @Override
     public void insertSpan(final SpanBo spanBo) {
         final ApplicationMapModel model = applicationMapBuilder.build(spanBo);
         write(model);
+        notifyListeners(spanBo.getSpanOwner().getServiceName(), model);
+    }
+
+    private void notifyListeners(String serviceName, ApplicationMapModel model) {
+        for (ApplicationMapModelListener listener : listeners) {
+            try {
+                listener.onModel(serviceName, model);
+            } catch (Throwable e) {
+                tLogger.warn("Failed to handle MapModel. listener:{}", listener, e);
+            }
+        }
     }
 
     private void write(ApplicationMapModel model) {

@@ -23,6 +23,7 @@ import com.navercorp.pinpoint.collector.applicationmap.dao.MapApplicationRespons
 import com.navercorp.pinpoint.collector.applicationmap.dao.MapInLinkDao;
 import com.navercorp.pinpoint.collector.applicationmap.dao.MapOutLinkDao;
 import com.navercorp.pinpoint.collector.applicationmap.model.ApplicationMapBuilder;
+import com.navercorp.pinpoint.collector.applicationmap.service.ApplicationMapModelListener;
 import com.navercorp.pinpoint.collector.applicationmap.service.ApplicationMapService;
 import com.navercorp.pinpoint.collector.applicationmap.service.HbaseApplicationMapService;
 import com.navercorp.pinpoint.collector.applicationmap.service.LinkService;
@@ -32,6 +33,7 @@ import com.navercorp.pinpoint.collector.uid.service.ServiceLookupService;
 import com.navercorp.pinpoint.loader.service.ServiceTypeRegistryService;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
@@ -73,9 +75,10 @@ public class ApplicationMapModule {
     @Bean
     public ApplicationMapService applicationMapService(HostApplicationMapDao[] hostApplicationMapDaos,
                                                        LinkService linkService,
-                                                       ApplicationMapBuilder applicationMapBuilder) {
+                                                       ApplicationMapBuilder applicationMapBuilder,
+                                                       ObjectProvider<ApplicationMapModelListener> listeners) {
         HostApplicationMapDao hostApplicationMapDao = deleageHostApplicationMapDao(hostApplicationMapDaos);
-        return new HbaseApplicationMapService(hostApplicationMapDao, linkService, applicationMapBuilder);
+        return new HbaseApplicationMapService(hostApplicationMapDao, linkService, applicationMapBuilder, listeners.orderedStream().toList());
     }
 
     private HostApplicationMapDao deleageHostApplicationMapDao(HostApplicationMapDao[] hostApplicationMapDaos) {

@@ -16,14 +16,24 @@
 
 package com.navercorp.pinpoint.web.heatmap.service;
 
+import com.navercorp.pinpoint.applicationmap.link.LinkKey;
+import com.navercorp.pinpoint.common.server.bo.Application;
+import com.navercorp.pinpoint.common.server.uid.Service;
 import com.navercorp.pinpoint.common.timeseries.time.Range;
 import com.navercorp.pinpoint.common.timeseries.window.TimeWindow;
 import com.navercorp.pinpoint.common.timeseries.window.TimeWindowSlotCentricSampler;
+import com.navercorp.pinpoint.common.trace.ServiceType;
+import com.navercorp.pinpoint.common.trace.ServiceTypeFactory;
+import com.navercorp.pinpoint.common.trace.ServiceTypeProperty;
 import com.navercorp.pinpoint.web.heatmap.dao.HeatmapChartDao;
 import com.navercorp.pinpoint.web.heatmap.vo.ElapsedTimeBucketInfo;
 import com.navercorp.pinpoint.web.heatmap.vo.HeatMapData;
 import com.navercorp.pinpoint.web.heatmap.vo.HeatmapAgentSearchKey;
+import com.navercorp.pinpoint.web.heatmap.vo.HeatmapInLinkSearchKey;
+import com.navercorp.pinpoint.web.heatmap.vo.HeatmapLinkSearchKey;
 import com.navercorp.pinpoint.web.heatmap.vo.HeatmapResultCell;
+import com.navercorp.pinpoint.web.heatmap.vo.HeatmapStoredLink;
+import com.navercorp.pinpoint.web.heatmap.vo.HeatmapLinkTypeRangeSearchKey;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.junit.jupiter.api.BeforeEach;
@@ -38,10 +48,12 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -55,7 +67,13 @@ class HeatmapChartServiceImplTest {
     @Mock
     private HeatmapChartDao heatmapChartDao;
 
+    @Mock
+    private LinkHeatmapLinkResolver linkResolver;
+
     private HeatmapChartServiceImpl heatmapChartService;
+
+    private static final String LINK_TABLE_NAME = "heatmapStatLink";
+    private static final String IN_LINK_TABLE_NAME = "heatmapStatInLink";
 
     private static final String APPLICATION_TABLE_NAME = "heatmapStatApp";
     private static final String TABLE_NAME = "heatmapStat";
@@ -65,13 +83,274 @@ class HeatmapChartServiceImplTest {
 
     @BeforeEach
     public void setUp() {
-        heatmapChartService = new HeatmapChartServiceImpl(heatmapChartDao, APPLICATION_TABLE_NAME, TABLE_NAME);
+        heatmapChartService = newService(false);
+    }
+
+    private HeatmapChartServiceImpl newService(boolean inLinkEnabled) {
+        return new HeatmapChartServiceImpl(heatmapChartDao, linkResolver, APPLICATION_TABLE_NAME, TABLE_NAME,
+                LINK_TABLE_NAME, IN_LINK_TABLE_NAME, inLinkEnabled);
     }
 
     private TimeWindow newTimeWindow() {
         long from = 1788447600000L;
         long to = from + 600_000L;
         return new TimeWindow(Range.between(from, to), new TimeWindowSlotCentricSampler(10000L, 60));
+    }
+
+    @Test
+    public void getHeatmapLinkData_storedLinkIsQueriedWithItsDestinationsAndType() {
+        TimeWindow timeWindow = newTimeWindow();
+        long slot = timeWindow.refineTimestamp(1788447600000L);
+        Application from = new Application(APPLICATION_NAME, ServiceType.STAND_ALONE);
+        Application to = new Application("db1", ServiceType.UNKNOWN_DB);
+        int fromType = ServiceType.STAND_ALONE.getCode();
+        int dbType = ServiceType.UNKNOWN_DB.getCode();
+        List<LinkKey> unfilteredLinks = List.of(new LinkKey(from, to));
+        when(linkResolver.findUnfilteredLinks(from, to, timeWindow)).thenReturn(unfilteredLinks);
+        when(linkResolver.findStoredLinks(unfilteredLinks, timeWindow.getWindowRange()))
+                .thenReturn(List.of(new HeatmapStoredLink(SERVICE_NAME, APPLICATION_NAME, fromType, List.of("db1"), dbType)));
+
+        ArgumentCaptor<HeatmapLinkSearchKey> captor = ArgumentCaptor.forClass(HeatmapLinkSearchKey.class);
+        when(heatmapChartDao.getHeatmapLinkData(captor.capture()))
+                .thenReturn(List.of(
+                        new HeatmapResultCell(slot, 200, 3, "suc"),
+                        new HeatmapResultCell(slot, 200, 1, "fal")));
+
+        HeatMapData heatMapData = heatmapChartService.getHeatmapLinkData(from, to, timeWindow, 0, 10000);
+
+        HeatmapLinkSearchKey key = captor.getValue();
+        assertEquals(LINK_TABLE_NAME, key.getTableName());
+        assertEquals(SERVICE_NAME, key.getServiceName());
+        assertEquals(APPLICATION_NAME, key.getApplicationName());
+        assertEquals(fromType, key.getApplicationServiceType());
+        assertEquals(List.of("db1"), key.getDestinations());
+        assertEquals(dbType, key.getDestinationServiceType());
+        assertEquals(200, key.getElapsedTimeInterval());
+
+        assertEquals(3, heatMapData.getHeatmapSummary().totalSuccessCount());
+        assertEquals(1, heatMapData.getHeatmapSummary().totalFailCount());
+    }
+
+    @Test
+    public void getHeatmapLinkData_rpcDestinationIsQueriedByRpcRange() {
+        TimeWindow timeWindow = newTimeWindow();
+        Application from = new Application(APPLICATION_NAME, ServiceType.STAND_ALONE);
+        Application to = new Application("appB", ServiceType.STAND_ALONE);
+        when(linkResolver.findUnfilteredLinks(from, to, timeWindow)).thenReturn(List.of(new LinkKey(from, to)));
+        when(linkResolver.findStoredLinks(any(), any()))
+                .thenReturn(List.of(new HeatmapStoredLink(SERVICE_NAME, APPLICATION_NAME, ServiceType.STAND_ALONE.getCode(), List.of("b1:8080", "b2:8080"), null)));
+        when(linkResolver.isRpcDestination(any())).thenReturn(true);
+
+        ArgumentCaptor<HeatmapLinkTypeRangeSearchKey> captor = ArgumentCaptor.forClass(HeatmapLinkTypeRangeSearchKey.class);
+        when(heatmapChartDao.getHeatmapLinkDataByTypeRange(captor.capture())).thenReturn(List.of());
+
+        heatmapChartService.getHeatmapLinkData(from, to, timeWindow, 0, 10000);
+
+        HeatmapLinkTypeRangeSearchKey key = captor.getValue();
+        assertEquals(List.of("b1:8080", "b2:8080"), key.getDestinations());
+        assertEquals(9000, key.getMinDestinationServiceType());
+        assertEquals(9999, key.getMaxDestinationServiceType());
+        verify(heatmapChartDao, never()).getHeatmapLinkData(any());
+    }
+
+    @Test
+    public void getHeatmapLinkData_storedLinksAreQueriedEachAndSummed() {
+        TimeWindow timeWindow = newTimeWindow();
+        long slot = timeWindow.refineTimestamp(1788447600000L);
+        Application from = new Application(APPLICATION_NAME, ServiceType.UNDEFINED);
+        Application to = new Application("db1", ServiceType.UNKNOWN_DB);
+        int dbType = ServiceType.UNKNOWN_DB.getCode();
+        when(linkResolver.findUnfilteredLinks(from, to, timeWindow)).thenReturn(List.of(new LinkKey(from, to)));
+        when(linkResolver.findStoredLinks(any(), any())).thenReturn(List.of(
+                new HeatmapStoredLink(SERVICE_NAME, APPLICATION_NAME, ServiceType.STAND_ALONE.getCode(), List.of("db1"), dbType),
+                new HeatmapStoredLink(SERVICE_NAME, APPLICATION_NAME, ServiceType.TEST_STAND_ALONE.getCode(), List.of("db1"), dbType)));
+
+        ArgumentCaptor<HeatmapLinkSearchKey> captor = ArgumentCaptor.forClass(HeatmapLinkSearchKey.class);
+        when(heatmapChartDao.getHeatmapLinkData(captor.capture()))
+                .thenReturn(List.of(new HeatmapResultCell(slot, 200, 3, "suc"), new HeatmapResultCell(slot, 200, 1, "fal")))
+                .thenReturn(List.of(new HeatmapResultCell(slot, 200, 4, "suc"), new HeatmapResultCell(slot, 400, 2, "suc")));
+
+        HeatMapData heatMapData = heatmapChartService.getHeatmapLinkData(from, to, timeWindow, 0, 10000);
+
+        List<HeatmapLinkSearchKey> keys = captor.getAllValues();
+        assertEquals(2, keys.size());
+        assertEquals(ServiceType.STAND_ALONE.getCode(), keys.get(0).getApplicationServiceType());
+        assertEquals(ServiceType.TEST_STAND_ALONE.getCode(), keys.get(1).getApplicationServiceType());
+        assertEquals(9, heatMapData.getHeatmapSummary().totalSuccessCount());
+        assertEquals(1, heatMapData.getHeatmapSummary().totalFailCount());
+    }
+
+    @Test
+    public void getHeatmapLinkData_noStoredLinkSkipsDao() {
+        TimeWindow timeWindow = newTimeWindow();
+        Application from = new Application(APPLICATION_NAME, ServiceType.STAND_ALONE);
+        Application to = new Application("appB", ServiceType.STAND_ALONE);
+        when(linkResolver.findUnfilteredLinks(from, to, timeWindow)).thenReturn(List.of(new LinkKey(from, to)));
+        when(linkResolver.findStoredLinks(any(), any())).thenReturn(List.of());
+
+        HeatMapData heatMapData = heatmapChartService.getHeatmapLinkData(from, to, timeWindow, 0, 10000);
+
+        verify(heatmapChartDao, never()).getHeatmapLinkData(any());
+        assertEquals(0, heatMapData.getHeatmapSummary().totalSuccessCount());
+    }
+
+    @Test
+    public void getHeatmapLinkData_userCallerReadsInLinkTableWhenEnabled() {
+        TimeWindow timeWindow = newTimeWindow();
+        long slot = timeWindow.refineTimestamp(1788447600000L);
+        Application user = new Application(APPLICATION_NAME + "_STAND_ALONE", ServiceType.USER);
+        Application to = new Application(APPLICATION_NAME, ServiceType.STAND_ALONE);
+
+        ArgumentCaptor<HeatmapInLinkSearchKey> captor = ArgumentCaptor.forClass(HeatmapInLinkSearchKey.class);
+        when(heatmapChartDao.getHeatmapInLinkData(captor.capture()))
+                .thenReturn(List.of(new HeatmapResultCell(slot, 200, 3, "suc")));
+
+        HeatMapData heatMapData = newService(true).getHeatmapLinkData(user, to, timeWindow, 0, 10000);
+
+        HeatmapInLinkSearchKey key = captor.getValue();
+        assertEquals(IN_LINK_TABLE_NAME, key.getTableName());
+        assertEquals(SERVICE_NAME, key.getServiceName());
+        assertEquals(APPLICATION_NAME, key.getApplicationName());
+        assertEquals(ServiceType.STAND_ALONE.getCode(), key.getApplicationServiceType());
+        assertEquals(APPLICATION_NAME, key.getCallerApplicationName());
+        assertEquals(ServiceType.USER.getCode(), key.getCallerServiceType());
+        assertEquals(to.getService().getServiceUid(), key.getCallerServiceUid());
+        assertEquals(3, heatMapData.getHeatmapSummary().totalSuccessCount());
+        verifyNoInteractions(linkResolver);
+    }
+
+    @Test
+    public void getHeatmapLinkData_userCallerReadsLinkTableAsOutLinkOfUser() {
+        TimeWindow timeWindow = newTimeWindow();
+        long slot = timeWindow.refineTimestamp(1788447600000L);
+        Application user = new Application(APPLICATION_NAME + "_STAND_ALONE", ServiceType.USER);
+        Application to = new Application(APPLICATION_NAME, ServiceType.STAND_ALONE);
+
+        ArgumentCaptor<HeatmapLinkSearchKey> captor = ArgumentCaptor.forClass(HeatmapLinkSearchKey.class);
+        when(heatmapChartDao.getHeatmapLinkData(captor.capture()))
+                .thenReturn(List.of(new HeatmapResultCell(slot, 200, 3, "suc")));
+
+        HeatMapData heatMapData = heatmapChartService.getHeatmapLinkData(user, to, timeWindow, 0, 10000);
+
+        HeatmapLinkSearchKey key = captor.getValue();
+        assertEquals(LINK_TABLE_NAME, key.getTableName());
+        assertEquals(SERVICE_NAME, key.getServiceName());
+        assertEquals(APPLICATION_NAME, key.getApplicationName());
+        assertEquals(ServiceType.USER.getCode(), key.getApplicationServiceType());
+        assertEquals(List.of(APPLICATION_NAME), key.getDestinations());
+        assertEquals(ServiceType.STAND_ALONE.getCode(), key.getDestinationServiceType());
+        assertEquals(3, heatMapData.getHeatmapSummary().totalSuccessCount());
+        verify(heatmapChartDao, never()).getHeatmapInLinkData(any());
+        verifyNoInteractions(linkResolver);
+    }
+
+    @Test
+    public void getHeatmapLinkData_wasTargetReadsInLinkTableWhenLinkTableIsEmpty() {
+        TimeWindow timeWindow = newTimeWindow();
+        Application from = new Application(APPLICATION_NAME, ServiceType.STAND_ALONE);
+        Application to = new Application("appB", ServiceType.STAND_ALONE);
+        when(linkResolver.findUnfilteredLinks(from, to, timeWindow)).thenReturn(List.of(new LinkKey(from, to)));
+
+        ArgumentCaptor<HeatmapInLinkSearchKey> captor = ArgumentCaptor.forClass(HeatmapInLinkSearchKey.class);
+        when(heatmapChartDao.getHeatmapInLinkData(captor.capture())).thenReturn(List.of());
+
+        newService(true).getHeatmapLinkData(from, to, timeWindow, 0, 10000);
+
+        HeatmapInLinkSearchKey key = captor.getValue();
+        assertEquals(SERVICE_NAME, key.getServiceName());
+        assertEquals("appB", key.getApplicationName());
+        assertEquals(ServiceType.STAND_ALONE.getCode(), key.getApplicationServiceType());
+        assertEquals(APPLICATION_NAME, key.getCallerApplicationName());
+        assertEquals(ServiceType.STAND_ALONE.getCode(), key.getCallerServiceType());
+        assertEquals(from.getService().getServiceUid(), key.getCallerServiceUid());
+        verify(heatmapChartDao, never()).getHeatmapLinkData(any());
+    }
+
+    @Test
+    public void getHeatmapLinkData_wasTargetReadsLinkTableFirstWhenInLinkEnabled() {
+        TimeWindow timeWindow = newTimeWindow();
+        long slot = timeWindow.refineTimestamp(1788447600000L);
+        Application from = new Application(APPLICATION_NAME, ServiceType.STAND_ALONE);
+        Application to = new Application("appB", ServiceType.STAND_ALONE);
+        when(linkResolver.findUnfilteredLinks(from, to, timeWindow)).thenReturn(List.of(new LinkKey(from, to)));
+        when(linkResolver.findStoredLinks(any(), any()))
+                .thenReturn(List.of(new HeatmapStoredLink(SERVICE_NAME, APPLICATION_NAME, ServiceType.STAND_ALONE.getCode(), List.of("host1:8080"), null)));
+        when(linkResolver.isRpcDestination(any())).thenReturn(true);
+        when(heatmapChartDao.getHeatmapLinkDataByTypeRange(any()))
+                .thenReturn(List.of(new HeatmapResultCell(slot, 200, 3, "suc")));
+
+        HeatMapData heatMapData = newService(true).getHeatmapLinkData(from, to, timeWindow, 0, 10000);
+
+        assertEquals(3, heatMapData.getHeatmapSummary().totalSuccessCount());
+        verify(heatmapChartDao, never()).getHeatmapInLinkData(any());
+    }
+
+    @Test
+    public void getHeatmapLinkData_queueCallerUsesRequestedService() {
+        TimeWindow timeWindow = newTimeWindow();
+        Service consumerService = new Service("svcB", 7);
+        ServiceType queueType = ServiceTypeFactory.of(8799, "QUEUE", "QUEUE", ServiceTypeProperty.QUEUE, ServiceTypeProperty.RECORD_STATISTICS);
+        Application queue = new Application(consumerService, "topic", queueType);
+        Application to = new Application(consumerService, "appB", ServiceType.STAND_ALONE);
+        when(linkResolver.findUnfilteredLinks(queue, to, timeWindow)).thenReturn(List.of(new LinkKey(queue, to)));
+
+        ArgumentCaptor<HeatmapInLinkSearchKey> captor = ArgumentCaptor.forClass(HeatmapInLinkSearchKey.class);
+        when(heatmapChartDao.getHeatmapInLinkData(captor.capture())).thenReturn(List.of());
+
+        newService(true).getHeatmapLinkData(queue, to, timeWindow, 0, 10000);
+
+        HeatmapInLinkSearchKey key = captor.getValue();
+        assertEquals("svcB", key.getServiceName());
+        assertEquals(7, key.getCallerServiceUid());
+        assertEquals("topic", key.getCallerApplicationName());
+    }
+
+    @Test
+    public void getHeatmapLinkData_inLinkTableIsReadWithUnfilteredLink() {
+        TimeWindow timeWindow = newTimeWindow();
+        Application drawnFrom = new Application("drawnA", ServiceType.UNDEFINED);
+        Application drawnTo = new Application("drawnB", ServiceType.STAND_ALONE);
+        Application from = new Application(new Service("svcA", 5), "appA", ServiceType.STAND_ALONE);
+        Application to = new Application(new Service("svcB", 7), "appB", ServiceType.STAND_ALONE);
+        LinkKey unfilteredLink = new LinkKey(from, to);
+        when(linkResolver.findUnfilteredLinks(drawnFrom, drawnTo, timeWindow)).thenReturn(List.of(unfilteredLink, unfilteredLink));
+
+        ArgumentCaptor<HeatmapInLinkSearchKey> captor = ArgumentCaptor.forClass(HeatmapInLinkSearchKey.class);
+        when(heatmapChartDao.getHeatmapInLinkData(captor.capture())).thenReturn(List.of());
+
+        newService(true).getHeatmapLinkData(drawnFrom, drawnTo, timeWindow, 0, 10000);
+
+        assertEquals(1, captor.getAllValues().size());
+        HeatmapInLinkSearchKey key = captor.getValue();
+        assertEquals("svcB", key.getServiceName());
+        assertEquals("appB", key.getApplicationName());
+        assertEquals(5, key.getCallerServiceUid());
+        assertEquals("appA", key.getCallerApplicationName());
+        assertEquals(ServiceType.STAND_ALONE.getCode(), key.getCallerServiceType());
+    }
+
+    @Test
+    public void getHeatmapLinkData_elapsedTimeRangeOfOneBucketIsRejected() {
+        TimeWindow timeWindow = newTimeWindow();
+        Application from = new Application(APPLICATION_NAME, ServiceType.STAND_ALONE);
+        Application to = new Application("appB", ServiceType.STAND_ALONE);
+
+        assertThrows(IllegalArgumentException.class, () -> heatmapChartService.getHeatmapLinkData(from, to, timeWindow, 0, 200));
+        assertThrows(IllegalArgumentException.class, () -> heatmapChartService.getHeatmapLinkData(from, to, timeWindow, 500, 500));
+        verifyNoInteractions(linkResolver);
+    }
+
+    @Test
+    public void getHeatmapLinkData_terminalTargetNeverReadsInLinkTable() {
+        TimeWindow timeWindow = newTimeWindow();
+        Application from = new Application(APPLICATION_NAME, ServiceType.STAND_ALONE);
+        Application to = new Application("db1", ServiceType.UNKNOWN_DB);
+        when(linkResolver.findUnfilteredLinks(from, to, timeWindow)).thenReturn(List.of());
+
+        newService(true).getHeatmapLinkData(from, to, timeWindow, 0, 10000);
+
+        verify(linkResolver).findUnfilteredLinks(from, to, timeWindow);
+        verify(heatmapChartDao, never()).getHeatmapInLinkData(any());
     }
 
     @Test

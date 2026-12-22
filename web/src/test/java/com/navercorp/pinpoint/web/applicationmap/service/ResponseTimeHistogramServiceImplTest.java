@@ -691,7 +691,7 @@ public class ResponseTimeHistogramServiceImplTest {
                 new LinkKey(fromApplication, new Application("was3", ServiceType.STAND_ALONE)));
         when(linkSelectorFactory.createLinkSelector(LinkSelectorType.UNIDIRECTIONAL))
                 .thenReturn(createLinkSelector(outLinkKeys, List.of(), timestamp));
-        when(serverMapDataFilter.linkDataFiltering(any(), eq(fromApplication), eq(toApplication))).thenAnswer(invocation -> {
+        when(serverMapDataFilter.findLinkData(any(), eq(fromApplication), eq(toApplication))).thenAnswer(invocation -> {
             LinkDataMap linkDataMap = invocation.getArgument(0);
             Assertions.assertThat(linkDataMap.getLinkDataList()).hasSize(2);
             LinkData stored = linkDataMap.getLinkData(new LinkKey(fromApplication, toApplication));
@@ -724,7 +724,7 @@ public class ResponseTimeHistogramServiceImplTest {
                 new LinkKey(new Application("was3", ServiceType.STAND_ALONE), toApplication));
         when(linkSelectorFactory.createLinkSelector(LinkSelectorType.UNIDIRECTIONAL))
                 .thenReturn(createLinkSelector(List.of(), inLinkKeys, timestamp));
-        when(serverMapDataFilter.linkDataFiltering(any(), eq(fromApplication), eq(toApplication)))
+        when(serverMapDataFilter.findLinkData(any(), eq(fromApplication), eq(toApplication)))
                 .thenAnswer(invocation -> {
                     LinkData stored = ((LinkDataMap) invocation.getArgument(0)).getLinkData(new LinkKey(storedFromApplication, toApplication));
                     if (stored == null) {
@@ -738,7 +738,7 @@ public class ResponseTimeHistogramServiceImplTest {
         Assertions.assertThat(linkHistogramSummary.getLinkName()).isEqualTo(LinkName.of(fromApplication, toApplication));
         assertHistogramValues(linkHistogramSummary.getHistogram(), 1);
         verify(linkSelectorFactory, times(2)).createLinkSelector(LinkSelectorType.UNIDIRECTIONAL);
-        verify(serverMapDataFilter, times(2)).linkDataFiltering(any(), any(), any());
+        verify(serverMapDataFilter, times(2)).findLinkData(any(), any(), any());
     }
 
     /**
@@ -757,14 +757,14 @@ public class ResponseTimeHistogramServiceImplTest {
         List<LinkKey> linkKeys = List.of(new LinkKey(fromApplication, toApplication));
         when(linkSelectorFactory.createLinkSelector(LinkSelectorType.UNIDIRECTIONAL))
                 .thenReturn(createLinkSelector(linkKeys, linkKeys, timestamp));
-        when(serverMapDataFilter.linkDataFiltering(any(), eq(fromApplication), eq(toApplication))).thenReturn(null);
+        when(serverMapDataFilter.findLinkData(any(), eq(fromApplication), eq(toApplication))).thenReturn(null);
 
         LinkHistogramSummary linkHistogramSummary = service.selectLinkHistogram(fromApplication, toApplication, timeWindow);
 
         Assertions.assertThat(linkHistogramSummary.getLinkName()).isEqualTo(LinkName.of(fromApplication, toApplication));
         assertHistogramValues(linkHistogramSummary.getHistogram(), 0);
         verify(linkSelectorFactory, times(2)).createLinkSelector(LinkSelectorType.UNIDIRECTIONAL);
-        verify(serverMapDataFilter, times(2)).linkDataFiltering(any(), any(), any());
+        verify(serverMapDataFilter, times(2)).findLinkData(any(), any(), any());
     }
 
     /**
@@ -801,7 +801,7 @@ public class ResponseTimeHistogramServiceImplTest {
 
         ServerMapDataFilter serverMapDataFilter = mock(ServerMapDataFilter.class);
         when(serverMapDataFilter.filterApplications(any())).thenAnswer(invocation -> invocation.getArgument(0));
-        when(serverMapDataFilter.linkDataFiltering(any(), eq(fromApplication), eq(toApplication)))
+        when(serverMapDataFilter.findLinkData(any(), eq(fromApplication), eq(toApplication)))
                 .thenAnswer(invocation -> {
                     LinkData stored = ((LinkDataMap) invocation.getArgument(0)).getLinkData(new LinkKey(fromApplication, was2));
                     return LinkData.copyOf(fromApplication, toApplication, stored.getLinkCallDataMap());

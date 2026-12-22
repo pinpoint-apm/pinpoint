@@ -19,6 +19,9 @@ package com.navercorp.pinpoint.web.heatmap.config;
 import com.navercorp.pinpoint.mybatis.MyBatisRegistryHandler;
 import com.navercorp.pinpoint.web.heatmap.vo.HeatmapAgentSearchKey;
 import com.navercorp.pinpoint.web.heatmap.vo.HeatmapCell;
+import com.navercorp.pinpoint.web.heatmap.vo.HeatmapInLinkSearchKey;
+import com.navercorp.pinpoint.web.heatmap.vo.HeatmapLinkSearchKey;
+import com.navercorp.pinpoint.web.heatmap.vo.HeatmapLinkTypeRangeSearchKey;
 import com.navercorp.pinpoint.web.heatmap.vo.HeatmapResultCell;
 import com.navercorp.pinpoint.web.heatmap.vo.HeatmapSearchKey;
 import org.apache.ibatis.type.TypeAliasRegistry;
@@ -35,6 +38,9 @@ public class HeatmapRegistryHandler  implements MyBatisRegistryHandler {
         typeAliasRegistry.registerAlias(HeatmapCell.class);
         typeAliasRegistry.registerAlias(HeatmapAgentSearchKey.class);
         typeAliasRegistry.registerAlias(HeatmapResultCell.class);
+        typeAliasRegistry.registerAlias(HeatmapLinkSearchKey.class);
+        typeAliasRegistry.registerAlias(HeatmapLinkTypeRangeSearchKey.class);
+        typeAliasRegistry.registerAlias(HeatmapInLinkSearchKey.class);
     }
 
     @Override

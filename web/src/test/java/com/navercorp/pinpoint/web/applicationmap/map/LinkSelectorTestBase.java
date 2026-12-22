@@ -201,7 +201,17 @@ public abstract class LinkSelectorTestBase {
         }
 
         @Override
-        public LinkData linkDataFiltering(LinkDataMap linkDataMap, Application fromApplication, Application toApplication) {
+        public LinkDataMap linkDataFiltering(LinkDataMap linkDataMap, Application fromApplication, Application toApplication) {
+            final LinkDataMap found = new LinkDataMap(linkDataMap.getTimeWindow());
+            final LinkData linkData = linkDataMap.getLinkData(new LinkKey(fromApplication, toApplication));
+            if (linkData != null) {
+                found.addLinkData(linkData);
+            }
+            return found;
+        }
+
+        @Override
+        public LinkData findLinkData(LinkDataMap linkDataMap, Application fromApplication, Application toApplication) {
             return linkDataMap.getLinkData(new LinkKey(fromApplication, toApplication));
         }
 
