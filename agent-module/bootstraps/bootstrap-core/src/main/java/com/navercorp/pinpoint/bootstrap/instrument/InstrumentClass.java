@@ -68,12 +68,31 @@ public interface InstrumentClass {
     
     boolean hasField(String name);
 
-    
+    /**
+     * Copies the methods of the advice class({@link com.navercorp.pinpoint.bootstrap.instrument.aspect.Aspect}) into this class.
+     * <p>
+     * The body of the advice runs as a part of this class, so the class loader of this class resolves
+     * every type that the advice refers to. The advice must not refer to another class of the plugin jar.
+     * It can refer to a JDK type, a type of the target library and a type of pinpoint-bootstrap.
+     * An advice that breaks the rule is not applied, if the plugin classes are loaded by a class loader of their own.
+     */
     void weave(String adviceClassName) throws InstrumentException;
 
 
     /**
      * Adds a field, an accessor interface and its getter/setter methods to this class.
+     * <p>
+     * This class implements the accessor interface, so the class loader of this class resolves
+     * every type that the interface refers to. The interface must not refer to another class of the plugin jar.
+     * Use a type that the class loader of this class sees as the field type:
+     * a JDK type, a type of the target library, a type of pinpoint-bootstrap or {@link Object}.
+     * <pre>
+     * // not allowed. FooHolder is a class of the plugin jar
+     * void _$PINPOINT$_setFooHolder(FooHolder holder);
+     * // allowed. The interceptor casts the value to FooHolder
+     * void _$PINPOINT$_setFooHolder(Object holder);
+     * </pre>
+     * An interface that breaks the rule is not applied, if the plugin classes are loaded by a class loader of their own.
      * <p>
      * Idempotent - members already declared in this class are skipped so that re-instrumentation
      * (e.g. a CGLIB proxy that copied the injected members of an instrumented class, or duplicate
@@ -85,6 +104,7 @@ public interface InstrumentClass {
 
     /**
      * Adds a getter interface and its getter method for an existing field to this class.
+     * The interface must not refer to another class of the plugin jar - see {@link #addField(Class)}.
      * Idempotent - see {@link #addField(Class)}.
      */
     void addGetter(Class<?> getterClass, String fieldName) throws InstrumentException;
@@ -92,6 +112,7 @@ public interface InstrumentClass {
 
     /**
      * Adds a setter interface and its setter method for an existing field to this class.
+     * The interface must not refer to another class of the plugin jar - see {@link #addField(Class)}.
      * Idempotent - see {@link #addField(Class)}.
      */
     void addSetter(Class<?> setterClass, String fieldName) throws InstrumentException;

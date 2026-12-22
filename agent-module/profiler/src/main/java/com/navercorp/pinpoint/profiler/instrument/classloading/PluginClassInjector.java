@@ -22,44 +22,14 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 import java.io.InputStream;
-import java.lang.reflect.Field;
 import java.net.URLClassLoader;
 import java.util.Objects;
-import java.util.Optional;
 
 /**
  * @author Jongho Moon
  * @author jaehong.kim
  */
 public class PluginClassInjector implements ClassInjector {
-    private static final String BOOT_JAR_URL_CLASS_LOADER = "org.springframework.boot.loader.net.protocol.jar.JarUrlClassLoader";
-    private static final ClassValue<Optional<Field>> BOOT_NESTED_LOADER_FIELD = new ClassValue<Optional<Field>>() {
-        @Override
-        protected Optional<Field> computeValue(Class<?> type) {
-            for (Class<?> current = type; current != null; current = current.getSuperclass()) {
-                if (BOOT_JAR_URL_CLASS_LOADER.equals(current.getName())) {
-                    try {
-                        // Spring Boot 4.2 introduced this lookup path in spring-projects/spring-boot#52246.
-                        Field field = current.getDeclaredField("nestedOnlyOptimizedLoader");
-                        field.setAccessible(true);
-                        return Optional.of(field);
-                    } catch (NoSuchFieldException ignored) {
-                        // Older Boot loaders do not have the optimization.
-                        return Optional.empty();
-                    } catch (RuntimeException e) {
-                        // InaccessibleObjectException is only available on Java 9+; remove the name check when Java 8 support ends.
-                        if (!(e instanceof SecurityException) && !"java.lang.reflect.InaccessibleObjectException".equals(e.getClass().getName())) {
-                            throw e;
-                        }
-                        LogManager.getLogger(PluginClassInjector.class).warn("Cannot inspect Spring Boot loader {}; keeping URL injection", type.getName(), e);
-                        return Optional.empty();
-                    }
-                }
-            }
-            return Optional.empty();
-        }
-    };
-
     private final Logger logger = LogManager.getLogger(PluginClassInjector.class);
 
     private final ClassLoader bootstrapClassLoader = Object.class.getClassLoader();
@@ -68,26 +38,59 @@ public class PluginClassInjector implements ClassInjector {
     private final ClassInjector bootstrapClassLoaderHandler;
     private final ClassInjector urlClassLoaderHandler;
     private final ClassInjector plainClassLoaderHandler;
+    private final UrlInjectionPolicy urlInjectionPolicy;
+    // for the URLClassLoader that does not support the URL injection, and for the plugin class loader itself
+    private final ClassInjector pluginClassLoaderHandler;
 
     public static PluginClassInjector from(PluginConfig pluginConfig, InstrumentEngine instrumentEngine, BootstrapCore bootstrapCore) {
+        return from(pluginConfig, instrumentEngine, bootstrapCore, false, false);
+    }
+
+    /**
+     * @param pluginClassLoaderForNested false: the Spring Boot nested-only loader is handled by the plain class loader handler.
+     *                                   true: the Spring Boot nested-only loader is handled by the plugin class loader.
+     * @param pluginClassLoaderForAll    true: every class loader except the bootstrap class loader is handled by the plugin class loader.
+     */
+    public static PluginClassInjector from(PluginConfig pluginConfig, InstrumentEngine instrumentEngine, BootstrapCore bootstrapCore,
+                                           boolean pluginClassLoaderForNested, boolean pluginClassLoaderForAll) {
         Objects.requireNonNull(pluginConfig, "pluginConfig");
 
         ClassInjector bootstrapClassLoaderHandler = new BootstrapClassLoaderHandler(pluginConfig, instrumentEngine);
-        ClassInjector urlClassLoaderHandler = new URLClassLoaderHandler(pluginConfig);
-
         final DefineClass defineClass = instrumentEngine.getDefineClass();
+        UrlInjectionPolicy urlInjectionPolicy = new BootNestedLoaderUrlInjectionPolicy();
+        if (pluginClassLoaderForAll) {
+            final ClassInjector pluginClassLoaderHandler = new PluginClassLoaderHandler(defineClass, pluginConfig);
+            return new PluginClassInjector(bootstrapCore, bootstrapClassLoaderHandler, pluginClassLoaderHandler, pluginClassLoaderHandler, urlInjectionPolicy, pluginClassLoaderHandler);
+        }
+        ClassInjector urlClassLoaderHandler = new URLClassLoaderHandler(pluginConfig);
         ClassInjector plainClassLoaderHandler = new PlainClassLoaderHandler(defineClass, pluginConfig);
-        return new PluginClassInjector(bootstrapCore, bootstrapClassLoaderHandler, urlClassLoaderHandler, plainClassLoaderHandler);
+        if (pluginClassLoaderForNested) {
+            final ClassInjector pluginClassLoaderHandler = new PluginClassLoaderHandler(defineClass, pluginConfig);
+            return new PluginClassInjector(bootstrapCore, bootstrapClassLoaderHandler, urlClassLoaderHandler, plainClassLoaderHandler, urlInjectionPolicy, pluginClassLoaderHandler);
+        }
+        return new PluginClassInjector(bootstrapCore, bootstrapClassLoaderHandler, urlClassLoaderHandler, plainClassLoaderHandler, urlInjectionPolicy);
     }
 
     public PluginClassInjector(BootstrapCore bootstrapCore,
                                ClassInjector bootstrapClassInjector,
                                ClassInjector urlClassLoaderInjector,
-                               ClassInjector plainClassLoaderInjector) {
+                               ClassInjector plainClassLoaderInjector,
+                               UrlInjectionPolicy urlInjectionPolicy) {
+        this(bootstrapCore, bootstrapClassInjector, urlClassLoaderInjector, plainClassLoaderInjector, urlInjectionPolicy, plainClassLoaderInjector);
+    }
+
+    public PluginClassInjector(BootstrapCore bootstrapCore,
+                               ClassInjector bootstrapClassInjector,
+                               ClassInjector urlClassLoaderInjector,
+                               ClassInjector plainClassLoaderInjector,
+                               UrlInjectionPolicy urlInjectionPolicy,
+                               ClassInjector pluginClassLoaderInjector) {
         this.bootstrapCore = Objects.requireNonNull(bootstrapCore, "bootstrapCore");
         this.bootstrapClassLoaderHandler = Objects.requireNonNull(bootstrapClassInjector, "bootstrapClassInjector");
         this.urlClassLoaderHandler = Objects.requireNonNull(urlClassLoaderInjector, "urlClassLoaderInjector");
         this.plainClassLoaderHandler = Objects.requireNonNull(plainClassLoaderInjector, "plainClassLoaderInjector");
+        this.urlInjectionPolicy = Objects.requireNonNull(urlInjectionPolicy, "urlInjectionPolicy");
+        this.pluginClassLoaderHandler = Objects.requireNonNull(pluginClassLoaderInjector, "pluginClassLoaderInjector");
     }
 
     @Override
@@ -99,11 +102,8 @@ public class PluginClassInjector implements ClassInjector {
 
             if (bootstrapClassLoader == classLoader) {
                 return bootstrapClassLoaderHandler.injectClass(null, className);
-            } else if (canAddPluginUrl(classLoader)) {
-                return urlClassLoaderHandler.injectClass(classLoader, className);
-            } else {
-                return plainClassLoaderHandler.injectClass(classLoader, className);
             }
+            return getHandler(classLoader).injectClass(classLoader, className);
         } catch (Throwable e) {
             // fixed for LinkageError
             logger.warn("Failed to load plugin class {} with classLoader {}", className, classLoader, e);
@@ -119,31 +119,25 @@ public class PluginClassInjector implements ClassInjector {
             }
             if (targetClassLoader == null) {
                 return bootstrapClassLoaderHandler.getResourceAsStream(null, internalName);
-            } else if (canAddPluginUrl(targetClassLoader)) {
-                return urlClassLoaderHandler.getResourceAsStream(targetClassLoader, internalName);
-            } else {
-                return plainClassLoaderHandler.getResourceAsStream(targetClassLoader, internalName);
             }
+            return getHandler(targetClassLoader).getResourceAsStream(targetClassLoader, internalName);
         } catch (Throwable e) {
              logger.warn("Failed to load plugin resource as stream {} with classLoader {}", internalName, targetClassLoader, e);
             return null;
         }
     }
 
-    private static boolean canAddPluginUrl(ClassLoader classLoader) {
-        return classLoader instanceof URLClassLoader && !usesBootNestedLoader(classLoader);
-    }
-
-    private static boolean usesBootNestedLoader(ClassLoader classLoader) {
-        Optional<Field> field = BOOT_NESTED_LOADER_FIELD.get(classLoader.getClass());
-        if (field.isPresent()) {
-            try {
-                // The optimized loader searches only constructor URLs. The field is null in other Boot launch modes.
-                return field.get().get(classLoader) != null;
-            } catch (IllegalAccessException ignored) {
-                return false;
-            }
+    private ClassInjector getHandler(ClassLoader classLoader) {
+        if (classLoader instanceof PluginClassLoader) {
+            // The class loader of an interceptor is passed as the target class loader. e.g. AnnotatedInterceptorFactory
+            return pluginClassLoaderHandler;
         }
-        return false;
+        if (classLoader instanceof URLClassLoader) {
+            if (urlInjectionPolicy.supportsUrlInjection((URLClassLoader) classLoader)) {
+                return urlClassLoaderHandler;
+            }
+            return pluginClassLoaderHandler;
+        }
+        return plainClassLoaderHandler;
     }
 }

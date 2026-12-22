@@ -37,6 +37,7 @@ import test.pinpoint.plugin.rabbitmq.TestMessagePuller;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Random;
 import java.util.concurrent.TimeUnit;
@@ -101,6 +102,9 @@ class RabbitMQTestRunner {
         Assertions.assertEquals(numMessages, actualMessages.size());
         for (String actualMessage : actualMessages) {
             Assertions.assertEquals(message, actualMessage);
+        }
+        for (int i = 0; i < numMessages; i++) {
+            assertTraceHeader(consumer.getProperties(10, TimeUnit.SECONDS));
         }
 
         consumerChannel.close();
@@ -187,6 +191,7 @@ class RabbitMQTestRunner {
 
         TestMessagePuller messagePuller = new TestMessagePuller(consumerChannel);
         Assertions.assertEquals(messagePuller.pullMessage(MessageConverter.FOR_TEST, RabbitMQTestConstants.QUEUE_PULL, true), message);
+        assertTraceHeader(messagePuller.getProperties());
 
         consumerChannel.close();
         consumerConnection.close();
@@ -258,5 +263,13 @@ class RabbitMQTestRunner {
             }
         }
         verifier.verifyTraceCount(expectedTraceCount);
+    }
+
+    // The trace headers injected by the producer reach the consumer.
+    private void assertTraceHeader(AMQP.BasicProperties properties) {
+        Assertions.assertNotNull(properties, "properties");
+        final Map<String, Object> headers = properties.getHeaders();
+        Assertions.assertNotNull(headers, "headers");
+        Assertions.assertTrue(headers.containsKey(RabbitMQTestConstants.META_TRACE_ID), "trace header not found. headers=" + headers);
     }
 }

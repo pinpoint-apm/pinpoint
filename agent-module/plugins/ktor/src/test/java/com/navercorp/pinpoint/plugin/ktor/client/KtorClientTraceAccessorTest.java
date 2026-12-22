@@ -42,8 +42,8 @@ class KtorClientTraceAccessorTest {
         private KtorClientTraceHolder holder;
 
         @Override
-        public void _$PINPOINT$_setKtorClientTrace(KtorClientTraceHolder holder) {
-            this.holder = holder;
+        public void _$PINPOINT$_setKtorClientTrace(Object holder) {
+            this.holder = (KtorClientTraceHolder) holder;
         }
 
         @Override

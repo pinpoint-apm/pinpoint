@@ -73,7 +73,7 @@ public class HttpIOHandlerObserverOnStateChangeInterceptor extends AsyncContextT
         }
 
         if (target instanceof HttpCallContextAccessor) {
-            final HttpCallContext callContext = ((HttpCallContextAccessor) target)._$PINPOINT$_getHttpCallContext();
+            final HttpCallContext callContext = getHttpCallContext((HttpCallContextAccessor) target);
             setupHttpCall(callContext, rawState);
         }
 
@@ -94,7 +94,7 @@ public class HttpIOHandlerObserverOnStateChangeInterceptor extends AsyncContextT
                 recorder.recordAttribute(AnnotationKey.HTTP_INTERNAL_DISPLAY, value);
             } else if (isClosed(rawState)) {
                 if (target instanceof HttpCallContextAccessor) {
-                    final HttpCallContext httpCallContext = ((HttpCallContextAccessor) target)._$PINPOINT$_getHttpCallContext();
+                    final HttpCallContext httpCallContext = getHttpCallContext((HttpCallContextAccessor) target);
                     if (httpCallContext != null) {
                         final IntBooleanIntBooleanValue value = new IntBooleanIntBooleanValue((int) httpCallContext.getWriteElapsedTime(), httpCallContext.isWriteFail(), (int) httpCallContext.getReadElapsedTime(), httpCallContext.isReadFail());
                         recorder.recordAttribute(AnnotationKey.HTTP_IO, value);
@@ -144,6 +144,14 @@ public class HttpIOHandlerObserverOnStateChangeInterceptor extends AsyncContextT
             return true;
         }
         return false;
+    }
+
+    private HttpCallContext getHttpCallContext(HttpCallContextAccessor accessor) {
+        final Object httpCallContext = accessor._$PINPOINT$_getHttpCallContext();
+        if (httpCallContext instanceof HttpCallContext) {
+            return (HttpCallContext) httpCallContext;
+        }
+        return null;
     }
 
     void setupHttpCall(HttpCallContext httpCallContext, String state) {

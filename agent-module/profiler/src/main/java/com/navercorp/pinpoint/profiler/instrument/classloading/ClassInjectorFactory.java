@@ -28,13 +28,18 @@ public class ClassInjectorFactory {
 
     private final InstrumentEngine instrumentEngine;
     private final BootstrapCore bootstrapCore;
+    private final boolean pluginClassLoaderForNested;
+    private final boolean pluginClassLoaderForAll;
 
-    public ClassInjectorFactory(InstrumentEngine instrumentEngine, BootstrapCore bootstrapCore) {
+    public ClassInjectorFactory(InstrumentEngine instrumentEngine, BootstrapCore bootstrapCore,
+                                boolean pluginClassLoaderForNested, boolean pluginClassLoaderForAll) {
         this.instrumentEngine = Objects.requireNonNull(instrumentEngine, "instrumentEngine");
         this.bootstrapCore = Objects.requireNonNull(bootstrapCore, "bootstrapCore");
+        this.pluginClassLoaderForNested = pluginClassLoaderForNested;
+        this.pluginClassLoaderForAll = pluginClassLoaderForAll;
     }
 
     public ClassInjector newClassInjector(PluginConfig pluginConfig) {
-        return PluginClassInjector.from(pluginConfig, instrumentEngine, bootstrapCore);
+        return PluginClassInjector.from(pluginConfig, instrumentEngine, bootstrapCore, pluginClassLoaderForNested, pluginClassLoaderForAll);
     }
 }

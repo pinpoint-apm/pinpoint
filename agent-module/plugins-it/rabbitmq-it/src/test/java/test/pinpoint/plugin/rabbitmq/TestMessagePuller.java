@@ -16,6 +16,7 @@
 
 package test.pinpoint.plugin.rabbitmq;
 
+import com.rabbitmq.client.AMQP;
 import com.rabbitmq.client.Channel;
 import com.rabbitmq.client.GetResponse;
 
@@ -29,6 +30,7 @@ public class TestMessagePuller {
 
     private final Channel channel;
     private final PropagationMarker propagationMarker = new PropagationMarker();
+    private AMQP.BasicProperties properties;
 
     public TestMessagePuller(Channel channel) {
         this.channel = Objects.requireNonNull(channel, "channel");
@@ -40,12 +42,17 @@ public class TestMessagePuller {
             return null;
         }
         propagationMarker.mark();
+        this.properties = response.getProps();
         byte[] body = response.getBody();
         T message = messageConverter.convertMessage(body);
         if (!autoAck) {
             channel.basicAck(response.getEnvelope().getDeliveryTag(), false);
         }
         return message;
+    }
+
+    public AMQP.BasicProperties getProperties() {
+        return properties;
     }
 
 }

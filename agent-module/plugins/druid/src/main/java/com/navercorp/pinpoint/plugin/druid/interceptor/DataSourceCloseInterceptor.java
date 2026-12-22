@@ -15,6 +15,7 @@
 package com.navercorp.pinpoint.plugin.druid.interceptor;
 
 import com.navercorp.pinpoint.bootstrap.interceptor.AroundInterceptor;
+import com.navercorp.pinpoint.bootstrap.plugin.monitor.DataSourceMonitor;
 import com.navercorp.pinpoint.bootstrap.plugin.monitor.DataSourceMonitorRegistry;
 import com.navercorp.pinpoint.plugin.druid.DataSourceMonitorAccessor;
 import com.navercorp.pinpoint.plugin.druid.DruidDataSourceMonitor;
@@ -46,11 +47,13 @@ public class DataSourceCloseInterceptor implements AroundInterceptor {
 
             final DataSourceMonitorAccessor dataSourceMonitorAccessor = (DataSourceMonitorAccessor) target;
 
-            final DruidDataSourceMonitor dataSourceMonitor = dataSourceMonitorAccessor._$PINPOINT$_getDataSourceMonitor();
+            final DataSourceMonitor dataSourceMonitor = dataSourceMonitorAccessor._$PINPOINT$_getDataSourceMonitor();
 
             if (dataSourceMonitor != null) {
                 dataSourceMonitorAccessor._$PINPOINT$_setDataSourceMonitor(null);
-                dataSourceMonitor.close();
+                if (dataSourceMonitor instanceof DruidDataSourceMonitor) {
+                    ((DruidDataSourceMonitor) dataSourceMonitor).close();
+                }
                 dataSourceMonitorRegistry.unregister(dataSourceMonitor);
             }
         }
