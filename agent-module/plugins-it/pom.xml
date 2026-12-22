@@ -84,6 +84,7 @@
         <module>reactor-it</module>
         <module>pinot-it</module>
         <module>aws-sdk-s3-it</module>
+        <module>openai-java-it</module>
     </modules>
 
     <properties>
