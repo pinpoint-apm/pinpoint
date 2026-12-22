@@ -50,8 +50,9 @@ public class PinpointCollectorStarter {
         logger.info(String.format("Collector type set: %s", types));
 
         if (types.hasType(CollectorType.BASIC)) {
-            logger.info(String.format("Start %s collector", CollectorType.BASIC));
-            SpringApplicationBuilder collectorAppBuilder = createAppBuilder(builder, 15400,
+            int port = 15400;
+            logger.info(String.format("Start %s collector port:%s", CollectorType.BASIC, port));
+            SpringApplicationBuilder collectorAppBuilder = createAppBuilder(builder, port,
                     BasicCollectorApp.class,
                     UriStatCollectorConfig.class,
                     ExceptionTraceCollectorConfig.class,
@@ -62,8 +63,9 @@ public class PinpointCollectorStarter {
         }
 
         if (types.hasType(CollectorType.METRIC)) {
-            logger.info(String.format("Start %s collector", CollectorType.METRIC));
-            SpringApplicationBuilder metricAppBuilder = createAppBuilder(builder, 9995,
+            int port = 9995;
+            logger.info(String.format("Start %s collector port:%s", CollectorType.METRIC, port));
+            SpringApplicationBuilder metricAppBuilder = createAppBuilder(builder, port,
                     MetricCollectorApp.class,
                     OtlpMetricCollectorConfig.class);
             metricAppBuilder.build().run(args);
@@ -77,8 +79,9 @@ public class PinpointCollectorStarter {
         // trace module, so it is registered from the starter (like the BASIC storage configs) rather
         // than imported by OtlpTraceCollectorModule; gated by pinpoint.modules.collector.otlplog.enabled.
         if (types.hasType(CollectorType.OTLPTRACE)) {
-            logger.info(String.format("Start %s collector", CollectorType.OTLPTRACE));
-            SpringApplicationBuilder otlpTraceAppBuilder = createAppBuilder(builder, 9997,
+            int port = 9997;
+            logger.info(String.format("Start %s collector port:%s", CollectorType.OTLPTRACE, port));
+            SpringApplicationBuilder otlpTraceAppBuilder = createAppBuilder(builder, port,
                     OtlpTraceCollectorApp.class,
                     OtlpLogCollectorModule.class
             );
