@@ -45,7 +45,7 @@ class OtlpTraceMapperUtilsTest {
                 .setName("io.opentelemetry.jdbc")
                 .setVersion("2.5.0")
                 .build();
-        assertThat(OtlpTraceMapperUtils.formatScope(scope)).isEqualTo("io.opentelemetry.jdbc@2.5.0");
+        assertThat(OtlpTraceMapperUtils.formatScope(scope, 256)).isEqualTo("io.opentelemetry.jdbc@2.5.0");
     }
 
     @Test
@@ -53,17 +53,44 @@ class OtlpTraceMapperUtilsTest {
         InstrumentationScope scope = InstrumentationScope.newBuilder()
                 .setName("my-tracer")
                 .build();
-        assertThat(OtlpTraceMapperUtils.formatScope(scope)).isEqualTo("my-tracer");
+        assertThat(OtlpTraceMapperUtils.formatScope(scope, 256)).isEqualTo("my-tracer");
     }
 
     @Test
     void formatScope_emptyName_returnsNull() {
-        assertThat(OtlpTraceMapperUtils.formatScope(InstrumentationScope.getDefaultInstance())).isNull();
+        assertThat(OtlpTraceMapperUtils.formatScope(InstrumentationScope.getDefaultInstance(), 256)).isNull();
+    }
+
+    @Test
+    void formatScope_overLongName_isCutToMaxBytes() {
+        InstrumentationScope scope = InstrumentationScope.newBuilder()
+                .setName("S".repeat(200_000))
+                .build();
+        assertThat(OtlpTraceMapperUtils.formatScope(scope, 256)).isEqualTo("S".repeat(256));
+    }
+
+    @Test
+    void formatScope_overLongVersion_keepsNameAndCutsVersion() {
+        InstrumentationScope scope = InstrumentationScope.newBuilder()
+                .setName("my-tracer")
+                .setVersion("9".repeat(200_000))
+                .build();
+        assertThat(OtlpTraceMapperUtils.formatScope(scope, 256))
+                .isEqualTo("my-tracer@" + "9".repeat(246));
+    }
+
+    @Test
+    void formatScope_multiByteName_isNotSplitInsideCharacter() {
+        InstrumentationScope scope = InstrumentationScope.newBuilder()
+                .setName("\uD55C".repeat(100))
+                .build();
+        // 3 bytes per character: 10 bytes hold 3 whole characters
+        assertThat(OtlpTraceMapperUtils.formatScope(scope, 10)).isEqualTo("\uD55C".repeat(3));
     }
 
     @Test
     void formatScope_null_returnsNull() {
-        assertThat(OtlpTraceMapperUtils.formatScope(null)).isNull();
+        assertThat(OtlpTraceMapperUtils.formatScope(null, 256)).isNull();
     }
 
     // =======================================================================

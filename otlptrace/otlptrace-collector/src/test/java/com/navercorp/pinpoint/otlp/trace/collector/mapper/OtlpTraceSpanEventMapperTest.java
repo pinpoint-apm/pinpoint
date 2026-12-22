@@ -72,7 +72,8 @@ class OtlpTraceSpanEventMapperTest {
                 new OtlpEnvoyRecorder(),
                 new OtlpExceptionInfoResolver(),
                 new OtlpAttributeBoMapper(8192),
-                8192);
+                8192,
+                256);
     }
 
     // =======================================================================
@@ -490,6 +491,16 @@ class OtlpTraceSpanEventMapperTest {
     void map_scope_unset_noScopeAnnotation() {
         SpanEventBo event = mapSingle(span(Span.SpanKind.SPAN_KIND_CLIENT));
         assertThat(findAnnotation(event, OPENTELEMETRY_SCOPE)).isNull();
+    }
+
+    @Test
+    void map_scope_overLongName_isCutToScopeMaxBytes() {
+        InstrumentationScope scope = InstrumentationScope.newBuilder()
+                .setName("S".repeat(200_000))
+                .setVersion("1.0.0")
+                .build();
+        SpanEventBo event = mapSingle(span(Span.SpanKind.SPAN_KIND_CLIENT), scope);
+        assertThat(findAnnotation(event, OPENTELEMETRY_SCOPE)).isEqualTo("S".repeat(256));
     }
 
     @Test

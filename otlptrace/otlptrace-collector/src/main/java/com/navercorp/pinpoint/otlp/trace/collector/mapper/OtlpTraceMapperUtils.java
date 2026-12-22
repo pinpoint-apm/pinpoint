@@ -25,6 +25,7 @@ import com.navercorp.pinpoint.common.server.uid.ServiceUid;
 import com.navercorp.pinpoint.common.server.util.Base16Utils;
 import com.navercorp.pinpoint.common.server.util.ByteStringUtils;
 import com.navercorp.pinpoint.common.server.util.Utf8;
+import com.navercorp.pinpoint.common.server.util.Utf8;
 import com.navercorp.pinpoint.common.trace.attribute.AttributeKeyValue;
 import com.navercorp.pinpoint.common.trace.attribute.AttributeValue;
 import com.navercorp.pinpoint.common.trace.attribute.AttributeValueString;
@@ -127,8 +128,11 @@ public class OtlpTraceMapperUtils {
      * {@code "name@version"}, or bare {@code "name"} when the version is absent. Returns
      * {@code null} when the scope name is empty (SDK did not populate the scope) so callers
      * omit the annotation entirely.
+     *
+     * <p>The result is cut to at most {@code maxBytes} UTF-8 bytes. One scope is shared by every
+     * span of a {@code ScopeSpans}, so the value is stored once per span and has to stay short.
      */
-    public static @Nullable String formatScope(@Nullable InstrumentationScope scope) {
+    public static @Nullable String formatScope(@Nullable InstrumentationScope scope, int maxBytes) {
         if (scope == null) {
             return null;
         }
@@ -138,9 +142,18 @@ public class OtlpTraceMapperUtils {
         }
         final String version = scope.getVersion();
         if (version.isEmpty()) {
-            return name;
+            return truncate(name, maxBytes);
         }
-        return name + '@' + version;
+        // cut each part before joining so an over-long name or version is not copied at full length
+        return truncate(truncate(name, maxBytes) + '@' + truncate(version, maxBytes), maxBytes);
+    }
+
+    private static String truncate(String value, int maxBytes) {
+        final String truncated = Utf8.truncate(value, maxBytes);
+        if (truncated == null) {
+            return value;
+        }
+        return truncated;
     }
 
     private record AgentAuth(String agentId, String agentName) {

@@ -39,6 +39,7 @@ import io.opentelemetry.proto.common.v1.InstrumentationScope;
 import io.opentelemetry.proto.trace.v1.Span;
 import io.opentelemetry.proto.trace.v1.Status;
 import org.jspecify.annotations.Nullable;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.util.HashSet;
@@ -58,6 +59,7 @@ public class OtlpTraceSpanMapper {
     private final OtlpExceptionInfoResolver exceptionInfoResolver;
     private final OtlpMessagingConsumerResolver messagingConsumerResolver;
     private final OtlpAttributeBoMapper attributeBoMapper;
+    private final int scopeMaxBytes;
 
     public OtlpTraceSpanMapper(OtlpTraceEventMapper eventMapper,
                                OtlpTraceLinkMapper linkMapper,
@@ -65,7 +67,8 @@ public class OtlpTraceSpanMapper {
                                OtlpEnvoyRecorder envoyRecorder,
                                OtlpExceptionInfoResolver exceptionInfoResolver,
                                OtlpMessagingConsumerResolver messagingConsumerResolver,
-                               OtlpAttributeBoMapper attributeBoMapper) {
+                               OtlpAttributeBoMapper attributeBoMapper,
+                               @Value("${pinpoint.collector.otlptrace.scope.max-bytes:256}") int scopeMaxBytes) {
         this.eventMapper = Objects.requireNonNull(eventMapper, "eventMapper");
         this.linkMapper = Objects.requireNonNull(linkMapper, "linkMapper");
         this.serverTypeResolver = Objects.requireNonNull(serverTypeResolver, "serverTypeResolver");
@@ -73,6 +76,10 @@ public class OtlpTraceSpanMapper {
         this.exceptionInfoResolver = Objects.requireNonNull(exceptionInfoResolver, "exceptionInfoResolver");
         this.messagingConsumerResolver = Objects.requireNonNull(messagingConsumerResolver, "messagingConsumerResolver");
         this.attributeBoMapper = Objects.requireNonNull(attributeBoMapper, "attributeBoMapper");
+        if (scopeMaxBytes < 1) {
+            throw new IllegalArgumentException("scopeMaxBytes must be >= 1: " + scopeMaxBytes);
+        }
+        this.scopeMaxBytes = scopeMaxBytes;
     }
 
     SpanBo map(IdAndName idAndName, Span span, InstrumentationScope scope) {
@@ -227,7 +234,7 @@ public class OtlpTraceSpanMapper {
         }
         // instrumentation scope identity ("name@version") — omitted when the SDK left the
         // scope name unset, so scope-less spans stay annotation-free.
-        final String scopeValue = OtlpTraceMapperUtils.formatScope(scope);
+        final String scopeValue = OtlpTraceMapperUtils.formatScope(scope, scopeMaxBytes);
         if (scopeValue != null) {
             spanBo.addAnnotation(AnnotationBo.of(AnnotationKey.OPENTELEMETRY_SCOPE.getCode(), scopeValue));
         }

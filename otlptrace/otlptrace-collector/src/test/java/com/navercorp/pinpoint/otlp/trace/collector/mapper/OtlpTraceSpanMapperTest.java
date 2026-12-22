@@ -215,7 +215,8 @@ class OtlpTraceSpanMapperTest {
                         new PulsarMessagingConsumerHandler(),
                         new RocketMQMessagingConsumerHandler(),
                         new ActiveMQMessagingConsumerHandler()), messagingTypeResolver),
-                new OtlpAttributeBoMapper(8192));
+                new OtlpAttributeBoMapper(8192),
+                256);
     }
 
     private static IdAndName id() {
@@ -291,6 +292,14 @@ class OtlpTraceSpanMapperTest {
         Span span = consumerKafkaSpan();
         SpanBo bo = newMapper().map(id(), span, NO_SCOPE);
         assertThat(findAnnotation(bo, AnnotationKey.OPENTELEMETRY_SCOPE.getCode())).isNull();
+    }
+
+    @Test
+    void map_scope_overLongName_isCutToScopeMaxBytes() {
+        Span span = consumerKafkaSpan();
+        SpanBo bo = newMapper().map(id(), span, scope("S".repeat(200_000), "1.0.0"));
+        assertThat(findAnnotation(bo, AnnotationKey.OPENTELEMETRY_SCOPE.getCode()))
+                .isEqualTo("S".repeat(256));
     }
 
     @Test
