@@ -107,6 +107,22 @@ class StackTraceParsersTest {
     }
 
     @Test
+    void node_frameShapes() {
+        // async prefix, a location without line info, a Windows path, an async frame without a function
+        assertThat(parse("nodejs", "at async Promise.all (index 0)")).containsExactly(
+                new StackFrame("Promise", "index 0", -1, "all"));
+        assertThat(parse("nodejs", "at Object.<anonymous> (C:\\app\\a.js:7:9)")).containsExactly(
+                new StackFrame("Object", "C:\\app\\a.js", 7, "<anonymous>"));
+        assertThat(parse("nodejs", "at async /app/a.js:3:1")).containsExactly(
+                new StackFrame("<anonymous>", "/app/a.js", 3, "<anonymous>"));
+        // "async" is the function when nothing else is in front of the parentheses
+        assertThat(parse("nodejs", "at async (x.js:1:2)")).containsExactly(
+                new StackFrame("<anonymous>", "x.js", 1, "async"));
+        // empty parentheses are not a frame
+        assertThat(parse("nodejs", "at f ()")).isEmpty();
+    }
+
+    @Test
     void node_selectedBySniffing_firstFrameWithoutLocation() {
         // Built-in frames carry no file:line:col tail; sniffing must keep scanning to the next frame.
         String stack = "TypeError: boom\n"
@@ -208,6 +224,33 @@ class StackTraceParsersTest {
         assertThat(frames.get(1).lineNumber()).isEqualTo(-1);
         // signature without a dot keeps the whole name as the method
         assertThat(frames.get(2)).isEqualTo(new StackFrame("<unknown>", "", -1, "lambda_method1"));
+    }
+
+    @Test
+    void dotnet_frameShapes() {
+        // a ")" inside the parameter list (tuple parameter)
+        assertThat(parse("dotnet", "at Ns.Foo.Bar((Int32, String) t) in /src/Foo.cs:line 12")).containsExactly(
+                new StackFrame("Ns.Foo", "/src/Foo.cs", 12, "Bar"));
+        // the file starts after the first ") in "
+        assertThat(parse("dotnet", "at A.B(x) in y) in /f.cs:line 3")).containsExactly(
+                new StackFrame("A", "y) in /f.cs", 3, "B"));
+        assertThat(parse("dotnet", "at A.B()")).containsExactly(
+                new StackFrame("A", "", -1, "B"));
+        // a line number that does not fit an int is unknown
+        assertThat(parse("dotnet", "at A.B(x) in /f.cs:line 99999999999")).containsExactly(
+                new StackFrame("A", "/f.cs", -1, "B"));
+        // text after the parameter list that is not a source location
+        assertThat(parse("dotnet", "at A.B(x) extra")).isEmpty();
+    }
+
+    @Test
+    void dotnet_sniffingMarker() {
+        final StackTraceParser parser = new DotNetStackTraceParser();
+        assertThat(parser.matches("at A.B(x) in /f.cs:line 3")).isTrue();
+        // the file is at least one character and stays on one line
+        assertThat(parser.matches("at A.B(x) in :line 3")).isFalse();
+        assertThat(parser.matches("at A.B(x) in /f.cs\n:line 3")).isFalse();
+        assertThat(parser.matches("at A.B(x) in /f.cs:line x")).isFalse();
     }
 
     @Test
