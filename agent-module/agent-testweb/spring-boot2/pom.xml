@@ -68,6 +68,8 @@
 
     <properties>
         <spring-boot.version>2.7.18</spring-boot.version>
+        <!-- Spring Boot 2.7.18 manages 5.3.31; follow spring5.version of the pinpoint root pom (last OSS 5.3.x) -->
+        <testweb.spring5.version>5.3.39</testweb.spring5.version>
         <!-- the container helpers under src/test use @AutoClose (JUnit 5.11+); Spring Boot 2.7 manages 5.8 -->
         <testweb.junit-jupiter.version>5.14.4</testweb.junit-jupiter.version>
 
@@ -89,6 +91,13 @@
                 <groupId>org.junit</groupId>
                 <artifactId>junit-bom</artifactId>
                 <version>${testweb.junit-jupiter.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>org.springframework</groupId>
+                <artifactId>spring-framework-bom</artifactId>
+                <version>${testweb.spring5.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
