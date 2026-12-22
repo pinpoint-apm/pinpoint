@@ -48,6 +48,7 @@ import java.util.concurrent.atomic.AtomicLong;
  */
 public class SpanService extends SpanGrpc.SpanImplBase {
     private static final Status EXECUTOR_REJECTED = Status.RESOURCE_EXHAUSTED.withDescription("Executor rejected");
+    private static final Status SPAN_EVENT_LIMIT_EXCEEDED = Status.INVALID_ARGUMENT.withDescription("Too many span events");
 
     private final Logger logger = LogManager.getLogger(this.getClass());
     private final boolean isDebug = logger.isDebugEnabled();
@@ -63,13 +64,15 @@ public class SpanService extends SpanGrpc.SpanImplBase {
     private final ServerRequestFactory serverRequestFactory;
     private final StreamCloseOnError streamCloseOnError;
     private final UidFetcherStreamService uidFetcherStreamService;
+    private final SpanEventLimit spanEventLimit;
 
     public SpanService(SimpleHandler<PSpan> spanHandler,
                        SimpleHandler<PSpanChunk> spanCheckHandler,
                        UidFetcherStreamService uidFetcherStreamService,
                        Executor executor,
                        ServerRequestFactory serverRequestFactory,
-                       StreamCloseOnError streamCloseOnError) {
+                       StreamCloseOnError streamCloseOnError,
+                       SpanEventLimit spanEventLimit) {
         this.spanHandler = Objects.requireNonNull(spanHandler, "spanHandler");
         this.spanCheckHandler = Objects.requireNonNull(spanCheckHandler, "spanCheckHandler");
 
@@ -77,11 +80,19 @@ public class SpanService extends SpanGrpc.SpanImplBase {
         this.executor = Objects.requireNonNull(executor, "executor");
         this.serverRequestFactory = Objects.requireNonNull(serverRequestFactory, "serverRequestFactory");
         this.streamCloseOnError = Objects.requireNonNull(streamCloseOnError, "streamCloseOnError");
+        this.spanEventLimit = Objects.requireNonNull(spanEventLimit, "spanEventLimit");
     }
 
     @Override
     public void sendSpanBatch(PSpanMessageBatch request, StreamObserver<PSpanResultBatch> responseObserver) {
         final Context current = Context.current();
+        // checked before queueing: a queued batch keeps every parsed span event until a worker takes it
+        if (!spanEventLimit.accept(request)) {
+            tLogger.warn("Failed to request. Too many span events. spans:{} spanEvents:{} limit:{} header:{}",
+                    request.getSpanCount(), SpanEventLimit.spanEventCount(request), spanEventLimit, ServerContext.getAgentInfo(current));
+            responseObserver.onError(SPAN_EVENT_LIMIT_EXCEEDED.asException());
+            return;
+        }
         final Runnable batchTask = current.wrap(() -> handleSpanBatch(current, request, responseObserver));
         try {
             executor.execute(batchTask);
@@ -144,6 +155,11 @@ public class SpanService extends SpanGrpc.SpanImplBase {
         }
 
         final Context current = Context.current();
+        if (!spanEventLimit.accept(spanMessage)) {
+            tLogger.warn("Failed to request. Too many span events. spanEvents:{} limit:{} header:{}",
+                    SpanEventLimit.spanEventCount(spanMessage), spanEventLimit, ServerContext.getAgentInfo(current));
+            return;
+        }
         final Runnable spanTask = current.wrap(() -> spanDispatch(current, spanMessage, call, responseObserver));
         try {
             executor.execute(spanTask);
