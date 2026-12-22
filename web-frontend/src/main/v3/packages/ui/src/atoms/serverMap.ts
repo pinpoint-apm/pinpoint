@@ -42,6 +42,16 @@ export const serverMapDataAtom = atom<GetServerMap.Response | FilteredMap.Respon
 export const serverMapFocusNodeIdAtom = atom<string | undefined>(undefined);
 
 /**
+ * 기간 조회 ↔ 실시간 전환에서 건너편 화면이 다시 고를 노드. 받는 화면이 한 번 읽고 비운다.
+ *
+ * 경로에 실을 수 없는 노드(다른 service 소속)만 여기로 넘긴다(→ `useCarrySelectedNode`).
+ * `path`는 목적지 경로다. 이동이 취소되어 남은 값을 다른 service의 map이 쓰지 않도록 비교한다.
+ */
+export const serverMapCarriedNodeAtom = atom<{ path: string; nodeKey: string } | undefined>(
+  undefined,
+);
+
+/**
  * 선택된 타겟과 **그것을 고른 경로**. 경로를 함께 담는 이유는 아래 `serverMapCurrentTargetAtom`
  * 주석 참고.
  */
@@ -113,10 +123,18 @@ export const serverMapCurrentTargetDataAtom = atom((get) => {
     return selectedUserNode ?? userNodes[0];
   } else if (currentTarget?.type === 'node') {
     const fallbackKey = `${currentTarget?.applicationName}^${currentTarget?.serviceType}`;
-    return getFlattenedNodes().find((node) => {
+    const nodes = getFlattenedNodes();
+    // 고른 노드의 key가 있으면 그것으로 먼저 찾는다. 이름이 같은 application이 여러 service에 있을 수
+    // 있어, 아래 이름 비교와 함께 찾으면 앞에 나온 다른 service의 노드가 잡힌다.
+    const selectedNode = currentTarget.id
+      ? nodes.find((node) => node.key === currentTarget.id)
+      : undefined;
+    if (selectedNode) {
+      return selectedNode;
+    }
+    return nodes.find((node) => {
       const nodeKey = (node as GetServerMap.NodeData).nodeKey;
       return (
-        node.key === currentTarget?.id ||
         node.key === fallbackKey ||
         nodeKey === currentTarget?.id ||
         nodeKey === fallbackKey ||

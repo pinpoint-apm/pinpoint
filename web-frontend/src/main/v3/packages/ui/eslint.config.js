@@ -72,8 +72,9 @@ export default [
     },
   },
   // 배럴 파일은 재수출만 하므로 Fast Refresh 규칙을 만족시킬 방법이 없다.
+  // 테스트 표지(`__fixtures__`)는 테스트만 읽으므로 Fast Refresh와 무관하다.
   {
-    files: ['**/index.{ts,tsx}'],
+    files: ['**/index.{ts,tsx}', '**/__fixtures__/**/*.{ts,tsx}'],
     rules: {
       'react-refresh/only-export-components': 'off',
     },

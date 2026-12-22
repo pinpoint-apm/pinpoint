@@ -8,6 +8,7 @@ import {
   findTopCallerWasApplication,
   getBaseNodeId,
   getSelectedTargetApplication,
+  getSelectedNodeApplication,
   getTimeSeriesApdexInfo,
   getUnknownNodeBaseApplication,
   isMergedMapTarget,
@@ -752,6 +753,79 @@ describe('Test serverMap helper utils', () => {
           findCallerApplication([inboundToWas], 'ApiGateway_SPRING_BOOT^USER'),
         ).toBeUndefined();
       });
+    });
+  });
+
+  // 기간 조회 ↔ 실시간 보기로 옮길 때 고른 노드를 경로에 싣는다. 건너편이 `findNodeOrSubNodeOfApplication`
+  // 으로 다시 찾으므로 같은 출처(`key`)에서 뽑아야 한다. (이슈 #11390)
+  describe('Test "getSelectedNodeApplication"', () => {
+    const SERVER = GetServerMap.NodeCategory.SERVER;
+
+    test('고른 서버 노드는 key에서 뽑은 application을 준다', () => {
+      const nodeData = {
+        key: 'blogService^b-1^TOMCAT',
+        applicationName: 'b-1',
+        serviceType: 'TOMCAT',
+        nodeCategory: SERVER,
+      } as GetServerMap.NodeData;
+
+      expect(getSelectedNodeApplication({ type: 'node' }, nodeData)).toEqual({
+        applicationName: 'b-1',
+        serviceType: 'TOMCAT',
+      });
+    });
+
+    test('다른 service group의 자식 노드도 그 노드를 준다', () => {
+      const nodeData = { key: 'B^b-2^TOMCAT', nodeCategory: SERVER };
+
+      expect(getSelectedNodeApplication({ type: 'node' }, nodeData)).toEqual({
+        applicationName: 'b-2',
+        serviceType: 'TOMCAT',
+      });
+    });
+
+    // 실린 application은 사이드 메뉴의 inspector 등 링크에도 쓰인다. DB·USER·UNKNOWN은 application이
+    // 아니고, 이름(`[host:port, …]` 등)을 인코딩 없이 경로에 실을 수도 없다.
+    test('서버가 아닌 노드는 싣지 않는다', () => {
+      expect(
+        getSelectedNodeApplication(
+          { type: 'node' },
+          { key: 'blogService^db1^MYSQL', nodeCategory: GetServerMap.NodeCategory.DATABASE },
+        ),
+      ).toBeNull();
+      expect(
+        getSelectedNodeApplication(
+          { type: 'node' },
+          { key: 'blogService^[k1:7777, k2:7777]^KAFKA_CLIENT' },
+        ),
+      ).toBeNull();
+    });
+
+    test('merged 묶음 자체는 싣지 않는다', () => {
+      expect(
+        getSelectedNodeApplication(
+          { type: 'node', nodes: [{ id: 'a-1^TOMCAT' }, { id: 'a-2^TOMCAT' }] },
+          undefined,
+        ),
+      ).toBeNull();
+    });
+
+    test('merged 목록에서 고른 서버 노드는 그 노드를 준다', () => {
+      expect(
+        getSelectedNodeApplication(
+          { type: 'node', nodes: [{ id: 'a-1^TOMCAT' }, { id: 'a-2^TOMCAT' }] },
+          { key: 'a-1^TOMCAT', nodeCategory: SERVER },
+        ),
+      ).toEqual({ applicationName: 'a-1', serviceType: 'TOMCAT' });
+    });
+
+    test('링크는 싣지 않는다', () => {
+      expect(getSelectedNodeApplication({ type: 'edge' }, { key: 'a^TOMCAT~b^TOMCAT' })).toBeNull();
+    });
+
+    test('고른 것이 없거나 map에서 찾지 못하면 싣지 않는다', () => {
+      expect(getSelectedNodeApplication(undefined, undefined)).toBeNull();
+      expect(getSelectedNodeApplication({ type: 'node' }, undefined)).toBeNull();
     });
   });
 });

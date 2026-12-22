@@ -184,7 +184,8 @@ export const getRealtimePath = getApplicationPath(APP_PATH.SERVER_MAP_REALTIME);
  *
  * application 세그먼트는 map을 그리는 규칙을 그대로 따른다. DEFAULT service는 고른 application
  * 하나를 기준으로 그리므로 세그먼트가 붙고, 그 외 service는 소속 application을 모두 모아 그려
- * 기준 application이 없으므로 붙지 않는다(라우트 로더가 실려 들어온 세그먼트를 지운다).
+ * 기준 application이 없다. 그래도 실려 들어온 세그먼트는 "이 노드를 보러 왔다"는 뜻이라 로더는 지우지
+ * 않고, 화면(`RealtimePage`)이 경로에서 지우기 전에 읽어 그 노드를 고른다(이슈 #11390).
  * 비DEFAULT에서 우측 패널(스캐터/액티브 스레드)의 조회 대상은 map에서 클릭한 노드로 정해진다.
  *
  * 기간은 "지금부터 5분 전"으로 화면이 직접 만들기 때문에 from/to는 싣지 않는다

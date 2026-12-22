@@ -128,7 +128,27 @@ service다** — 모든 조회에 `?serviceName=`이 실리고 캐시도 service
     (`findNodeOrSubNodeOfApplication`). map은 그 노드로 **한 번** 옮겨 보여준다
     (`serverMapFocusNodeIdAtom` → `ServerMapCore`의 `focusNodeId`). 기준 노드(`baseNodeId`)로 삼지는
     않는다 — 기준 노드가 바뀌면 cytoscape를 새로 만들고 강조 스타일도 달라진다. 같은 이유로 `/serverMap/{app}` → `/serviceMap/...`
-    리다이렉트도 application을 싣는다(실시간 보기는 싣지 않는다).
+    리다이렉트도, 사이드 메뉴의 Servicemap 링크도(inspector 등 application 단위 화면에서 넘어올 때
+    보던 application이 선택된 채로 열린다) application을 싣는다.
+  - **실시간 보기(`RealtimePage`)도 같은 처리를 한다** (이슈 #11390). 두 페이지는 훅 하나를 쓴다
+    (`useSelectPathApplication`) — 선택을 비우거나 덮어쓰는 페이지의 effect들보다 **뒤에서** 불러야
+    같은 commit에서 세운 선택이 남는다. 로더(`serviceMapRealtime.ts`)는
+    비DEFAULT의 application 세그먼트를 **지우지 않는다** — 로더가 리다이렉트로 지우면 화면이 읽을
+    기회가 없다. servicemap 로더와 `ServerMapPage`의 관계와 같다.
+  - **기간 조회 ↔ 실시간 전환은 고른 노드를 경로에 실어 이어 준다.** 선택은 경로에 묶여(아래 "map의
+    선택은 경로에 묶인다") 경로가 바뀌면 버려지므로, 건너편이 위 처리로 다시 고르게 한다. 실을 값은
+    `getSelectedNodeApplication` — 노드 `key`에서 뽑는다(건너편 매처와 같은 출처). **서버(WAS) 노드만**
+    싣는다 — 실린 application은 사이드 메뉴의 "지금 application"(`searchParametersAtom`)으로도 저장되어
+    inspector 등 링크에 쓰이고, DB·USER 이름은 인코딩 없이 경로에 실을 수 없다. 링크·merged 묶음도
+    싣지 않는다. **보고 있는 service의 노드만** 싣는다 — 펼친 service group의 자식(다른 service 소속)을
+    실으면 경로가 `/{page}/{보고 있는 service}/{그 노드}`가 되어, 위 "지금 application"으로 만든 메뉴
+    링크가 그 service에 없는 application을 연다(아래 사이드 메뉴 항목과 같은 규칙). 세 곳(두 페이지,
+    `useMenuItems`)이 같은 훅 `useSelectedNodeApplication`을 쓴다. **다른 service의 서버 노드는 두 페이지
+    사이에서만** 경로 대신 아톰(`serverMapCarriedNodeAtom`)에 노드 `key`로 맡겨 이어 준다
+    (`useCarrySelectedNode` → 받는 쪽은 같은 `useSelectPathApplication`). 메뉴 링크에는 영향이 없다. DEFAULT는 기준 application이 곧
+    조회 대상이라 그것을 그대로 싣는다.
+  - 경로에 실린 application을 지우기 전에는 조회 대상으로 세우지 않는다(`RealtimePage`·`Realtime`의
+    `requiresApplication && application`). 세우면 지우기 전 한 박자 동안 그 application으로 조회가 나간다.
 - **두 모드는 실시간 보기(`/serviceMap/realtime`)에도 그대로 있다.** 비DEFAULT에서는 우측 패널
   (스캐터/액티브 스레드)의 조회 대상이 map에서 클릭한 노드로 정해진다. 아무것도 고르지 않았으면
   map만 그리고, 우측 패널은 조회를 시작하지 않은 채 노드를 고르라는 안내 문구를 띄운다
@@ -259,6 +279,17 @@ service 전체를 대상으로 필터를 걸 수 있게 할지 정해지면 경�
   (`ServerListFetcher`), 실시간 액티브 스레드 → threadDump(`AgentActiveTable`)는 **고른 노드의
   service**다(아래 "화면의 service ≠ 조회 대상의 service"). 액티브 스레드는 비DEFAULT 실시간 보기에서
   경로에 application이 없으므로 application도 고른 노드에서 받는다.
+- **사이드 메뉴의 application 단위 화면 링크도 map에서 고른 노드를 이어받는다** (`useMenuItems`,
+  이슈 #11390). 평소 메뉴 링크는 경로에 실렸던 마지막 application(`searchParametersAtom`)을 싣는데,
+  map 화면에서는 그 값이 고른 노드와 무관하다(비DEFAULT는 경로에 application이 없고, DEFAULT는 map의
+  기준이다). 그래서 지금 경로에서 고른 **서버 노드**가 있으면 그 노드와 지금 화면의 기간을 싣는다.
+  Servicemap 메뉴 링크는 비DEFAULT일 때만 고른 노드를 싣는다(DEFAULT는 실린 application이 map의 기준이
+  되어 누르면 map이 바뀐다).
+  - **보고 있는 service의 노드만 이어받는다.** 펼친 service group의 자식(다른 service 소속)은 USER처럼
+    고르지 않은 것으로 보고 평소 값을 싣는다. 그 노드를 실으려면 경로의 service도 그 service로 바꿔야
+    하는데, 경로의 service가 바뀌면 전역 선택값이 따라 바뀐다(`useSyncSelectedServiceWithPath`).
+    사용자가 고른 service는 메뉴 이동으로 바뀌면 안 된다. (우측 서버 목록 → inspector 링크는 지금도
+    노드의 service를 싣는다 — 위 항목.) → `useSelectedNodeApplication`
 - serviceName은 백엔드가 형식을 검증하지 않으므로(`ServiceNameRequest`에 제약이 없다) `/`나 `@`가
   들어올 수 있다. 반드시 `encodeURIComponent`로 싣는다.
 - **읽을 때는 인코딩된 raw pathname을 넘긴다.** react-router의 `params`는 디코딩된 값이라

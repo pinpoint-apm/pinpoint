@@ -1,9 +1,13 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { render } from '@testing-library/react';
+import { act, render } from '@testing-library/react';
+import { createStore, Provider, useAtomValue } from 'jotai';
+import { serverMapCarriedNodeAtom, serverMapCurrentTargetAtom } from '@pinpoint-fe/ui/src/atoms';
 import { GetServiceMap } from '@pinpoint-fe/ui/src/constants';
 
 const mockUseGetServiceMap = vi.fn();
 const mockIsDefaultService = vi.fn();
+const mockServerMapCore = vi.fn();
+let mockApplication: { applicationName: string; serviceType: string } | null;
 const mockQueryOption = {
   inbound: 3,
   outbound: 2,
@@ -16,7 +20,7 @@ vi.mock('@pinpoint-fe/ui/src/hooks', () => ({
   useIsDefaultService: () => mockIsDefaultService(),
   useExperimentals: () => ({ statisticsAgentState: { value: true } }),
   useServerMapSearchParameters: () => ({
-    application: { applicationName: 'a-1', serviceType: 'SPRING_BOOT' },
+    application: mockApplication,
     dateRange: { from: new Date('2024-01-01T00:00:00'), to: new Date('2024-01-01T01:00:00') },
     queryOption: mockQueryOption,
   }),
@@ -25,11 +29,15 @@ vi.mock('@pinpoint-fe/ui/src/hooks', () => ({
 vi.mock('@pinpoint-fe/ui/src/hooks/serverMap', () => ({
   useMapNodeFilter: () => [{ hidden: new Set() }, vi.fn()],
   useClearHiddenTarget: () => undefined,
+  useServerMapCurrentTarget: () => useAtomValue(serverMapCurrentTargetAtom),
 }));
 
 // cytoscape를 끌고 오는 실제 map은 이 테스트의 관심사가 아니다. 조회 파라미터만 본다.
 vi.mock('../ServerMap/ServerMapCore', () => ({
-  ServerMapCore: () => null,
+  ServerMapCore: (props: { selectedId?: string }) => {
+    mockServerMapCore(props);
+    return null;
+  },
 }));
 
 vi.mock('react-i18next', () => ({
@@ -42,6 +50,7 @@ const getRequestedParams = (): GetServiceMap.Parameters => mockUseGetServiceMap.
 
 describe('ServiceMapFetcher', () => {
   beforeEach(() => {
+    mockApplication = { applicationName: 'a-1', serviceType: 'SPRING_BOOT' };
     mockUseGetServiceMap.mockReturnValue({ data: undefined, isLoading: false, error: null });
   });
 
@@ -79,5 +88,61 @@ describe('ServiceMapFetcher', () => {
     expect(params.wasOnly).toBeUndefined();
     expect(params.bidirectional).toBeUndefined();
     expect(params.applicationName).toBeUndefined();
+  });
+
+  // 페이지가 선택을 세우기 전에 map이 먼저 그려지면 전체 기준으로 그렸다가 옮겨 가며 흔들린다.
+  describe('the node carried into a map without a base application', () => {
+    const node = (service: string, name: string) => ({
+      key: `${service}^${name}^SPRING_BOOT`,
+      applicationName: name,
+      serviceType: 'SPRING_BOOT',
+    });
+    const response = {
+      applicationMapData: {
+        nodeDataArray: [
+          node('A', 'a-1'),
+          { type: 'service', key: 'B', serviceName: 'B', nodes: [node('B', 'a-1')] },
+        ],
+        linkDataArray: [],
+      },
+    };
+    const selectedId = () => mockServerMapCore.mock.lastCall?.[0].selectedId;
+    const renderFetcher = (store = createStore()) => {
+      mockIsDefaultService.mockReturnValue(false);
+      mockUseGetServiceMap.mockReturnValue({ data: response, isLoading: false, error: null });
+      const ui = () => (
+        <Provider store={store}>
+          <ServiceMapFetcher />
+        </Provider>
+      );
+      const { rerender } = render(ui());
+      return { store, rerender: () => rerender(ui()) };
+    };
+
+    test('is given to the map from the first render, and kept after the path is cleaned', () => {
+      const { rerender } = renderFetcher();
+      expect(mockServerMapCore.mock.calls[0][0].selectedId).toBe('A^a-1^SPRING_BOOT');
+
+      mockApplication = null;
+      rerender();
+      expect(selectedId()).toBe('A^a-1^SPRING_BOOT');
+    });
+
+    test('is found by its key when it belongs to another service', () => {
+      mockApplication = null;
+      const store = createStore();
+      store.set(serverMapCarriedNodeAtom, { path: '/', nodeKey: 'B^a-1^SPRING_BOOT' });
+      renderFetcher(store);
+
+      expect(mockServerMapCore.mock.calls[0][0].selectedId).toBe('B^a-1^SPRING_BOOT');
+    });
+
+    test('does not come back when the real selection is cleared', () => {
+      const { store } = renderFetcher();
+      act(() => store.set(serverMapCurrentTargetAtom, { id: 'A^a-1^SPRING_BOOT', type: 'node' }));
+      act(() => store.set(serverMapCurrentTargetAtom, undefined));
+
+      expect(selectedId()).toBeUndefined();
+    });
   });
 });
