@@ -4,26 +4,34 @@ import { MergedEdge, MergedNode } from '@pinpoint-fe/server-map';
 import {
   serverMapDataAtom,
   currentServerAtom,
+  serverMapCarriedNodeAtom,
   serverMapCurrentTargetAtom,
   serverMapFocusNodeIdAtom,
 } from '@pinpoint-fe/ui/src/atoms';
-import { EXPERIMENTAL_CONFIG_KEYS } from '@pinpoint-fe/ui/src/constants';
+import { EXPERIMENTAL_CONFIG_KEYS, GetServerMap } from '@pinpoint-fe/ui/src/constants';
 import {
   useExperimentals,
   useGetServiceMap,
   useIsDefaultService,
   useServerMapSearchParameters,
 } from '@pinpoint-fe/ui/src/hooks';
-import { useClearHiddenTarget, useMapNodeFilter } from '@pinpoint-fe/ui/src/hooks/serverMap';
+import {
+  useClearHiddenTarget,
+  useMapNodeFilter,
+  useServerMapCurrentTarget,
+} from '@pinpoint-fe/ui/src/hooks/serverMap';
 import { useTranslation } from 'react-i18next';
 import {
+  findNodeOrSubNodeOfApplication,
   findServiceGroupLink,
   findServiceGroupNode,
   flattenServiceMapResponse,
   getBaseNodeId,
   getServerImagePath,
+  isNodeHidden,
   parseBaseNodeId,
   toBasicISOString,
+  withServiceGroupChildren,
 } from '@pinpoint-fe/ui/src/utils';
 import { ServerMapCore, ServerMapCoreProps } from '../ServerMap/ServerMapCore';
 
@@ -84,6 +92,31 @@ export const ServiceMapFetcher = ({ shouldPoll, ...props }: ServiceMapFetcherPro
   // 숨긴 상태도 그때 초기화된다(→ `useMapNodeFilter`).
   const [nodeFilter, setNodeFilter] = useMapNodeFilter();
   useClearHiddenTarget(nodeFilter, baseNodeId);
+
+  // 들어올 때 실려 온 노드(경로의 application, 또는 실시간 전환에서 맡긴 노드). 페이지는 경로를 정리한
+  // 다음에야 그것을 고르므로(`useSelectPathApplication`), map이 캐시에 있으면 전체 기준으로 먼저 그려졌다가
+  // 그 노드로 옮겨 가며 화면이 흔들린다. 고르기 전에도 map에는 선택으로 알려 처음부터 그 자리에 그린다.
+  const carriedNode = useAtomValue(serverMapCarriedNodeAtom);
+  const [arrival, setArrival] = React.useState(() =>
+    isDefaultService ? undefined : { application, nodeKey: carriedNode?.nodeKey },
+  );
+  const targetOnPath = useServerMapCurrentTarget();
+  React.useEffect(() => {
+    // 실제 선택이 섰으면 할 일이 끝났다. 남겨 두면 선택을 풀었을 때 이 노드가 다시 강조된다.
+    if (targetOnPath) {
+      setArrival(undefined);
+    }
+  }, [targetOnPath]);
+  const arrivalNodeId = React.useMemo(() => {
+    const nodes = data?.applicationMapData?.nodeDataArray as GetServerMap.NodeData[] | undefined;
+    if (!arrival || !nodes) {
+      return undefined;
+    }
+    const node = arrival.application
+      ? findNodeOrSubNodeOfApplication(nodes, arrival.application)
+      : withServiceGroupChildren(nodes).find(({ key }) => key === arrival.nodeKey);
+    return node && !isNodeHidden(nodeFilter, node.key) ? node.key : undefined;
+  }, [arrival, data, nodeFilter]);
 
   React.useEffect(() => {
     setDataAtom(data);
@@ -189,7 +222,7 @@ export const ServiceMapFetcher = ({ shouldPoll, ...props }: ServiceMapFetcherPro
       selectedSubLinkId={serverMapCurrentTarget?.id}
       // 팝업에서 고른 자식처럼 그래프를 클릭하지 않은 선택도 map이 기억해야, 묶고 펼칠 때
       // 그 요소(또는 그것을 대신 그리는 묶음 요소)를 하이라이트할 수 있다.
-      selectedId={serverMapCurrentTarget?.id}
+      selectedId={serverMapCurrentTarget?.id ?? arrivalNodeId}
       onMergeStateChange={handleMergeStateChange}
       // 기준 노드가 없는 map에서 페이지가 대신 고른 노드(링크로 들어온 application)를 보여준다.
       focusNodeId={focusNodeId}

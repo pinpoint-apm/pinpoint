@@ -104,6 +104,9 @@ export const ServerMap = ({
   // 데이터 effect가 최신 값을 읽도록 ref에 둔다(그 effect의 deps는 data뿐이다).
   const hiddenIdsRef = React.useRef(hiddenIds);
   hiddenIdsRef.current = hiddenIds;
+  // cytoscape 이벤트 핸들러는 한 번 등록되어 이후 렌더의 값을 보지 못하므로 선택도 ref로 읽는다.
+  const selectedIdRef = React.useRef(selectedId);
+  selectedIdRef.current = selectedId;
   const renderNodeRef = React.useRef(renderNode);
   renderNodeRef.current = renderNode;
 
@@ -242,6 +245,12 @@ export const ServerMap = ({
             rankSep: 200,
           } as DagreLayoutOptions);
           layoutRef.current?.run();
+          // 기준 노드가 없는 map은 배치할 때마다 전체 노드를 가운데에 둔다(`layoutready`). 선택이 있으면
+          // 그것을 보여준다 — 캐시된 map에서 고른 노드로 옮긴 뒤 다시 조회한 map이 오면 자리를 잃는다.
+          const selectedElement = selectedId ? findDrawnElement(cy, selectedId) : undefined;
+          if (selectedElement?.nonempty() && cy.getElementById(baseNodeId).empty()) {
+            cy.center(selectedElement);
+          }
         } else {
           // 펼치거나 접은 group, 자식이 늘거나 준 상자를 제자리에 놓는다. 한 응답에 여럿이 함께 실릴 수
           // 있어 한꺼번에 넘긴다(하나씩 놓으면 뒤에 놓은 것이 앞의 것에 밀린 것을 지운다).
@@ -401,7 +410,11 @@ export const ServerMap = ({
       });
       cy.on('layoutready', () => {
         const baseNode = cy.getElementById(baseNodeId);
-        highlightNode(baseNode);
+        // 데이터가 다시 와서 배치를 새로 해도 선택은 그대로다. 기준 노드만 하이라이트하면 선택한 노드의
+        // 하이라이트가 사라지고, selectedId가 바뀌지 않았으므로 다시 입힐 곳도 없다.
+        highlightElement(
+          getHighlightTarget(cy, { selectedId: selectedIdRef.current, clickedId: '', baseNodeId }),
+        );
         cy.resize();
         // baseNodeId가 실제 노드 id와 어긋나면 baseNode가 빈 컬렉션이고,
         // cy.center(empty)는 아무 동작도 하지 않아 노드가 화면 밖/구석에 남는다.

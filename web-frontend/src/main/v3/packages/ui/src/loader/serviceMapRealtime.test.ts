@@ -68,12 +68,11 @@ describe('serviceMapRealtimeLoader', () => {
       makeArgs(`http://localhost/serviceMap/realtime/${APP}`),
     )) as unknown as Redirect;
 
-    // 'team/a'는 DEFAULT가 아니므로 기준 application이 없다. 세그먼트 인코딩만 확인한다.
-    expect(result.url).toBe('/serviceMap/realtime/team%2Fa');
+    expect(result.url).toBe(`/serviceMap/realtime/team%2Fa/${APP}`);
   });
 
-  // 옛 링크이면서 현재 service가 DEFAULT가 아니면 "service를 붙인다"와 "application을 뗀다"가
-  // 둘 다 걸린다. 한 번에 목적지로 가지 않으면 화면이 두 번 움직인다.
+  // 옛 링크이면서 현재 service가 DEFAULT가 아니어도 application은 남긴다(화면이 읽어 그 노드를 고른다).
+  // 목적지에서 다시 리다이렉트되지 않아야 화면이 두 번 움직이지 않는다.
   test('moves a legacy link to its final path in one redirect', async () => {
     (getRequestService as Mock).mockReturnValue('blogService');
 
@@ -81,8 +80,11 @@ describe('serviceMapRealtimeLoader', () => {
       makeArgs(`http://localhost/serviceMap/realtime/${APP}`),
     )) as unknown as Redirect;
 
-    expect(result.url).toBe('/serviceMap/realtime/blogService');
-    expect(await serviceMapRealtimeLoader(makeArgs(`http://localhost${result.url}`))).toBeNull();
+    expect(result.url).toBe(`/serviceMap/realtime/blogService/${APP}`);
+    expect(await serviceMapRealtimeLoader(makeArgs(`http://localhost${result.url}`))).toEqual({
+      applicationName: 'TestApp',
+      serviceType: 'SPRING_BOOT',
+    });
   });
 
   // DEFAULT는 고를 대상이 있으므로 되돌리지 않는다. 화면이 application 선택 박스를 띄운다.
@@ -99,15 +101,24 @@ describe('serviceMapRealtimeLoader', () => {
     ).toBeNull();
   });
 
-  // 다른 화면 링크를 타고 실려 들어온 application. 그대로 두면 클릭한 노드가 아니라
-  // 그 application의 수치를 우측 패널에 보여준다.
-  test('drops an application carried into a non-DEFAULT service', async () => {
+  // DEFAULT가 아닌 service에 실려 들어온 application(기간 조회에서 고른 노드 등)은 로더가 지우지
+  // 않는다. 화면(`RealtimePage`)이 지우기 전에 읽어 그 노드를 고른다. 여기서 지우면 읽을 기회가
+  // 없다. (이슈 #11390)
+  test('keeps an application carried into a non-DEFAULT service for the page to select', async () => {
+    expect(
+      await serviceMapRealtimeLoader(
+        makeArgs(`http://localhost/serviceMap/realtime/blogService/${APP}`),
+      ),
+    ).toEqual({ applicationName: 'TestApp', serviceType: 'SPRING_BOOT' });
+  });
+
+  test('keeps the application while dropping the query string of a non-DEFAULT service', async () => {
     const result = (await serviceMapRealtimeLoader(
-      makeArgs(`http://localhost/serviceMap/realtime/blogService/${APP}`),
+      makeArgs(`http://localhost/serviceMap/realtime/blogService/${APP}?from=1&to=2`),
     )) as unknown as Redirect;
 
     expect(result.__isRedirect).toBe(true);
-    expect(result.url).toBe('/serviceMap/realtime/blogService');
+    expect(result.url).toBe(`/serviceMap/realtime/blogService/${APP}`);
   });
 
   test('returns null when an exception is thrown', async () => {

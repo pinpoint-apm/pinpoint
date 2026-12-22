@@ -72,12 +72,12 @@ describe('resolveHiddenPageRedirect', () => {
       );
     });
 
-    // 실시간 보기에는 링크로 들어온 application을 선택해 두는 처리가 없다. 예전처럼 지운다.
-    test('drops the application of the realtime view for a non-DEFAULT service', async () => {
+    // 실시간 보기도 화면이 경로에서 지우기 전에 읽어 그 노드를 선택해 둔다. (이슈 #11390)
+    test('keeps the application of the realtime view for a non-DEFAULT service', async () => {
       (getRequestService as Mock).mockReturnValue('blogService');
 
       await expect(resolve(`/serverMap/realtime/${APP}`)).resolves.toBe(
-        '/serviceMap/realtime/blogService',
+        `/serviceMap/realtime/blogService/${APP}`,
       );
     });
 

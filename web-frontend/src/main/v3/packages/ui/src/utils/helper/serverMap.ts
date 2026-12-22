@@ -574,3 +574,39 @@ export const getSelectedTargetApplication = (
     ? { applicationName: sourceInfo.applicationName, serviceType: sourceInfo.serviceType }
     : undefined;
 };
+
+/**
+ * 고른 노드를 다른 map 화면(기간 조회 ↔ 실시간 보기)으로 이어 보낼 때 경로에 실을 application.
+ * 노드를 고르지 않았으면 null이다.
+ *
+ * 기준 application이 없는 map(비DEFAULT servicemap)은 경로의 application을 지우기 전에 읽어 그 노드를
+ * 다시 고른다(`findNodeOrSubNodeOfApplication`, 이슈 #11280). 그래서 그 매처와 **같은 출처**인 노드
+ * `key`에서 뽑는다(`parseNodeApplication`). 표시용 `applicationName`/`serviceType`을 실으면 desc≠name인
+ * 타입에서 건너편이 그 노드를 찾지 못한다.
+ *
+ * - **서버(WAS) 노드만 싣는다.** 실린 application은 경로에서 지워지기 전에 사이드 메뉴의 "지금
+ *   application"(`searchParametersAtom`)으로도 저장되어 inspector 같은 화면 링크에 쓰인다. DB·USER·
+ *   UNKNOWN 노드가 실리면 그 링크가 application이 아닌 것을 여는 깨진 화면이 된다. 이름도 자유로워
+ *   (`[host:port, …]` 등) 인코딩 없이 경로 세그먼트에 실을 수 없다. 실시간 보기도 서버 노드만
+ *   차트를 그리므로 잃는 것이 없다.
+ * - 링크는 싣지 않는다. 출발지 노드를 실으면 고르지 않은 노드가 선택된다.
+ * - merged 묶음 자체도 싣지 않는다. 여러 노드를 묶은 것이라 하나로 정할 수 없다
+ *   (묶음 목록에서 고른 노드는 데이터가 잡히므로 그 노드를 싣는다 → `isMergedMapTarget`).
+ */
+export const getSelectedNodeApplication = (
+  currentTarget: { type?: 'node' | 'edge'; nodes?: unknown[]; edges?: unknown[] } | undefined,
+  currentTargetData: unknown,
+): ApplicationType | null => {
+  if (currentTarget?.type !== 'node' || isMergedMapTarget(currentTarget, currentTargetData)) {
+    return null;
+  }
+
+  const nodeData = currentTargetData as
+    Pick<GetServerMap.NodeData, 'key' | 'nodeCategory'> | undefined;
+
+  if (nodeData?.nodeCategory !== GetServerMap.NodeCategory.SERVER) {
+    return null;
+  }
+
+  return parseNodeApplication(nodeData.key);
+};

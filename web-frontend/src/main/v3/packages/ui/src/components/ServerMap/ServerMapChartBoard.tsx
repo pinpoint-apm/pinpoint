@@ -18,7 +18,7 @@ import {
   ScatterChartStatic,
   ChartsBoardHeader,
 } from '@pinpoint-fe/ui/src/components';
-import { GetServerMap } from '@pinpoint-fe/ui/src/constants';
+import { ApplicationType, GetServerMap } from '@pinpoint-fe/ui/src/constants';
 import {
   useExperimentals,
   useServerMapSearchParameters,
@@ -72,6 +72,8 @@ export interface ServerMapChartsBoardFetcherProps extends Omit<
   'timestamp' | 'nodeData' | 'header'
 > {
   authorizationGuideUrl?: string;
+  /** 경로에서 지웠지만 아직 map에서 고르지 못한 application. 그동안 경로에 있는 것처럼 그린다. */
+  pendingApplication?: ApplicationType;
   currentPanelWidth: number;
   SERVER_LIST_WIDTH: number;
   resizeHandleWidth: number;
@@ -80,6 +82,7 @@ export interface ServerMapChartsBoardFetcherProps extends Omit<
 
 export const ServerMapChartsBoardFetcher = ({
   authorizationGuideUrl,
+  pendingApplication,
   currentPanelWidth,
   SERVER_LIST_WIDTH,
   resizeHandleWidth,
@@ -89,7 +92,13 @@ export const ServerMapChartsBoardFetcher = ({
 }: ServerMapChartsBoardFetcherProps) => {
   const { t } = useTranslation();
   const experimentalOption = useExperimentals();
-  const { application, dateRange, queryOption, pathname } = useServerMapSearchParameters();
+  const {
+    application: pathApplication,
+    dateRange,
+    queryOption,
+    pathname,
+  } = useServerMapSearchParameters();
+  const application = pathApplication ?? pendingApplication;
   // 노드 필터. map과 같은 scope로 읽는다(→ `useMapNodeFilter`). 묶음 노드 목록에서 숨긴 노드를 뺀다.
   const nodeFilter = useMapNodeFilterState();
 

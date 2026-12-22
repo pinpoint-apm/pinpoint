@@ -1,15 +1,23 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import React from 'react';
 import { act, render, screen } from '@testing-library/react';
-import { createStore, Provider, useAtomValue, useSetAtom } from 'jotai';
-import { MemoryRouter, useLocation } from 'react-router';
-import {
-  serverMapCurrentTargetAtom,
-  serverMapDataAtom,
-  serverMapFocusNodeIdAtom,
-} from '@pinpoint-fe/ui/src/atoms';
+import { createStore, Provider } from 'jotai';
+import { createMemoryRouter, MemoryRouter, Route, RouterProvider, Routes } from 'react-router';
+import { serverMapCurrentTargetAtom, serverMapDataAtom } from '@pinpoint-fe/ui/src/atoms';
 import { GetServerMap } from '@pinpoint-fe/ui/src/constants';
-import { getServiceMapPath } from '@pinpoint-fe/ui/src/utils';
+import { getServiceMapPath, getServiceMapRealtimePath } from '@pinpoint-fe/ui/src/utils';
+import {
+  SERVICE,
+  TARGET,
+  FakeMapView,
+  Probe,
+  appNode,
+  currentTarget,
+  deliver,
+  deliverMapWithTarget,
+  expectTargetSelected,
+  mapOf,
+} from './__fixtures__/mapPage';
 import { ServerMapPage } from './ServerMap';
 
 /**
@@ -26,6 +34,9 @@ const datePicker = vi.hoisted(() => ({
     | undefined,
 }));
 
+/** 우측 패널이 마지막으로 받은, 곧 고를 application. */
+const chartsBoard = vi.hoisted(() => ({ pendingApplication: undefined as unknown }));
+
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
@@ -41,13 +52,23 @@ vi.mock('@pinpoint-fe/ui', () => ({
   HelpPopover: () => null,
   ApplicationCombinedList: () => null,
   ServerMap: () => null,
-  LayoutWithHorizontalResizable: ({ children }: { children: React.ReactNode[] }) => (
-    <div>{children[0]}</div>
+  LayoutWithHorizontalResizable: ({
+    children,
+  }: {
+    children: [React.ReactNode, (sizes: object) => React.ReactNode];
+  }) => (
+    <div>
+      {children[0]}
+      {children[1]({})}
+    </div>
   ),
 }));
 
 vi.mock('@pinpoint-fe/ui/src/components/ServerMap/ServerMapChartBoard', () => ({
-  ServerMapChartsBoard: () => null,
+  ServerMapChartsBoard: ({ pendingApplication }: { pendingApplication?: unknown }) => {
+    chartsBoard.pendingApplication = pendingApplication;
+    return null;
+  },
 }));
 
 // hooks barrel도 차트 라이브러리까지 끌어온다. 페이지가 쓰는 훅만 그 파일에서 직접 읽는다.
@@ -61,11 +82,18 @@ vi.mock('@pinpoint-fe/ui/src/hooks', async () => ({
 }));
 
 vi.mock('@pinpoint-fe/ui/src/hooks/serverMap', async () => ({
-  useServerMapCurrentTarget: (
-    await vi.importActual<
-      typeof import('@pinpoint-fe/ui/src/hooks/serverMap/useServerMapCurrentTarget')
-    >('@pinpoint-fe/ui/src/hooks/serverMap/useServerMapCurrentTarget')
-  ).useServerMapCurrentTarget,
+  ...(await vi.importActual<
+    typeof import('@pinpoint-fe/ui/src/hooks/serverMap/useServerMapCurrentTarget')
+  >('@pinpoint-fe/ui/src/hooks/serverMap/useServerMapCurrentTarget')),
+  ...(await vi.importActual<
+    typeof import('@pinpoint-fe/ui/src/hooks/serverMap/useCarrySelectedNode')
+  >('@pinpoint-fe/ui/src/hooks/serverMap/useCarrySelectedNode')),
+  ...(await vi.importActual<
+    typeof import('@pinpoint-fe/ui/src/hooks/serverMap/useSelectPathApplication')
+  >('@pinpoint-fe/ui/src/hooks/serverMap/useSelectPathApplication')),
+  ...(await vi.importActual<
+    typeof import('@pinpoint-fe/ui/src/hooks/serverMap/useSelectedNodeApplication')
+  >('@pinpoint-fe/ui/src/hooks/serverMap/useSelectedNodeApplication')),
   useFilterWizardOnClickApply: () => vi.fn(),
   useServerMapOnClickMenuItem: () => vi.fn(),
   useMapNodeFilterState: () => mockNodeFilter.current,
@@ -76,38 +104,7 @@ const mockNodeFilter = vi.hoisted(() => ({
   current: { hidden: new Set<string>() } as { hidden: ReadonlySet<string> },
 }));
 
-const SERVICE = 'blogService';
 const PERIOD = 'from=2026-11-26-10-00-00&to=2026-11-26-10-05-00';
-const TARGET = { applicationName: 'b-1', serviceType: 'TOMCAT' };
-
-const appNode = (key: string, applicationName: string, serviceType = 'TOMCAT') =>
-  ({ key, applicationName, serviceType }) as GetServerMap.NodeData;
-
-const mapOf = (nodeDataArray: GetServerMap.NodeData[]) =>
-  ({
-    applicationMapData: { nodeDataArray, linkDataArray: [] },
-  }) as unknown as GetServerMap.Response;
-
-/** map이 도착하는 것을 흉내 낸다. 테스트가 `deliver`로 원하는 때에 응답을 넣는다. */
-let deliver: (data: GetServerMap.Response | undefined) => void = () => {};
-const FakeMapView = () => {
-  const setData = useSetAtom(serverMapDataAtom);
-  deliver = (data) => setData(data);
-  return null;
-};
-
-const Probe = () => {
-  const target = useAtomValue(serverMapCurrentTargetAtom);
-  const focusNodeId = useAtomValue(serverMapFocusNodeIdAtom);
-  const { pathname } = useLocation();
-  return (
-    <>
-      <div data-testid="path">{pathname}</div>
-      <div data-testid="focus">{focusNodeId ?? ''}</div>
-      <div data-testid="target">{target ? JSON.stringify(target) : ''}</div>
-    </>
-  );
-};
 
 const renderPage = (
   path: string,
@@ -120,25 +117,32 @@ const renderPage = (
   render(
     <Provider store={store}>
       <MemoryRouter initialEntries={[path]}>
-        <ServerMapPage
-          MapView={FakeMapView as never}
-          requiresApplication={requiresApplication}
-          serviceName={SERVICE}
-          getPagePath={(application, queryParams) =>
-            getServiceMapPath(SERVICE, application, queryParams)
-          }
-        />
+        <Routes>
+          {/* 실시간 보기는 다른 화면이다. 이 페이지가 그 경로에 남아 있으면 경로를 제 것처럼 다룬다. */}
+          <Route path="/serviceMap/realtime/*" element={null} />
+          <Route
+            path="*"
+            element={
+              <ServerMapPage
+                MapView={FakeMapView as never}
+                requiresApplication={requiresApplication}
+                serviceName={SERVICE}
+                getPagePath={(application, queryParams) =>
+                  getServiceMapPath(SERVICE, application, queryParams)
+                }
+                getRealtimePagePath={(application) =>
+                  getServiceMapRealtimePath(SERVICE, application)
+                }
+              />
+            }
+          />
+        </Routes>
         <Probe />
       </MemoryRouter>
     </Provider>,
   );
 
   return store;
-};
-
-const currentTarget = () => {
-  const text = screen.getByTestId('target').textContent;
-  return text ? JSON.parse(text) : undefined;
 };
 
 describe('ServerMapPage without a base application', () => {
@@ -149,20 +153,9 @@ describe('ServerMapPage without a base application', () => {
     expect(screen.getByTestId('path').textContent).toBe(`/serviceMap/${SERVICE}`);
     expect(currentTarget()).toBeUndefined();
 
-    act(() =>
-      deliver(
-        mapOf([appNode(`${SERVICE}^a-1^TOMCAT`, 'a-1'), appNode(`${SERVICE}^b-1^TOMCAT`, 'b-1')]),
-      ),
-    );
+    deliverMapWithTarget();
 
-    expect(currentTarget()).toEqual({
-      id: `${SERVICE}^b-1^TOMCAT`,
-      ...TARGET,
-      imgPath: expect.stringContaining('TOMCAT'),
-      type: 'node',
-    });
-    // 기준 노드가 없는 map은 전체를 기준으로 센터링하므로 그 노드로 옮겨 달라고 요청한다.
-    expect(screen.getByTestId('focus').textContent).toBe(`${SERVICE}^b-1^TOMCAT`);
+    expectTargetSelected();
   });
 
   // map이 이미 캐시에 있어 경로를 지우기 전에 도착한 경우. 그때 세우면 지우기 전 경로로 도장이
@@ -194,6 +187,66 @@ describe('ServerMapPage without a base application', () => {
 
     expect(currentTarget()).toMatchObject({ id: 'B^b-1^TOMCAT', ...TARGET, type: 'node' });
     expect(screen.getByTestId('focus').textContent).toBe('B^b-1^TOMCAT');
+  });
+
+  // 실제 라우터는 로더를 기다리느라 경로를 한 박자 늦게 지운다. 그 사이 map이 다시 와도 임시 선택을 세우지
+  // 않아야 한다. 세우면 경로를 지울 때 풀렸다가 다시 서며 map과 우측 패널이 흔들린다.
+  test('selects nothing until the path is cleaned, and keeps the panel on the application', async () => {
+    let finishLoader = () => {};
+    let isFirst = true;
+    const store = createStore();
+    const router = createMemoryRouter(
+      [
+        {
+          path: '*',
+          loader: () => {
+            if (isFirst) {
+              isFirst = false;
+              return null;
+            }
+            return new Promise((resolve) => (finishLoader = () => resolve(null)));
+          },
+          element: (
+            <>
+              <ServerMapPage
+                MapView={FakeMapView as never}
+                requiresApplication={false}
+                serviceName={SERVICE}
+                getPagePath={(application, queryParams) =>
+                  getServiceMapPath(SERVICE, application, queryParams)
+                }
+              />
+              <Probe />
+            </>
+          ),
+        },
+      ],
+      { initialEntries: [`/serviceMap/${SERVICE}/b-1@TOMCAT?${PERIOD}`] },
+    );
+    render(
+      <Provider store={store}>
+        <RouterProvider router={router} />
+      </Provider>,
+    );
+    await screen.findByTestId('path');
+
+    deliverMapWithTarget();
+    expect(screen.getByTestId('path').textContent).toBe(`/serviceMap/${SERVICE}/b-1@TOMCAT`);
+    expect(currentTarget()).toBeUndefined();
+    expect(chartsBoard.pendingApplication).toEqual(TARGET);
+
+    await act(async () => finishLoader());
+    expect(screen.getByTestId('path').textContent).toBe(`/serviceMap/${SERVICE}`);
+    expectTargetSelected();
+    expect(chartsBoard.pendingApplication).toBeUndefined();
+  });
+
+  test('keeps the panel on the application while the map is still loading', () => {
+    renderPage(`/serviceMap/${SERVICE}/b-1@TOMCAT?${PERIOD}`);
+    expect(chartsBoard.pendingApplication).toEqual(TARGET);
+
+    act(() => deliver(mapOf([appNode(`${SERVICE}^a-1^TOMCAT`, 'a-1')])));
+    expect(chartsBoard.pendingApplication).toBeUndefined();
   });
 
   test('selects it only once', () => {
@@ -434,5 +487,130 @@ describe('ServerMapPage when the search period changes', () => {
     );
 
     expect(currentTarget()).toMatchObject({ id: s3.key });
+  });
+});
+
+/**
+ * 실시간 버튼을 누르면 고른 노드가 실시간 보기에서도 선택된 채로 열려야 한다. 기준 application이 없는
+ * map은 고른 노드를 경로에 실어 보내고, 실시간 보기가 지우기 전에 읽어 다시 고른다. (이슈 #11390)
+ */
+describe('ServerMapPage when switching to the realtime view', () => {
+  const a1 = appNode(`${SERVICE}^a-1^TOMCAT`, 'a-1');
+  const b1 = appNode(`${SERVICE}^b-1^TOMCAT`, 'b-1');
+  const switchToRealtime = () => act(() => datePicker.onChange?.({ isRealtime: true }));
+
+  test('carries the clicked node on a service without a base application', () => {
+    const store = renderPage(`/serviceMap/${SERVICE}?${PERIOD}`);
+    act(() => deliver(mapOf([a1, b1])));
+    act(() =>
+      store.set(serverMapCurrentTargetAtom, {
+        id: b1.key,
+        applicationName: 'b-1',
+        serviceType: 'TOMCAT',
+        type: 'node',
+      }),
+    );
+
+    switchToRealtime();
+
+    expect(screen.getByTestId('path').textContent).toBe(
+      `/serviceMap/realtime/${SERVICE}/b-1@TOMCAT`,
+    );
+  });
+
+  // 다른 service의 노드는 그 service group의 자식이다. 실시간 보기도 같은 자식을 찾아 고른다.
+  test('carries a child of a service group', () => {
+    const child = appNode('B^b-2^TOMCAT', 'b-2');
+    const store = renderPage(`/serviceMap/${SERVICE}?${PERIOD}`);
+    act(() =>
+      deliver(
+        mapOf([
+          a1,
+          { key: 'B', applicationName: 'B', serviceType: 'SERVICE', subNodes: [child] } as never,
+        ]),
+      ),
+    );
+    act(() =>
+      store.set(serverMapCurrentTargetAtom, {
+        id: child.key,
+        applicationName: 'b-2',
+        serviceType: 'TOMCAT',
+        type: 'node',
+      }),
+    );
+
+    switchToRealtime();
+
+    expect(screen.getByTestId('path').textContent).toBe(
+      `/serviceMap/realtime/${SERVICE}/b-2@TOMCAT`,
+    );
+  });
+
+  // 서버가 아닌 노드(DB·USER 등)는 싣지 않는다. 실린 application은 사이드 메뉴 링크에도 쓰인다.
+  test('carries nothing when a non-server node is selected', () => {
+    const db = appNode(`${SERVICE}^db1^MYSQL`, 'db1', 'MYSQL', GetServerMap.NodeCategory.DATABASE);
+    const store = renderPage(`/serviceMap/${SERVICE}?${PERIOD}`);
+    act(() => deliver(mapOf([a1, db])));
+    act(() =>
+      store.set(serverMapCurrentTargetAtom, {
+        id: db.key,
+        applicationName: 'db1',
+        serviceType: 'MYSQL',
+        type: 'node',
+      }),
+    );
+
+    switchToRealtime();
+
+    expect(screen.getByTestId('path').textContent).toBe(`/serviceMap/realtime/${SERVICE}`);
+  });
+
+  // 링크의 출발지를 실으면 고르지 않은 노드가 선택된다.
+  test('carries nothing when a link is selected', () => {
+    const store = renderPage(`/serviceMap/${SERVICE}?${PERIOD}`);
+    act(() => deliver(mapOf([a1, b1])));
+    act(() =>
+      store.set(serverMapCurrentTargetAtom, {
+        id: `${a1.key}~${b1.key}`,
+        source: a1.key,
+        target: b1.key,
+        type: 'edge',
+      }),
+    );
+
+    switchToRealtime();
+
+    expect(screen.getByTestId('path').textContent).toBe(`/serviceMap/realtime/${SERVICE}`);
+  });
+
+  test('carries nothing when no node is selected', () => {
+    renderPage(`/serviceMap/${SERVICE}?${PERIOD}`);
+    act(() => deliver(mapOf([a1, b1])));
+
+    switchToRealtime();
+
+    expect(screen.getByTestId('path').textContent).toBe(`/serviceMap/realtime/${SERVICE}`);
+  });
+
+  // 기준 application이 있는 map은 그것이 곧 실시간 보기의 조회 대상이다. 고른 노드로 바꾸지 않는다.
+  test('carries the base application on the DEFAULT service', () => {
+    const store = renderPage(`/serviceMap/${SERVICE}/a-1@TOMCAT?${PERIOD}`, undefined, {
+      requiresApplication: true,
+    });
+    act(() => deliver(mapOf([a1, b1])));
+    act(() =>
+      store.set(serverMapCurrentTargetAtom, {
+        id: b1.key,
+        applicationName: 'b-1',
+        serviceType: 'TOMCAT',
+        type: 'node',
+      }),
+    );
+
+    switchToRealtime();
+
+    expect(screen.getByTestId('path').textContent).toBe(
+      `/serviceMap/realtime/${SERVICE}/a-1@TOMCAT`,
+    );
   });
 });

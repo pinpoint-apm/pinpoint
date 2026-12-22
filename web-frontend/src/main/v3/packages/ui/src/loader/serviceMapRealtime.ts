@@ -12,15 +12,15 @@ import { resolveHiddenPageRedirect } from './hiddenPage';
  * 실시간 보기는 기간을 "지금부터 5분 전"으로 화면이 직접 만들기 때문에 query string이 없다.
  *
  * 1) serviceName 세그먼트가 없으면 현재 보고 있는 service를 붙인다.
- * 2) DEFAULT가 아닌 service는 소속 application을 모두 모아 map을 그리므로 기준 application이
- *    없다. 다른 화면에서 링크를 타고 실려 들어온 application 세그먼트를 그대로 두면, 클릭한
- *    노드가 아니라 그 application의 수치를 우측 패널에 보여주게 되므로 지운다.
- *    (DEFAULT는 고를 대상이 있으므로, 아직 고르지 않았으면 화면이 선택 박스를 띄운다.)
- * 3) 실려 들어온 query string은 지운다. (servermap 실시간 보기와 같은 처리)
+ * 2) 실려 들어온 query string은 지운다. (servermap 실시간 보기와 같은 처리)
  *
- * 세 가지를 따로 판단해 각각 리다이렉트하지 않고 목적지를 한 번에 정한다. serviceName이 없고
- * 현재 service가 DEFAULT도 아닌 옛 링크는 둘 다 걸리는데, 나눠 두면 service를 붙인 경로로 갔다가
- * application을 떼려고 또 한 번 움직인다.
+ * DEFAULT가 아닌 service의 경로에 실린 application 세그먼트는 **지우지 않는다.** 그 service는 소속
+ * application을 모두 모아 그려 기준 application이 없지만, 실린 application은 "이 노드를 보러 왔다"는
+ * 뜻이다(기간 조회에서 고른 노드를 싣고 실시간 버튼을 누른 경우 등). 화면(`RealtimePage`)이 경로에서
+ * 지우기 전에 읽어 그 노드를 고른다 — servicemap 로더와 `ServerMapPage`의 관계와 같다(이슈 #11280,
+ * #11390). 여기서 리다이렉트로 지우면 화면이 그 application을 읽을 기회가 없다.
+ *
+ * 두 가지를 따로 판단해 각각 리다이렉트하지 않고 목적지를 한 번에 정한다.
  */
 export const serviceMapRealtimeLoader = async ({ request }: LoaderFunctionArgs) => {
   try {
@@ -37,16 +37,16 @@ export const serviceMapRealtimeLoader = async ({ request }: LoaderFunctionArgs) 
       pathname,
     );
 
-    // 위 `resolveHiddenPageRedirect`가 이미 configuration을 읽어 두었으므로(`getConfiguration`이
-    // 그 값을 `configurationAtom`에도 넣는다) 보통은 여기서 service가 정해진다. 백엔드가 죽어
-    // 설정을 못 읽은 경우에만 undefined이고, 그때는 DEFAULT로 다룬다.
-    // 아래 비교와 경로에 실을 값이 모두 필요하므로 여기서 한 번 정한다.
-    const resolvedServiceName = serviceName || getRequestService() || DEFAULT_SERVICE;
-    const resolvedApplication = resolvedServiceName === DEFAULT_SERVICE ? application : null;
-    const hasStaleApplication = !!application && !resolvedApplication;
-
-    if (!serviceName || hasStaleApplication || search) {
-      return redirect(getServiceMapRealtimePath(resolvedServiceName, resolvedApplication));
+    if (!serviceName || search) {
+      // 위 `resolveHiddenPageRedirect`가 이미 configuration을 읽어 두었으므로(`getConfiguration`이
+      // 그 값을 `configurationAtom`에도 넣는다) 보통은 여기서 service가 정해진다. 백엔드가 죽어
+      // 설정을 못 읽은 경우에만 undefined이고, 그때는 DEFAULT로 다룬다.
+      return redirect(
+        getServiceMapRealtimePath(
+          serviceName || getRequestService() || DEFAULT_SERVICE,
+          application,
+        ),
+      );
     }
 
     return application;
