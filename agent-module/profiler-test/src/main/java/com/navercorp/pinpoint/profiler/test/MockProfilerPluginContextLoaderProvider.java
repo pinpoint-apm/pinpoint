@@ -21,6 +21,7 @@ import com.google.inject.Provider;
 import com.navercorp.pinpoint.bootstrap.config.ProfilerConfig;
 import com.navercorp.pinpoint.common.trace.ServiceType;
 import com.navercorp.pinpoint.profiler.context.module.ConfiguredApplicationType;
+import com.navercorp.pinpoint.profiler.instrument.InstrumentEngine;
 import com.navercorp.pinpoint.profiler.plugin.PluginSetup;
 import com.navercorp.pinpoint.profiler.plugin.ProfilerPluginContextLoader;
 
@@ -34,18 +35,20 @@ public class MockProfilerPluginContextLoaderProvider implements Provider<Profile
     private final ProfilerConfig profilerConfig;
     private final ServiceType configuredApplicationType;
     private final PluginSetup pluginSetup;
+    private final InstrumentEngine instrumentEngine;
 
     @Inject
     public MockProfilerPluginContextLoaderProvider(ProfilerConfig profilerConfig,
                                                    @ConfiguredApplicationType ServiceType configuredApplicationType,
-                                                   PluginSetup pluginSetup) {
+                                                   PluginSetup pluginSetup, InstrumentEngine instrumentEngine) {
         this.profilerConfig = Objects.requireNonNull(profilerConfig, "profilerConfig");
         this.configuredApplicationType = Objects.requireNonNull(configuredApplicationType, "configuredApplicationType");
         this.pluginSetup = Objects.requireNonNull(pluginSetup, "pluginSetup");
+        this.instrumentEngine = Objects.requireNonNull(instrumentEngine, "instrumentEngine");
     }
 
     @Override
     public ProfilerPluginContextLoader get() {
-        return new MockProfilerPluginContextLoader(profilerConfig, configuredApplicationType, pluginSetup);
+        return new MockProfilerPluginContextLoader(profilerConfig, configuredApplicationType, pluginSetup, instrumentEngine);
     }
 }

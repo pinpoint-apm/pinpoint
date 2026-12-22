@@ -20,6 +20,8 @@ import com.navercorp.pinpoint.bootstrap.module.ClassFileTransformModuleAdaptor;
 import com.navercorp.pinpoint.bootstrap.module.JavaModule;
 import com.navercorp.pinpoint.bootstrap.module.JavaModuleFactory;
 import com.navercorp.pinpoint.common.util.ClassUtils;
+import com.navercorp.pinpoint.profiler.instrument.classloading.PluginClassLoader;
+import com.navercorp.pinpoint.profiler.instrument.classloading.PluginClassLoaderRegistry;
 import com.navercorp.pinpoint.profiler.instrument.classreading.ClassReaderWrapper;
 import com.navercorp.pinpoint.profiler.util.JavaAssistUtils;
 import org.apache.logging.log4j.LogManager;
@@ -75,6 +77,14 @@ public class ClassFileTransformerModuleHandler implements ClassFileTransformModu
                 final JavaModule pluginModule = javaModuleFactory.wrapFromModule(pluginModuleObject);
 
                 addModulePermission(transformedModule, className0, pluginModule);
+
+                // The plugin classes that are not exposed to the target class loader are in the unnamed module of the plugin class loader.
+                final PluginClassLoader pluginClassLoader = PluginClassLoaderRegistry.find(loader);
+                if (pluginClassLoader != null) {
+                    final Object pluginClassLoaderModuleObject = javaModuleFactory.getUnnamedModule(pluginClassLoader);
+                    final JavaModule pluginClassLoaderModule = javaModuleFactory.wrapFromModule(pluginClassLoaderModuleObject);
+                    addModulePermission(transformedModule, className0, pluginClassLoaderModule);
+                }
             }
         }
         return transform;

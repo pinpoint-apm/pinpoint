@@ -37,6 +37,7 @@ public class TestConsumer<T> extends DefaultConsumer {
     private final MessageConverter<T> messageConverter;
 
     private final BlockingQueue<T> messages = new LinkedBlockingQueue<>();
+    private final BlockingQueue<AMQP.BasicProperties> properties = new LinkedBlockingQueue<>();
 
     public TestConsumer(Channel channel, MessageConverter<T> messageConverter) {
         super(channel);
@@ -49,10 +50,15 @@ public class TestConsumer<T> extends DefaultConsumer {
             return;
         }
         marker.mark();
+        this.properties.add(properties);
         messages.add(messageConverter.convertMessage(body));
     }
 
     public T getMessage(long timeoutMs, TimeUnit unit) throws InterruptedException {
         return messages.poll(timeoutMs, unit);
+    }
+
+    public AMQP.BasicProperties getProperties(long timeoutMs, TimeUnit unit) throws InterruptedException {
+        return properties.poll(timeoutMs, unit);
     }
 }

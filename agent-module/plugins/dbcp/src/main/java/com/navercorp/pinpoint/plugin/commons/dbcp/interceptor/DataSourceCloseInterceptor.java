@@ -17,6 +17,7 @@
 package com.navercorp.pinpoint.plugin.commons.dbcp.interceptor;
 
 import com.navercorp.pinpoint.bootstrap.interceptor.AroundInterceptor;
+import com.navercorp.pinpoint.bootstrap.plugin.monitor.DataSourceMonitor;
 import com.navercorp.pinpoint.bootstrap.plugin.monitor.DataSourceMonitorRegistry;
 import com.navercorp.pinpoint.plugin.commons.dbcp.DataSourceMonitorAccessor;
 import com.navercorp.pinpoint.plugin.commons.dbcp.DbcpDataSourceMonitor;
@@ -37,11 +38,13 @@ public class DataSourceCloseInterceptor implements AroundInterceptor {
         if (target instanceof DataSourceMonitorAccessor) {
             final DataSourceMonitorAccessor dataSourceMonitorAccessor = (DataSourceMonitorAccessor) target;
 
-            final DbcpDataSourceMonitor dataSourceMonitor = dataSourceMonitorAccessor._$PINPOINT$_getDataSourceMonitor();
+            final DataSourceMonitor dataSourceMonitor = dataSourceMonitorAccessor._$PINPOINT$_getDataSourceMonitor();
 
             if (dataSourceMonitor != null) {
                 dataSourceMonitorAccessor._$PINPOINT$_setDataSourceMonitor(null);
-                dataSourceMonitor.close();
+                if (dataSourceMonitor instanceof DbcpDataSourceMonitor) {
+                    ((DbcpDataSourceMonitor) dataSourceMonitor).close();
+                }
                 dataSourceMonitorRegistry.unregister(dataSourceMonitor);
             }
         }

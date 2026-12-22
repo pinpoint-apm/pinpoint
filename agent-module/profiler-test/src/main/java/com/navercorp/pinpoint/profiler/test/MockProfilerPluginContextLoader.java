@@ -20,6 +20,8 @@ import com.navercorp.pinpoint.bootstrap.config.ProfilerConfig;
 import com.navercorp.pinpoint.bootstrap.plugin.ProfilerPlugin;
 import com.navercorp.pinpoint.bootstrap.plugin.ProfilerPluginGlobalContext;
 import com.navercorp.pinpoint.common.trace.ServiceType;
+import com.navercorp.pinpoint.profiler.context.provider.plugin.ProfilerPluginContextLoaderProvider;
+import com.navercorp.pinpoint.profiler.instrument.InstrumentEngine;
 import com.navercorp.pinpoint.profiler.instrument.classloading.ClassInjector;
 import com.navercorp.pinpoint.profiler.plugin.DefaultProfilerPluginGlobalContext;
 import com.navercorp.pinpoint.profiler.plugin.PluginSetup;
@@ -38,20 +40,28 @@ public class MockProfilerPluginContextLoader implements ProfilerPluginContextLoa
     private final ProfilerConfig profilerConfig;
     private final ServiceType configuredApplicationType;
     private final PluginSetup pluginSetup;
-    private final ClassInjector classInjector = new TestProfilerPluginClassInjector();
+    private final InstrumentEngine instrumentEngine;
 
     public MockProfilerPluginContextLoader(ProfilerConfig profilerConfig, ServiceType configuredApplicationType,
-                                           PluginSetup pluginSetup) {
+                                           PluginSetup pluginSetup, InstrumentEngine instrumentEngine) {
         this.profilerConfig = Objects.requireNonNull(profilerConfig, "profilerConfig");
         this.configuredApplicationType = Objects.requireNonNull(configuredApplicationType, "configuredApplicationType");
         this.pluginSetup = Objects.requireNonNull(pluginSetup, "pluginSetup");
+        this.instrumentEngine = Objects.requireNonNull(instrumentEngine, "instrumentEngine");
     }
 
     @Override
     public PluginsSetupResult load(List<ProfilerPlugin> profilerPlugins) {
         ProfilerPluginGlobalContext globalContext = new DefaultProfilerPluginGlobalContext(profilerConfig, configuredApplicationType);
         PluginsSetupResult pluginsSetupResult = new PluginsSetupResult();
+        final boolean pluginClassLoaderForAll = isPluginClassLoaderForAll();
         for (ProfilerPlugin profilerPlugin : profilerPlugins) {
+            final ClassInjector classInjector;
+            if (pluginClassLoaderForAll) {
+                classInjector = TestProfilerPluginClassInjector.from(profilerPlugin, instrumentEngine.getDefineClass());
+            } else {
+                classInjector = new TestProfilerPluginClassInjector();
+            }
             PluginSetupResult context = pluginSetup.setupPlugin(globalContext, profilerPlugin, classInjector);
             pluginsSetupResult.addPluginSetupResult(context);
         }
@@ -59,5 +69,11 @@ public class MockProfilerPluginContextLoader implements ProfilerPluginContextLoa
         pluginsSetupResult.setApplicationType(detectedApplicationType);
 
         return pluginsSetupResult;
+    }
+
+    // e.g. ./mvnw verify -Dprofiler.plugin.classloading.pluginclassloader.all=true
+    private boolean isPluginClassLoaderForAll() {
+        final String key = ProfilerPluginContextLoaderProvider.PLUGIN_CLASS_LOADER_ALL;
+        return profilerConfig.readBoolean(key, Boolean.getBoolean(key));
     }
 }
