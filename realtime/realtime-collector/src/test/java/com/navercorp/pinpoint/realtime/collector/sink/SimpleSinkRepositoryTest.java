@@ -18,7 +18,10 @@ package com.navercorp.pinpoint.realtime.collector.sink;
 import org.junit.jupiter.api.Test;
 import reactor.core.publisher.FluxSink;
 
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * @author youngjin.kim2
@@ -31,6 +34,21 @@ public class SimpleSinkRepositoryTest {
         SinkRepository<FluxSink<Integer>> sinkRepository = new SimpleSinkRepository<>(idCounter);
         int numProcessor = Runtime.getRuntime().availableProcessors();
         SinkRepositoryTest.test(sinkRepository, numProcessor, 10000);
+    }
+
+    @Test
+    public void closeSinkOnInvalidate() {
+        SinkRepository<AutoCloseable> repository = new SimpleSinkRepository<>(new AtomicLong(0));
+        AtomicInteger closeCount = new AtomicInteger();
+
+        long id = repository.put(closeCount::incrementAndGet);
+        assertThat(closeCount.get()).isZero();
+
+        repository.invalidate(id);
+        repository.invalidate(id);
+
+        assertThat(closeCount.get()).isEqualTo(1);
+        assertThat(repository.get(id)).isNull();
     }
 
 }
