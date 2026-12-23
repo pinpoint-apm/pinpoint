@@ -18,6 +18,8 @@ package com.navercorp.pinpoint.realtime.collector;
 import com.navercorp.pinpoint.realtime.collector.receiver.ClusterPointLocator;
 import com.navercorp.pinpoint.realtime.collector.receiver.EmptyClusterPointLocator;
 import com.navercorp.pinpoint.realtime.collector.receiver.EmptyCommandService;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -30,9 +32,15 @@ import org.springframework.context.annotation.Import;
 @Import({ RealtimeCollectorServerConfig.class })
 public class RealtimeCollectorModule {
 
+    private static final Logger logger = LogManager.getLogger(RealtimeCollectorModule.class);
+
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnProperty(value = "pinpoint.modules.realtime.enabled", havingValue = "false", matchIfMissing = true)
     public static class DisabledRealtimeCollectorConfig {
+
+        public DisabledRealtimeCollectorConfig() {
+            logger.info("Disabled RealtimeCollectorConfig");
+        }
 
         @Bean("commandService")
         public EmptyCommandService emptyCommandService() {
