@@ -15,6 +15,9 @@
  */
 package com.navercorp.pinpoint.realtime.collector.sink;
 
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
@@ -25,8 +28,10 @@ import java.util.concurrent.atomic.AtomicLong;
  */
 public class SimpleSinkRepository<T> implements SinkRepository<T> {
 
+    private final Logger logger = LogManager.getLogger(this.getClass());
+
     private final AtomicLong idCounter;
-    protected final Map<Long, T> map = new ConcurrentHashMap<>();
+    private final Map<Long, T> map = new ConcurrentHashMap<>();
 
     SimpleSinkRepository(AtomicLong idCounter) {
         this.idCounter = Objects.requireNonNull(idCounter, "idCounter");
@@ -44,9 +49,17 @@ public class SimpleSinkRepository<T> implements SinkRepository<T> {
         return this.map.get(id);
     }
 
+    // closes the removed sink if it is AutoCloseable
     @Override
     public void invalidate(long id) {
-        this.map.remove(id);
+        final T sink = this.map.remove(id);
+        if (sink instanceof AutoCloseable closeable) {
+            try {
+                closeable.close();
+            } catch (Exception e) {
+                logger.warn("Failed to close sink: {}", id, e);
+            }
+        }
     }
 
     @Override
