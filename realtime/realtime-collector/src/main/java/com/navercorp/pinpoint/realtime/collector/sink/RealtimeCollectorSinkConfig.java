@@ -34,7 +34,7 @@ public class RealtimeCollectorSinkConfig {
 
     @Bean
     public SinkRepository<ActiveThreadCountPublisher> activeThreadCountSinkRepository(@Qualifier("sinkIdCounter") AtomicLong idCounter) {
-        return new ActiveThreadCountPublisherSinkRepository(idCounter);
+        return new SimpleSinkRepository<>(idCounter);
     }
 
     @Bean

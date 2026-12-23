@@ -23,7 +23,7 @@ import reactor.core.publisher.FluxSink;
 
 import java.util.Objects;
 
-public class ActiveThreadCountPublisher implements Publisher<PCmdActiveThreadCountRes> {
+public class ActiveThreadCountPublisher implements Publisher<PCmdActiveThreadCountRes>, AutoCloseable {
 
     private final FluxSink<PCmdActiveThreadCountRes> sink;
     private ServerCallStreamObserver<Empty> streamObserver;
@@ -50,7 +50,16 @@ public class ActiveThreadCountPublisher implements Publisher<PCmdActiveThreadCou
         this.streamObserver = streamObserver;
     }
 
-    public void closeStream() {
+    /**
+     * Called when the sink is removed from the repository.
+     */
+    @Override
+    public void close() {
+        closeStream();
+    }
+
+    // completes the stream of the agent, not the sink
+    private void closeStream() {
         if (this.streamObserver != null && this.streamObserver.isReady()) {
             this.streamObserver.onCompleted();
         }
