@@ -1,4 +1,4 @@
-import { END_POINTS, ErrorResponse } from '@pinpoint-fe/ui/src/constants';
+import { ErrorResponse } from '@pinpoint-fe/ui/src/constants';
 import {
   hashKey,
   MutationCache,
@@ -13,7 +13,11 @@ import { getDefaultStore } from 'jotai';
 import { markCurrentPathForbiddenAtom, toastCountAtom } from '@pinpoint-fe/ui/src/atoms';
 import { getCurrentRouterPath } from '@pinpoint-fe/ui/src/utils';
 import { ErrorToast } from '../../components/Error/ErrorToast';
-import { appendServiceNameQuery, getRequestService } from './serviceNameFetchInterceptor';
+import {
+  appendServiceNameQuery,
+  getRequestService,
+  SERVICE_AGNOSTIC_ENDPOINTS,
+} from './serviceNameFetchInterceptor';
 
 declare module '@tanstack/react-query' {
   interface Register {
@@ -344,19 +348,11 @@ const queryCache = new QueryCache({
 queryCache.subscribe(recordFetchStart);
 
 /**
- * service와 무관하게 항상 같은 응답을 주는 엔드포인트. 이들까지 service별로 분리하면
- * service를 바꿀 때마다 불필요한 재요청이 생기고, configuration은 특히
- * `InitialFetchOutlet`이 로드되기 전까지 자식을 렌더하지 않으므로 화면이 잠깐 사라진다.
- * queryKey의 첫 요소가 엔드포인트라는 이 저장소의 관례를 이용해 한 곳에서 예외를 관리한다.
- */
-const SERVICE_AGNOSTIC_ENDPOINTS: string[] = [
-  END_POINTS.CONFIGURATION,
-  END_POINTS.SERVICES,
-  END_POINTS.SERVER_TIME,
-];
-
-/**
- * 위 예외를 제외한 모든 쿼리 캐시를 "그 요청이 해석되는 service" 단위로 분리한다.
+ * `SERVICE_AGNOSTIC_ENDPOINTS`를 제외한 모든 쿼리 캐시를 "그 요청이 해석되는 service" 단위로 분리한다.
+ *
+ * 그 엔드포인트들까지 service별로 분리하면 service를 바꿀 때마다 불필요한 재요청이 생기고,
+ * configuration은 특히 `InitialFetchOutlet`이 로드되기 전까지 자식을 렌더하지 않으므로 화면이
+ * 잠깐 사라진다. queryKey의 첫 요소가 엔드포인트라는 이 저장소의 관례를 이용해 가려낸다.
  *
  * serviceName은 fetch 인터셉터가 URL에 붙이기 때문에 queryKey에 드러나지 않는다. 그래서
  * service가 다른 두 요청이 같은 캐시 엔트리를 공유했고, staleTime(3초) 안에 service를 바꾸면

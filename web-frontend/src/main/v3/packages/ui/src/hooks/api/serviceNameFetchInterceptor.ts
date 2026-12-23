@@ -1,5 +1,6 @@
 import { getDefaultStore } from 'jotai';
 import { configurationAtom, selectedServiceAtom } from '@pinpoint-fe/ui/src/atoms';
+import { END_POINTS } from '@pinpoint-fe/ui/src/constants';
 import {
   getCurrentRouterPath,
   getEnableServiceMap,
@@ -14,6 +15,17 @@ import {
 export const SERVICE_NAME_QUERY_KEY = 'serviceName';
 
 const API_PATH_PREFIX = '/api';
+
+/**
+ * service와 무관하게 항상 같은 응답을 주는 엔드포인트. 요청에 `serviceName`을 붙이지 않고(아래 fetch
+ * 인터셉터), 쿼리 캐시도 service별로 나누지 않는다(`serviceScopedQueryKeyHashFn`).
+ * 두 곳이 같은 목록을 봐야 요청과 캐시 키의 규칙이 어긋나지 않는다.
+ */
+export const SERVICE_AGNOSTIC_ENDPOINTS: string[] = [
+  END_POINTS.CONFIGURATION,
+  END_POINTS.SERVICES,
+  END_POINTS.SERVER_TIME,
+];
 
 /**
  * 렌더 밖에서 읽는 "이 요청이 나갈 service". 규칙은 `pickServiceName` 하나뿐이다
@@ -55,10 +67,11 @@ const getRequestUrl = (input: RequestInfo | URL): string => {
   return String(input);
 };
 
-const isApiRequest = (input: RequestInfo | URL): boolean => {
+/** `serviceName`을 붙일 요청인가. 백엔드 API이면서 service에 따라 응답이 달라지는 것만 해당한다. */
+const isServiceScopedApiRequest = (input: RequestInfo | URL): boolean => {
   try {
     const { pathname } = new URL(getRequestUrl(input), window.location.origin);
-    return pathname.startsWith(API_PATH_PREFIX);
+    return pathname.startsWith(API_PATH_PREFIX) && !SERVICE_AGNOSTIC_ENDPOINTS.includes(pathname);
   } catch {
     return false;
   }
@@ -132,7 +145,7 @@ let installed = false;
 /**
  * 전역 `fetch`를 한 번 래핑하여, 백엔드로 가는 `/api` 요청에 `?serviceName=`을 붙인다.
  * 메서드와 상관없이 붙인다 — 쓰기 요청(POST/PUT/PATCH/DELETE)도 백엔드가 `@ServiceParam`으로
- * 같은 파라미터를 읽는다.
+ * 같은 파라미터를 읽는다. 단, service와 무관한 엔드포인트(`SERVICE_AGNOSTIC_ENDPOINTS`)에는 붙이지 않는다.
  *
  * **어느 service로 나갈지는 이 순서로 정한다.**
  *
@@ -160,7 +173,7 @@ export const installServiceNameFetchInterceptor = () => {
 
   window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
     try {
-      if (!isApiRequest(input)) {
+      if (!isServiceScopedApiRequest(input)) {
         return originalFetch(input, init);
       }
 

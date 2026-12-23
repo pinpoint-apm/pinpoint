@@ -1,7 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import { getDefaultStore } from 'jotai';
 import { configurationAtom, selectedServiceAtom } from '@pinpoint-fe/ui/src/atoms';
-import { Configuration } from '@pinpoint-fe/ui/src/constants';
+import { Configuration, END_POINTS } from '@pinpoint-fe/ui/src/constants';
 import {
   appendServiceNameQuery,
   getRequestService,
@@ -72,9 +72,31 @@ describe('serviceNameFetchInterceptor', () => {
   test('sends DEFAULT when the selected service is the default value', async () => {
     store.set(configurationAtom, configWithServiceMap(true));
 
-    await window.fetch('/api/configuration');
+    await window.fetch('/api/serverMap');
 
     expect(serviceOfLastCall()).toBe('DEFAULT');
+  });
+
+  test.each([END_POINTS.CONFIGURATION, END_POINTS.SERVICES, END_POINTS.SERVER_TIME])(
+    'does not add serviceName to %s, which does not depend on the service',
+    async (endPoint) => {
+      store.set(configurationAtom, configWithServiceMap(true));
+      store.set(selectedServiceAtom, 'my-service');
+
+      await window.fetch(endPoint);
+
+      expect(urlOfLastCall()).toBe(endPoint);
+    },
+  );
+
+  // 경로가 정확히 같을 때만 뺀다. 앞부분만 같은 하위 경로는 그대로 붙인다.
+  test('still adds serviceName to a sub path of a service-agnostic endpoint', async () => {
+    store.set(configurationAtom, configWithServiceMap(true));
+    store.set(selectedServiceAtom, 'my-service');
+
+    await window.fetch(`${END_POINTS.SERVICE}?targetServiceName=x`);
+
+    expect(serviceOfLastCall()).toBe('my-service');
   });
 
   test('does not add serviceName to non-/api requests', async () => {
