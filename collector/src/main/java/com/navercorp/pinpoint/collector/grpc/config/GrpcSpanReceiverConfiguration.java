@@ -87,7 +87,7 @@ public class GrpcSpanReceiverConfiguration {
      */
     @Bean
     public SpanEventLimit spanEventLimit(@Value("${collector.spanEvent.sequence.limit:5000}") int sequenceLimit,
-                                         @Value("${collector.receiver.grpc.span.batch.span-event-max:100000}") int maxPerBatch) {
+                                         @Value("${collector.receiver.grpc.span.batch.span-event-max:50000}") int maxPerBatch) {
         final int maxPerSpan = Math.max(sequenceLimit, 0) + 1;
         return new SpanEventLimit(maxPerSpan, Math.max(maxPerBatch, maxPerSpan));
     }
