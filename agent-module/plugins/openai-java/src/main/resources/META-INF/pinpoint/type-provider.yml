@@ -1,0 +1,31 @@
+# The service types use the LLM range (3000~3999): the server map draws them as LLM nodes.
+# 3000 is kept for a generic LLM type, and each provider takes a hundred: OpenAI 3100~3199.
+# The gen_ai.* keys (412~427) are shared with the other LLM SDK plugins and defined in commons
+# AnnotationKey. The openai.* keys are 428~429.
+serviceTypes:
+    - code: 3100
+      name: 'OPENAI'
+      desc: 'OPENAI'
+      property:
+          terminal: true
+          recordStatistics: true
+          includeDestinationId: true
+      matcher:
+          type: 'exact'
+          code: 421 # gen_ai.request.model
+    - code: 3101
+      name: 'OPENAI_INTERNAL'
+      desc: 'OPENAI'
+      matcher:
+          type: 'exact'
+          code: 419 # gen_ai.status
+
+annotationKeys:
+    - code: 428
+      name: 'openai.response.tool_calls'
+      property:
+          viewInRecordSet: true
+    - code: 429
+      name: 'openai.stream.chunks'
+      property:
+          viewInRecordSet: true
