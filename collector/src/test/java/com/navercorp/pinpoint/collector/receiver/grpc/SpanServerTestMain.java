@@ -113,7 +113,7 @@ public class SpanServerTestMain {
         UidFetcher uidFetcher = mock(UidFetcher.class);
         when(uidFetcherStreamService.newUidFetcher()).thenReturn(uidFetcher);
 
-        SpanService spanService = new SpanService(handler1, handler2, uidFetcherStreamService, executor, serverRequestFactory, StreamCloseOnError.FALSE, new SpanEventLimit(5001, 100000));
+        SpanService spanService = new SpanService(handler1, handler2, uidFetcherStreamService, executor, serverRequestFactory, StreamCloseOnError.FALSE, new SpanEventLimit(5001, 50000));
         return ServerInterceptors.intercept(spanService, rateLimit);
     }
 
