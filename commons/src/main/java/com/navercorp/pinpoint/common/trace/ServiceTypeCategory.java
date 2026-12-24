@@ -26,6 +26,7 @@ public enum ServiceTypeCategory {
     PINPOINT_INTERNAL(0, 999, NodeCategory.UNDEFINED),
     SERVER(1000, 1999, NodeCategory.SERVER),
     DATABASE(2000, 2999, NodeCategory.DATABASE),
+    LLM(3000, 3999, NodeCategory.LLM),
     LIBRARY(5000, 7999, NodeCategory.UNDEFINED),
     CACHE_LIBRARY(8000, 8299, NodeCategory.CACHE, HistogramSchemas.FAST_SCHEMA),
     MESSAGE_BROKER(8300, 8799, NodeCategory.MESSAGE_BROKER),
