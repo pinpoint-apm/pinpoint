@@ -73,21 +73,21 @@ public class ApplicationMapBuilderTestHelper {
         if (callerDepth < 1) {
             throw new IllegalArgumentException("callerDepth must be greater than 0");
         }
-        LinkDataDuplexMap linkDataDuplexMap = new LinkDataDuplexMap();
+        LinkDataDuplexMap.Builder builder = LinkDataDuplexMap.newBuilder();
         for (int i = 0; i < calleeDepth - 1; i++) {
             LinkData inLinkData = createInLinkData(i);
-            linkDataDuplexMap.addInLinkData(inLinkData);
+            builder.addInLinkData(inLinkData);
         }
-        linkDataDuplexMap.addInLinkData(createUserTargetLinkData(calleeDepth - 1));
+        builder.addInLinkData(createUserTargetLinkData(calleeDepth - 1));
 
-        linkDataDuplexMap.addOutLinkData(createTerminalSourceLinkData(0));
+        builder.addOutLinkData(createTerminalSourceLinkData(0));
 
         for (int i = 0; i < callerDepth - 1; i++) {
             LinkData outLinkData = createOutLinkData(i);
-            linkDataDuplexMap.addOutLinkData(outLinkData);
+            builder.addOutLinkData(outLinkData);
         }
-        linkDataDuplexMap.addOutLinkData(createUnknownSourceLinkData(callerDepth - 1));
-        return linkDataDuplexMap;
+        builder.addOutLinkData(createUnknownSourceLinkData(callerDepth - 1));
+        return builder.build();
     }
 
     public static LinkData createInLinkData(int depth) {

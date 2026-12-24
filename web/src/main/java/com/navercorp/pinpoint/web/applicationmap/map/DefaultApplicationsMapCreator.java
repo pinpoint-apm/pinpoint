@@ -49,7 +49,7 @@ public class DefaultApplicationsMapCreator implements ApplicationsMapCreator {
     @Override
     public LinkDataDuplexMap createLinkDataDuplexMap(List<Application> applications, LinkSelectContext linkSelectContext) {
         if (CollectionUtils.isEmpty(applications)) {
-            return new LinkDataDuplexMap();
+            return LinkDataDuplexMap.newBuilder().build();
         }
 
         if (applications.size() > 1) {
@@ -59,30 +59,30 @@ public class DefaultApplicationsMapCreator implements ApplicationsMapCreator {
     }
 
     private LinkDataDuplexMap createSerial(List<Application> applications, LinkSelectContext linkSelectContext) {
-        final LinkDataDuplexMap resultMap = new LinkDataDuplexMap();
+        final LinkDataDuplexMap.Builder builder = LinkDataDuplexMap.newBuilder();
         for (Application application : applications) {
             LinkDataDuplexMap searchResult = applicationMapCreator.createMap(application, linkSelectContext);
-            resultMap.addLinkDataDuplexMap(searchResult);
+            builder.addLinkDataDuplexMap(searchResult);
         }
         if (logger.isDebugEnabled()) {
             logger.debug("depth search. outDepth:{}, inDepth:{}", linkSelectContext.getOutDepth(), linkSelectContext.getInDepth());
         }
-        return resultMap;
+        return builder.build();
     }
 
     private LinkDataDuplexMap createParallel(List<Application> applications, LinkSelectContext linkSelectContext) {
         CompletableFuture<List<LinkDataDuplexMap>> futures = getLinkDataMapFutures(applications, linkSelectContext);
 
         List<LinkDataDuplexMap> linkDataDuplexMaps = futures.join();
-        LinkDataDuplexMap resultMap = new LinkDataDuplexMap();
+        LinkDataDuplexMap.Builder builder = LinkDataDuplexMap.newBuilder();
         for (LinkDataDuplexMap linkDataDuplexMap : linkDataDuplexMaps) {
-            resultMap.addLinkDataDuplexMap(linkDataDuplexMap);
+            builder.addLinkDataDuplexMap(linkDataDuplexMap);
         }
 
         if (logger.isDebugEnabled()) {
             logger.debug("depth search. inDepth:{}, inDepth:{}", linkSelectContext.getOutDepth(), linkSelectContext.getInDepth());
         }
-        return resultMap;
+        return builder.build();
     }
 
 
