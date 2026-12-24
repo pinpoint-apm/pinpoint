@@ -141,7 +141,6 @@ import static com.navercorp.pinpoint.common.trace.AnnotationKeyProperty.VIEW_IN_
  * <tr><td>417</td><td>gen_ai.response.time_to_first_chunk</td></tr>
  * <tr><td>418</td><td>gen_ai.client.operation.duration</td></tr>
  * <tr><td>419</td><td>gen_ai.status</td></tr>
- * <tr><td>420</td><td>error.type</td></tr>
  * <tr><td>421</td><td>gen_ai.request.model</td></tr>
  * <tr><td>422</td><td>gen_ai.response.model</td></tr>
  * <tr><td>423</td><td>gen_ai.usage.input_tokens</td></tr>
@@ -309,7 +308,7 @@ public interface AnnotationKey {
     // the event recorded when a stream or an asynchronous call ends. That event carries gen_ai.provider.name, recorded
     // once per call, and the other values of the call but gen_ai.request.params, which stays on the request event, so
     // the call can be read from that one event.
-    // Codes 412~427, after the OpenTelemetry keys; the plugin keys follow them.
+    // Codes 412~427 (420 is unused), after the OpenTelemetry keys; the plugin keys follow them.
     AnnotationKey GEN_AI_PROVIDER_NAME = AnnotationKeyFactory.of(412, "gen_ai.provider.name", VIEW_IN_RECORD_SET);
     AnnotationKey GEN_AI_OPERATION_NAME = AnnotationKeyFactory.of(413, "gen_ai.operation.name", VIEW_IN_RECORD_SET);
     // The plugins record true, only for a stream: the semconv reads an unset value as not a stream. Hidden in the call
@@ -328,8 +327,6 @@ public interface AnnotationKey {
     // closed it, before its finish reason came. Unset when the plugin does not see the end, e.g. of a stream it does
     // not observe.
     AnnotationKey GEN_AI_STATUS = AnnotationKeyFactory.of(419, "gen_ai.status", VIEW_IN_RECORD_SET);
-    // What failed the call: the class name of the exception. Hidden in the call tree, which shows the exception itself.
-    AnnotationKey ERROR_TYPE = AnnotationKeyFactory.of(420, "error.type");
     AnnotationKey GEN_AI_REQUEST_MODEL = AnnotationKeyFactory.of(421, "gen_ai.request.model", VIEW_IN_RECORD_SET);
     AnnotationKey GEN_AI_RESPONSE_MODEL = AnnotationKeyFactory.of(422, "gen_ai.response.model", VIEW_IN_RECORD_SET);
     // All input tokens, cached ones included (the semconv meaning; Anthropic reports cache reads and writes apart).
