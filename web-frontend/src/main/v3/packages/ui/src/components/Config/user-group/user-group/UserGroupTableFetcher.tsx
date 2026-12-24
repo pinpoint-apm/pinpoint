@@ -52,12 +52,17 @@ export const UserGroupTableFetcher = ({
     onClickRemove: (userGroupName: string) => onRemove({ id: userGroupName, userId }),
   });
 
-  React.useEffect(() => {
+  // data가 바뀔 때만 갱신한다. query는 그 시점의 값을 읽기만 한다.
+  const syncMyUserGroupList = React.useEffectEvent((nextData?: ConfigUserGroup.UserGroup[]) => {
     if (query) {
       return;
     }
 
-    myUserGroupListRef.current = data || [];
+    myUserGroupListRef.current = nextData || [];
+  });
+
+  React.useEffect(() => {
+    syncMyUserGroupList(data);
   }, [data]);
 
   return (

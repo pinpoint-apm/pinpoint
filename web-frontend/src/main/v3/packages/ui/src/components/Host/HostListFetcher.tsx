@@ -36,12 +36,16 @@ export const HostListFetcher = ({
     ? fuzzySearch.search(filterKeyword).map(({ item }) => item)
     : data;
 
-  React.useEffect(() => {
+  // selectedHost와 onClickHost는 effect event로 읽는다. host 목록(data)이 바뀔 때만 첫 host를 고른다.
+  const selectFirstHost = React.useEffectEvent(() => {
     if (selectedHost) {
       return;
     }
 
     onClickHost?.(data?.[0] || '');
+  });
+  React.useEffect(() => {
+    selectFirstHost();
   }, [data]);
 
   return (

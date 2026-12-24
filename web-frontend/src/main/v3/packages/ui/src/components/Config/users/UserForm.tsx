@@ -109,7 +109,7 @@ export const UserForm = ({
   }, []);
   const userFormSchema = React.useMemo(
     () => userFormSchemaFactory(t, { phoneNumber: isPhoneValid }),
-    [t],
+    [t, isPhoneValid],
   );
   const userForm = useForm<z.infer<typeof userFormSchema>>({
     resolver: zodResolver(userFormSchema),

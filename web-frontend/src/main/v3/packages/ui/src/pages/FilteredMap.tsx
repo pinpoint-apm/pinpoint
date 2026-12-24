@@ -92,7 +92,9 @@ export const FilteredMapPage = ({
     setPauseFilteredMapFetcher(false);
   }, [search]);
 
-  React.useEffect(() => {
+  // 새 map이 올 때마다(serverMapData) 그 순간의 경로·선택을 읽어 맞춘다. 경로나 선택이 바뀌는 것만으로는
+  // 다시 돌지 않는다.
+  const syncWithServerMapData = React.useEffectEvent(() => {
     setAppliedFilters((prev) => {
       return prev.map((prevFilter) => {
         if (prevFilter.applicationName && prevFilter.serviceType) {
@@ -169,6 +171,9 @@ export const FilteredMapPage = ({
     } else {
       setServerMapCurrentTarget(undefined);
     }
+  });
+  React.useEffect(() => {
+    syncWithServerMapData();
   }, [serverMapData]);
 
   const handleChangeDateRagePicker = React.useCallback(
@@ -187,13 +192,7 @@ export const FilteredMapPage = ({
         );
       }
     }) as DatetimePickerChangeHandler,
-    [
-      application?.applicationName,
-      application?.serviceType,
-      searchParameters.filter,
-      searchParameters.hint,
-      serviceName,
-    ],
+    [application, navigate, searchParameters.filter, searchParameters.hint, serviceName],
   );
 
   // FilterWizard

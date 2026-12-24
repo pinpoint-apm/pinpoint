@@ -49,7 +49,7 @@ export const ServerMapFetcher = ({ shouldPoll, ...props }: ServerMapFetcherProps
 
   React.useEffect(() => {
     setDataAtom(data);
-  }, [data]);
+  }, [data, setDataAtom]);
 
   const handleClickNode: ServerMapCoreProps['onClickNode'] = ({ data, eventType }) => {
     const { label, type, imgPath, id, nodes } = data as MergedNode;

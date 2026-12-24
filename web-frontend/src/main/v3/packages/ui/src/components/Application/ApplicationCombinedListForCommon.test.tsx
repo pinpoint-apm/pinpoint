@@ -85,7 +85,7 @@ vi.mock('../VirtualList', () => ({
 // 가상 목록은 화면 크기에 기대므로, 받은 항목을 그대로 펼치는 것으로 대신한다.
 // 걸러진 결과를 부모에게 돌려주는 것까지 흉내 낸다 — 키보드 선택이 그 결과를 읽기 때문이다.
 vi.mock('./ApplicationList', async () => {
-  const { useEffect } = await vi.importActual<typeof import('react')>('react');
+  const { useEffect, useEffectEvent } = await vi.importActual<typeof import('react')>('react');
 
   const APPLICATION_LIST: ApplicationType[] = [
     { applicationName: 'app-in-list', serviceType: 'SPRING_BOOT', code: 1210 },
@@ -98,10 +98,12 @@ vi.mock('./ApplicationList', async () => {
     getFilteredList,
     onMouseEnter,
   }: ListMockProps & { name: string }) => {
+    // getFilteredList는 매 렌더 새로 만들어지는 함수라 의존성에 넣으면 무한 루프가 된다.
+    const reportFilteredList = useEffectEvent((items: ApplicationType[]) => {
+      getFilteredList?.(items);
+    });
     useEffect(() => {
-      getFilteredList?.(list ?? []);
-      // getFilteredList는 매 렌더 새로 만들어지는 함수라 의존성에 넣으면 무한 루프가 된다.
-      // eslint-disable-next-line react-hooks/exhaustive-deps
+      reportFilteredList(list ?? []);
     }, [list]);
 
     return (

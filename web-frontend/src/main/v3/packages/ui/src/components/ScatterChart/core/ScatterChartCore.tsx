@@ -101,6 +101,23 @@ export const ScatterChartCore = ({
   const [isSettingAxis, setIsSettingAxis] = React.useState(false);
   const [checkedLegends, setCheckedLegends] = React.useState(['success', 'fail']);
 
+  // ref 만 읽으므로 한 번만 만든다(imperative handle 도 다시 만들 필요가 없다).
+  const getChartSize = React.useCallback(() => {
+    const sc = scatterRef?.current;
+    const wrapperElement = wrapperRef?.current;
+    let chartSize = { width: 0, height: 0 };
+    if (sc && wrapperElement) {
+      const option = sc?.getOption();
+      const { padding, axis } = option;
+      const chartWidth =
+        wrapperElement?.clientWidth - padding.left - padding.right - axis.x.padding! * 2;
+      const chartHeight =
+        wrapperElement?.clientHeight - padding.bottom - padding.top - axis.y.padding! * 2;
+      chartSize = { width: chartWidth, height: chartHeight };
+    }
+    return chartSize;
+  }, []);
+
   React.useImperativeHandle(ref, () => {
     return {
       isMounted: () => {
@@ -130,7 +147,7 @@ export const ScatterChartCore = ({
         });
       },
     };
-  }, [scatterRef.current]);
+  }, [getChartSize]);
 
   React.useEffect(() => {
     return () => {
@@ -138,13 +155,13 @@ export const ScatterChartCore = ({
       sc?.stopRealtime();
       sc?.destroy();
       scatterRef.current = undefined;
-      if (resizable) {
-        resizeObserverRef?.current?.disconnect();
-      }
+      // observer 는 resizable 일 때만 만들어지므로(setResizeHandler) 있을 때만 끊으면 된다.
+      resizeObserverRef?.current?.disconnect();
     };
   }, []);
 
-  React.useEffect(() => {
+  // 차트 인스턴스는 마운트 때 한 번만 만든다. x/y/getOption 등은 그 시점의 값만 읽는다.
+  const createChart = React.useEffectEvent(() => {
     const wrapperElement = wrapperRef?.current;
     const sc = scatterRef?.current;
     if (!sc && wrapperElement) {
@@ -153,10 +170,19 @@ export const ScatterChartCore = ({
       addEventListeners();
       setResizeHandler();
     }
-  }, [wrapperRef?.current, scatterRef?.current]);
+  });
 
   React.useEffect(() => {
+    createChart();
+  }, []);
+
+  // 리스너는 onResize/onDragEnd/checkedLegends 가 바뀔 때만 다시 등록한다.
+  const registerEventListeners = React.useEffectEvent(() => {
     addEventListeners();
+  });
+
+  React.useEffect(() => {
+    registerEventListeners();
   }, [onResize, onDragEnd, checkedLegends]);
 
   const setResizeHandler = () => {
@@ -184,19 +210,24 @@ export const ScatterChartCore = ({
     }
   };
 
+  const xMin = x?.[0];
+  const xMax = x?.[1];
+  const yMin = y?.[0];
+  const yMax = y?.[1];
+
   React.useEffect(() => {
     if (!scatterRef?.current?.isRealtime) {
       scatterRef?.current?.clear();
       scatterRef?.current?.setOption({
         axis: {
           x: {
-            min: x?.[0],
-            max: x?.[1],
+            min: xMin,
+            max: xMax,
           },
         },
       });
     }
-  }, [x?.[0], x?.[1]]);
+  }, [xMin, xMax]);
 
   React.useEffect(() => {
     if (!scatterRef?.current?.isRealtime) {
@@ -204,8 +235,8 @@ export const ScatterChartCore = ({
       scatterRef?.current?.setOption({
         axis: {
           y: {
-            min: y?.[0],
-            max: y?.[1],
+            min: yMin,
+            max: yMax,
           },
         },
       });
@@ -225,8 +256,8 @@ export const ScatterChartCore = ({
       // eslint-disable-next-line
       // @ts-ignore
       scatterRef?.current?.yAxis?.setOption({
-        min: y?.[0],
-        max: y?.[1],
+        min: yMin,
+        max: yMax,
       });
       // eslint-disable-next-line
       // @ts-ignore
@@ -236,7 +267,7 @@ export const ScatterChartCore = ({
       scatterRef?.current?.setYRatio();
       scatterRef?.current?.render(prevDatas);
     }
-  }, [y?.[0], y?.[1]]);
+  }, [yMin, yMax]);
 
   const addEventListeners = () => {
     const sc = scatterRef?.current;
@@ -263,22 +294,6 @@ export const ScatterChartCore = ({
         }
       });
     }
-  };
-
-  const getChartSize = () => {
-    const sc = scatterRef?.current;
-    const wrapperElement = wrapperRef?.current;
-    let chartSize = { width: 0, height: 0 };
-    if (sc && wrapperElement) {
-      const option = sc?.getOption();
-      const { padding, axis } = option;
-      const chartWidth =
-        wrapperElement?.clientWidth - padding.left - padding.right - axis.x.padding! * 2;
-      const chartHeight =
-        wrapperElement?.clientHeight - padding.bottom - padding.top - axis.y.padding! * 2;
-      chartSize = { width: chartWidth, height: chartHeight };
-    }
-    return chartSize;
   };
 
   const handleClickAxisSetting = () => {
@@ -314,7 +329,7 @@ export const ScatterChartCore = ({
         toast.error('An error occurred while capturing the image. Please try again.');
       }
     }
-  }, [toolbarOption?.captureImage?.fileName]);
+  }, [toolbarOption?.captureImage?.fileName, toast]);
 
   const handleClickExpand = () => {
     toolbarOption?.expand?.onClick?.();

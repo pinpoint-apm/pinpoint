@@ -71,9 +71,14 @@ export const AlarmPage = ({
   });
   const { permissionContext } = React.useContext(AlarmPermissionContext);
 
+  // 선택된 application이 바뀔 때만 알린다. onChangeApplication은 부모가 매 렌더 새로 만들 수 있다.
+  const notifyChangeApplication = React.useEffectEvent((application: ApplicationType) => {
+    onChangeApplication?.(application);
+  });
+
   React.useEffect(() => {
     if (selectedApplication) {
-      onChangeApplication?.(selectedApplication);
+      notifyChangeApplication(selectedApplication);
     }
   }, [selectedApplication]);
 

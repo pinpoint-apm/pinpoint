@@ -120,7 +120,8 @@ export const useFilteredMapData = (isPaused: boolean) => {
     setScatterDataByApplicationKey(undefined);
   }, [search]);
 
-  React.useEffect(() => {
+  // isLoading과 from은 응답이 도착한 그 순간의 값을 읽기만 한다. 쌓는 시점은 응답(data)만 정한다.
+  const accumulateResponse = React.useEffectEvent((data: FilteredMap.Response | undefined) => {
     if (!isLoading && data) {
       // 복사본을 쌓는다. merge 함수들은 누적값의 노드·링크를 제자리에서 고치는데, 응답을 그대로
       // 누적값에 넣으면 그 객체가 React Query 캐시의 응답이라 캐시까지 고쳐진다. 그러면 같은 조회
@@ -140,6 +141,9 @@ export const useFilteredMapData = (isPaused: boolean) => {
         }));
       }
     }
+  });
+  React.useEffect(() => {
+    accumulateResponse(data);
   }, [data]);
 
   return { serverMapData, data, error };

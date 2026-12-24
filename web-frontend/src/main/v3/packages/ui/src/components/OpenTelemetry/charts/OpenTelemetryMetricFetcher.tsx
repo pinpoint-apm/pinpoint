@@ -70,6 +70,11 @@ export const OpenTelemetryMetricFetcher = ({
     );
   }
 
+  // getMetricData는 렌더마다 새로 만들어지므로 effect event로 부른다. 트리거는 아래 deps 그대로다.
+  const fetchMetricData = React.useEffectEvent(() => {
+    getMetricData();
+  });
+
   React.useEffect(() => {
     if (!inView) {
       return;
@@ -87,7 +92,7 @@ export const OpenTelemetryMetricFetcher = ({
     prevDateRange.current = dateRange;
     prevAgentId.current = agentId;
 
-    getMetricData();
+    fetchMetricData();
   }, [inView, dateRange, agentId, metricDefinition]);
 
   const { stack, stackDetails } = metricDefinition;

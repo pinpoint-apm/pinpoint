@@ -140,7 +140,7 @@ export const useLayoutWithHorizontalResizable = () => {
     return () => {
       observer?.disconnect();
     };
-  }, [resizableRef]);
+  }, [resizableRef, setDefaultSize]);
 
   return sizes;
 };

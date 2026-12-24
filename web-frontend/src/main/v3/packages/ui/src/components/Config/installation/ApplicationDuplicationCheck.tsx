@@ -17,17 +17,21 @@ export const ApplicationDuplicationCheck = () => {
   const handleOnCheck = (value: string) => {
     setUserApplicationName(value);
   };
-  const checkStatus: CheckStatus = data
-    ? { status: DUPLICATION_CHECK_STATUS.SUCCESS }
-    : error
-      ? { status: DUPLICATION_CHECK_STATUS.ERROR, message: error.message }
-      : null;
+  const checkStatus: CheckStatus = React.useMemo(
+    () =>
+      data
+        ? { status: DUPLICATION_CHECK_STATUS.SUCCESS }
+        : error
+          ? { status: DUPLICATION_CHECK_STATUS.ERROR, message: error.message }
+          : null,
+    [data, error],
+  );
 
   React.useEffect(() => {
     if (checkStatus?.status === DUPLICATION_CHECK_STATUS.SUCCESS) {
       setInstallationApplicationName(userApplicationName);
     }
-  }, [checkStatus]);
+  }, [checkStatus, setInstallationApplicationName, userApplicationName]);
 
   return (
     <DuplicationCheck

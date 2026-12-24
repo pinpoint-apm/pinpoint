@@ -49,8 +49,8 @@ export const RichDatetimePicker = ({
 }: RichDatetimePickerProps) => {
   const tz = timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-  // deprecated prop 사용 시 1회 경고 (동작에는 영향 없음)
-  React.useEffect(() => {
+  // deprecated prop 사용 시 마운트에서 1회 경고 (동작에는 영향 없음)
+  const warnDeprecatedProps = React.useEffectEvent(() => {
     if (formatTag !== undefined) {
       console.warn(
         '[RichDatetimePicker] `formatTag` is deprecated and no longer has any effect; the duration tag was removed in the 2-column redesign.',
@@ -61,8 +61,9 @@ export const RichDatetimePicker = ({
         '[RichDatetimePicker] `customTimeViewSlideDirection` is deprecated and no longer has any effect; the slide-out was replaced by the "?" custom-time tooltip.',
       );
     }
-    // 마운트 시 1회만 검사
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  });
+  React.useEffect(() => {
+    warnDeprecatedProps();
   }, []);
 
   // 날짜 포맷팅 함수 (useDateInput에서 사용)

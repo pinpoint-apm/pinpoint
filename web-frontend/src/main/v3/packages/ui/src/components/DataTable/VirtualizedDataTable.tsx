@@ -129,7 +129,9 @@ export function VirtualizedDataTable<TData, TValue>({
     useFlushSync: false,
   });
 
-  React.useEffect(() => {
+  // rowSelectionInfo·scrollToIndex·rows는 렌더마다 새로 만들어지므로 effect event로 읽는다.
+  // data가 바뀔 때만 선택을 되돌리고 스크롤한다.
+  const resetSelectionAndScroll = React.useEffectEvent(() => {
     setRowSelection(rowSelectionInfo);
     if (data) {
       const index = scrollToIndex?.(rows) || 0;
@@ -138,6 +140,9 @@ export function VirtualizedDataTable<TData, TValue>({
         rowVirtualizer.scrollToIndex(index, { align: 'center' });
       }
     }
+  });
+  React.useEffect(() => {
+    resetSelectionAndScroll();
   }, [data]);
 
   React.useEffect(() => {
@@ -152,7 +157,7 @@ export function VirtualizedDataTable<TData, TValue>({
     return () => {
       resizeObserver.disconnect();
     };
-  }, []);
+  }, [table]);
 
   useUpdateEffect(() => {
     const rows = table.getSelectedRowModel().rows;
@@ -169,7 +174,7 @@ export function VirtualizedDataTable<TData, TValue>({
     if (typeof focusRowIndex === 'number' && !Number.isNaN(focusRowIndex) && focusRowIndex >= 0) {
       rowVirtualizer.scrollToIndex(focusRowIndex, { align: 'center' });
     }
-  }, [focusRowIndex, focusRowScrollKey]);
+  }, [focusRowIndex, focusRowScrollKey, rowVirtualizer]);
 
   return (
     <div className="relative w-full h-full overflow-auto" ref={tableContainerRef}>

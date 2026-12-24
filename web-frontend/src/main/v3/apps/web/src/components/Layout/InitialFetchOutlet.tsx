@@ -61,20 +61,24 @@ export const InitialFetchOutlet = () => {
   // 지금 보고 있는 화면이 설정에 따라 감춰진 화면이 되었는지. 값이 있으면 아래에서 옮긴다.
   const hiddenPageRedirect = useHiddenPageRedirect();
 
-  React.useEffect(() => {
+  // application과 searchParameters는 렌더마다 새 객체이므로 effect event로 읽는다.
+  // application 이름/타입과 기간(from, to)이 바뀔 때만 effect를 깨운다.
+  const syncSearchParameters = React.useEffectEvent(() => {
     if (application && searchParameters) {
       setSearchParameters({ application, searchParameters });
     }
-  }, [
-    application?.applicationName,
-    application?.serviceType,
-    searchParameters?.to,
-    searchParameters?.from,
-  ]);
+  });
+  const applicationName = application?.applicationName;
+  const applicationServiceType = application?.serviceType;
+  const searchFrom = searchParameters?.from;
+  const searchTo = searchParameters?.to;
+  React.useEffect(() => {
+    syncSearchParameters();
+  }, [applicationName, applicationServiceType, searchTo, searchFrom]);
 
   React.useEffect(() => {
     setConfiguration(data);
-  }, [data]);
+  }, [data, setConfiguration]);
 
   React.useEffect(() => {
     if (error) {
