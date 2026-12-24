@@ -284,10 +284,9 @@ public final class OpenAiAttributes {
      *
      * @param status {@link OpenAiConstants#STATUS_COMPLETED} or {@link OpenAiConstants#STATUS_ERROR}; null when the
      *               end of the call is not observed (a stream that is not tracked)
-     * @param error  the exception that failed the call, or null
      */
-    public static void recordCall(SpanEventRecorder recorder, boolean stream, String status, Throwable error) {
-        recordCall(recorder, null, stream, status, error);
+    public static void recordCall(SpanEventRecorder recorder, boolean stream, String status) {
+        recordCall(recorder, null, stream, status);
     }
 
     /**
@@ -296,9 +295,8 @@ public final class OpenAiAttributes {
      *
      * @param requestModel null on the request event, which records it before the call
      * @param status       {@link OpenAiConstants#STATUS_COMPLETED} and the like, null when the end is not observed
-     * @param error        the exception that failed the call, or null
      */
-    static void recordCall(SpanEventRecorder recorder, String requestModel, boolean stream, String status, Throwable error) {
+    static void recordCall(SpanEventRecorder recorder, String requestModel, boolean stream, String status) {
         recorder.recordAttribute(AnnotationKey.GEN_AI_PROVIDER_NAME, OpenAiConstants.GEN_AI_PROVIDER);
         recorder.recordAttribute(AnnotationKey.GEN_AI_OPERATION_NAME, OpenAiConstants.GEN_AI_OPERATION_CHAT);
         if (requestModel != null) {
@@ -309,9 +307,6 @@ public final class OpenAiAttributes {
         }
         if (status != null) {
             recorder.recordAttribute(AnnotationKey.GEN_AI_STATUS, status);
-        }
-        if (error != null) {
-            recorder.recordAttribute(AnnotationKey.ERROR_TYPE, error.getClass().getName());
         }
     }
 

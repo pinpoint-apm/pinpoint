@@ -173,7 +173,7 @@ public class OpenAiStreamState {
     public void record(SpanEventRecorder recorder) {
         recorder.recordServiceType(OpenAiConstants.OPENAI_INTERNAL);
         recorder.recordApi(OpenAiCompletionMethodDescriptor.STREAM);
-        call.record(recorder, status, error);
+        call.record(recorder, status);
         recorder.recordAttribute(OpenAiConstants.STREAM_CHUNKS, chunks);
         if (firstChunkNanos != 0L) {
             recorder.recordAttribute(AnnotationKey.GEN_AI_RESPONSE_TIME_TO_FIRST_CHUNK, OpenAiAttributes.toSeconds(firstChunkNanos - startNanos));

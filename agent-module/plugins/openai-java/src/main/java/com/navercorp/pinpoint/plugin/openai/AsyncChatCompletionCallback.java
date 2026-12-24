@@ -53,7 +53,7 @@ public final class AsyncChatCompletionCallback implements BiConsumer<Object, Thr
     public void record(SpanEventRecorder recorder) {
         recorder.recordServiceType(OpenAiConstants.OPENAI_INTERNAL);
         recorder.recordApi(OpenAiCompletionMethodDescriptor.ASYNC);
-        call.record(recorder, error == null ? OpenAiConstants.STATUS_COMPLETED : OpenAiConstants.STATUS_ERROR, error);
+        call.record(recorder, error == null ? OpenAiConstants.STATUS_COMPLETED : OpenAiConstants.STATUS_ERROR);
         recorder.recordAttribute(AnnotationKey.GEN_AI_CLIENT_OPERATION_DURATION, OpenAiAttributes.toSeconds(endNanos - startNanos));
         if (error != null) {
             recorder.recordException(markError, error);

@@ -75,13 +75,13 @@ public class ChatCompletionCreateAsyncInterceptor extends SpanEventSimpleAroundI
         final Object attachment = (invocation != null) ? invocation.removeAttachment() : null;
         recorder.recordApi(methodDescriptor);
         if (throwable != null) {
-            OpenAiAttributes.recordCall(recorder, false, OpenAiConstants.STATUS_ERROR, throwable);
+            OpenAiAttributes.recordCall(recorder, false, OpenAiConstants.STATUS_ERROR);
             recorder.recordException(markError, throwable);
             return;
         }
         if (!(result instanceof CompletableFuture)) {
             // The end of the call is not observed: it is recorded here, without its response.
-            OpenAiAttributes.recordCall(recorder, false, null, null);
+            OpenAiAttributes.recordCall(recorder, false, null);
             return;
         }
         final long startNanos = (startFrame instanceof Long) ? (Long) startFrame : System.nanoTime();

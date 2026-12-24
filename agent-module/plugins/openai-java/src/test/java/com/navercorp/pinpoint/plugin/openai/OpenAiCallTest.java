@@ -199,7 +199,7 @@ public class OpenAiCallTest {
     public void unknownBaseUrl() {
         final SpanEventRecorder recorder = mock(SpanEventRecorder.class);
 
-        new OpenAiCall("gpt-4o-mini", null, false).record(recorder, OpenAiConstants.STATUS_COMPLETED, null);
+        new OpenAiCall("gpt-4o-mini", null, false).record(recorder, OpenAiConstants.STATUS_COMPLETED);
 
         verify(recorder, never()).recordEndPoint(any());
         verify(recorder, never()).recordDestinationId(any());
@@ -217,7 +217,6 @@ public class OpenAiCallTest {
         callback.record(recorder);
 
         verify(recorder).recordAttribute(AnnotationKey.GEN_AI_STATUS, OpenAiConstants.STATUS_ERROR);
-        verify(recorder).recordAttribute(AnnotationKey.ERROR_TYPE, IllegalStateException.class.getName());
         verify(recorder).recordException(true, failure);
     }
 
@@ -267,7 +266,6 @@ public class OpenAiCallTest {
         final SpanEventRecorder recorder = mock(SpanEventRecorder.class);
         state.record(recorder);
         verify(recorder).recordAttribute(AnnotationKey.GEN_AI_STATUS, OpenAiConstants.STATUS_ERROR);
-        verify(recorder).recordAttribute(AnnotationKey.ERROR_TYPE, IOException.class.getName());
         verify(recorder).recordException(true, readFailure);
     }
 

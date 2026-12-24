@@ -40,11 +40,10 @@ public final class OpenAiCall {
 
     /**
      * @param status {@link OpenAiConstants#STATUS_COMPLETED} and the like
-     * @param error  the exception that failed the call, or null
      */
-    void record(SpanEventRecorder recorder, String status, Throwable error) {
+    void record(SpanEventRecorder recorder, String status) {
         OpenAiAttributes.recordDestination(recorder, baseUri);
-        OpenAiAttributes.recordCall(recorder, requestModel, stream, status, error);
+        OpenAiAttributes.recordCall(recorder, requestModel, stream, status);
     }
 
     @Override

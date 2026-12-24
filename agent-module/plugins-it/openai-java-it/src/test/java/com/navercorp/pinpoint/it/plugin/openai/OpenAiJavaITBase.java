@@ -83,7 +83,6 @@ public abstract class OpenAiJavaITBase {
     private static final String TIME_TO_FIRST_CHUNK = "gen_ai.response.time_to_first_chunk";
     private static final String OPERATION_DURATION = "gen_ai.client.operation.duration";
     private static final String STATUS = "gen_ai.status";
-    private static final String ERROR_TYPE = "error.type";
     private static final String TOOL_CALLS = "openai.response.tool_calls";
     private static final String CHUNKS = "openai.stream.chunks";
     private static final String EXCEPTION_CHAIN_ID = "ExceptionChainId";
@@ -182,7 +181,6 @@ public abstract class OpenAiJavaITBase {
                 annotation(PROVIDER_NAME, PROVIDER),
                 annotation(OPERATION_NAME, OPERATION),
                 annotation(STATUS, "error"),
-                annotation(ERROR_TYPE, error.getClass().getName()),
                 // added by the agent's exception trace (profiler.exceptiontrace.enable=true in the default profile)
                 annotation(EXCEPTION_CHAIN_ID, anyAnnotationValue())));
         verifier.verifyTraceCount(0);
@@ -206,7 +204,7 @@ public abstract class OpenAiJavaITBase {
                 event(OPENAI, serviceMethod(SERVICE_IMPL, "createStreaming"), null, server.hostAndPort(), server.host(),
                         annotation(REQUEST_MODEL, MODEL),
                         annotation(REQUEST_PARAMS, "stream=true, include_usage=true")),
-                event(OPENAI_INTERNAL, STREAM_API, null, server.hostAndPort(), server.host(), streamCompletion("completed", null, MockOpenAiServer.STREAM_CHUNKS_WITH_USAGE, MODEL,
+                event(OPENAI_INTERNAL, STREAM_API, null, server.hostAndPort(), server.host(), streamCompletion("completed", MockOpenAiServer.STREAM_CHUNKS_WITH_USAGE, MODEL,
                         annotation(FINISH_REASONS, "stop"),
                         annotation(INPUT_TOKENS, 210L),
                         annotation(OUTPUT_TOKENS, 37L))));
@@ -235,7 +233,7 @@ public abstract class OpenAiJavaITBase {
                 event(OPENAI, serviceMethod(SERVICE_IMPL, "createStreaming"), null, server.hostAndPort(), server.host(),
                         annotation(REQUEST_MODEL, MODEL),
                         annotation(REQUEST_PARAMS, "stream=true, include_usage=false")),
-                event(OPENAI_INTERNAL, STREAM_API, null, server.hostAndPort(), server.host(), streamCompletion("completed", null, MockOpenAiServer.STREAM_CHUNKS, MODEL,
+                event(OPENAI_INTERNAL, STREAM_API, null, server.hostAndPort(), server.host(), streamCompletion("completed", MockOpenAiServer.STREAM_CHUNKS, MODEL,
                         annotation(FINISH_REASONS, "stop"))));
         verifier.verifyTraceCount(0);
     }
@@ -259,7 +257,7 @@ public abstract class OpenAiJavaITBase {
                 event(OPENAI, serviceMethod(SERVICE_IMPL, "createStreaming"), null, server.hostAndPort(), server.host(),
                         annotation(REQUEST_MODEL, MODEL),
                         annotation(REQUEST_PARAMS, "stream=true, include_usage=true")),
-                event(OPENAI_INTERNAL, STREAM_API, null, server.hostAndPort(), server.host(), streamCompletion("closed", null, 2, MODEL)));
+                event(OPENAI_INTERNAL, STREAM_API, null, server.hostAndPort(), server.host(), streamCompletion("closed", 2, MODEL)));
         verifier.verifyTraceCount(0);
     }
 
@@ -293,7 +291,7 @@ public abstract class OpenAiJavaITBase {
                 event(OPENAI, serviceMethod(SERVICE_IMPL, "createStreaming"), null, AZURE_HOST_AND_PORT, AZURE_HOST,
                         annotation(REQUEST_MODEL, AZURE_MODEL),
                         annotation(REQUEST_PARAMS, "stream=true, include_usage=true")),
-                event(OPENAI_INTERNAL, STREAM_API, null, AZURE_HOST_AND_PORT, AZURE_HOST, streamCompletion("completed", null, MockOpenAiServer.STREAM_CHUNKS_WITH_USAGE, AZURE_MODEL,
+                event(OPENAI_INTERNAL, STREAM_API, null, AZURE_HOST_AND_PORT, AZURE_HOST, streamCompletion("completed", MockOpenAiServer.STREAM_CHUNKS_WITH_USAGE, AZURE_MODEL,
                         annotation(FINISH_REASONS, "stop"),
                         annotation(INPUT_TOKENS, 210L),
                         annotation(OUTPUT_TOKENS, 37L))));
@@ -388,7 +386,7 @@ public abstract class OpenAiJavaITBase {
                 event(OPENAI, serviceMethod(SERVICE_IMPL, "createStreaming"), null, server.hostAndPort(), server.host(),
                         annotation(REQUEST_MODEL, MockOpenAiServer.MODEL_STREAM_ERROR),
                         annotation(REQUEST_PARAMS, "stream=true, include_usage=true")),
-                event(OPENAI_INTERNAL, STREAM_API, error, null, server.hostAndPort(), server.host(), streamCompletion("error", error, 2, MockOpenAiServer.MODEL_STREAM_ERROR,
+                event(OPENAI_INTERNAL, STREAM_API, error, null, server.hostAndPort(), server.host(), streamCompletion("error", 2, MockOpenAiServer.MODEL_STREAM_ERROR,
                         // added by the agent's exception trace (profiler.exceptiontrace.enable=true in the default profile)
                         annotation(EXCEPTION_CHAIN_ID, anyAnnotationValue()))));
         verifier.verifyTraceCount(0);
@@ -444,19 +442,14 @@ public abstract class OpenAiJavaITBase {
     /**
      * Annotations of a stream completion event, in recording order: the call (with the request model of the request
      * event), then the stream; {@code tail} follows the response id.
-     *
-     * @param error the exception that failed the stream, or null
      */
-    private static ExpectedAnnotation[] streamCompletion(String status, Throwable error, int chunks, String model, ExpectedAnnotation... tail) {
+    private static ExpectedAnnotation[] streamCompletion(String status, int chunks, String model, ExpectedAnnotation... tail) {
         final List<ExpectedAnnotation> all = new ArrayList<>();
         all.add(annotation(PROVIDER_NAME, PROVIDER));
         all.add(annotation(OPERATION_NAME, OPERATION));
         all.add(annotation(REQUEST_MODEL, model));
         all.add(annotation(REQUEST_STREAM, true));
         all.add(annotation(STATUS, status));
-        if (error != null) {
-            all.add(annotation(ERROR_TYPE, error.getClass().getName()));
-        }
         all.add(annotation(CHUNKS, chunks));
         all.add(annotation(TIME_TO_FIRST_CHUNK, anyAnnotationValue()));
         all.add(annotation(OPERATION_DURATION, anyAnnotationValue()));

@@ -32,7 +32,7 @@ A stream is completed exactly once, at the first of:
 4. an exception thrown by the observed (outermost) transform: the chunk's JSON mapping, or `validate()` when
    `responseValidation=true` (`status=error`);
 5. an exception that the SDK throws while it reads the stream: an I/O failure, an SSE `error` event
-   (`status=error`, with the exception and `error.type`).
+   (`status=error`, with the exception).
 
 So completion does not depend on the caller closing the stream (`stream().forEach(...)` without
 try-with-resources is common).
@@ -61,7 +61,7 @@ Service types. They use the LLM range (3000–3999): the web server map draws th
 Annotation keys. Names follow the OpenTelemetry GenAI semantic conventions where one exists; values that every LLM
 plugin records but the conventions lack are `gen_ai.*` keys too (`gen_ai.status`, `gen_ai.request.params`), and only
 OpenAI-specific values use `openai.*`. The
-`gen_ai.*` keys and `error.type` (412–427) are shared with the other LLM SDK plugins and defined in commons
+`gen_ai.*` keys (412–427, 420 is unused) are shared with the other LLM SDK plugins and defined in commons
 `AnnotationKey`; the `openai.*` keys (428–429) are in this plugin's `type-provider.yml`. "call" marks what the request
 event records when it completes the call (see below).
 
@@ -73,7 +73,6 @@ event records when it completes the call (see below).
 | 413 | `gen_ai.operation.name` (`chat`) | call | ✓ |
 | 414 | `gen_ai.request.stream` (`true`, streams only; not shown in the call tree) | call | stream |
 | 419 | `gen_ai.status` (`completed` / `closed` / `error`) | call | ✓ |
-| 420 | `error.type` (the exception class; not shown in the call tree, which shows the exception) | call | ✓ |
 | 429 | `openai.stream.chunks` | | stream |
 | 417 | `gen_ai.response.time_to_first_chunk` (seconds) | | stream |
 | 418 | `gen_ai.client.operation.duration` (seconds, from the request start) | | ✓ |
@@ -88,7 +87,7 @@ event records when it completes the call (see below).
 
 Each call is recorded once, on the span event that completes it, so that it reads from that one event:
 `gen_ai.provider.name` (recorded once per call, it marks that event), `gen_ai.operation.name`, the request model,
-`gen_ai.request.stream`, `gen_ai.status`, `error.type` when the call failed, the response and its usage.
+`gen_ai.request.stream`, `gen_ai.status`, the response and its usage.
 
 | Call | Recorded on |
 |---|---|
@@ -134,13 +133,13 @@ agent built in `agent-module/agent/target`.
 | Scenario | Result |
 |---|---|
 | sync `create` | model, params, the call (provider, operation, `status=completed`), response model, finish reason, tool calls, input/output/cache read tokens |
-| sync error (HTTP 429) | `status=error`, `error.type` and the exception on the OPENAI event |
+| sync error (HTTP 429) | `status=error` and the exception on the OPENAI event |
 | stream, `include_usage`, `count()` **without close** | completed on the usage chunk, tokens recorded |
 | stream, no `include_usage`, try-with-resources | completed on `finish_reason`; later `close()` is a no-op |
 | stream, caller stops after 2 chunks | `status=closed`, `chunks=2` |
 | stream with `responseValidation=true`, Azure resource URL | two nested `StreamResponseKt$map$1`, the outer one observed; Azure deployment path used; end point `my-resource.openai.azure.com:8443`, destination `my-resource.openai.azure.com` |
 | async `create` | the HTTP send, then the completion (OkHttp dispatcher thread) with the endpoint and request model, each in an async child trace linked by async id |
-| SSE `error` event mid-stream | `status=error` with the SDK's exception and `error.type`, when it is thrown; `chunks=2`; later `close()` is a no-op |
+| SSE `error` event mid-stream | `status=error` with the SDK's exception, when it is thrown; `chunks=2`; later `close()` is a no-op |
 
 `javap` on openai-java-core 3.0.0, 3.7.1, 4.0.0 and 4.114.0 confirmed that `StreamResponseKt$map$1` has
 `final kotlin.jvm.functions.Function1 $transform` and `final StreamResponse $this_map`, and `stream()` reads them on
