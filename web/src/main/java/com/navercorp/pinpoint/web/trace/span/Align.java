@@ -48,10 +48,6 @@ public interface Align {
         return TimeUnit.NANOSECONDS.toMillis(getGapNanos());
     }
 
-    default void setGapMillis(long gapMillis) {
-        setGapNanos(TimeUnit.MILLISECONDS.toNanos(gapMillis));
-    }
-
     long getGapNanos();
 
     void setGapNanos(long gapNanos);
@@ -66,10 +62,6 @@ public interface Align {
 
     default long getExecutionMillis() {
         return TimeUnit.NANOSECONDS.toMillis(getExecutionNanos());
-    }
-
-    default void setExecutionMillis(long executionMillis) {
-        setExecutionNanos(TimeUnit.MILLISECONDS.toNanos(executionMillis));
     }
 
     long getExecutionNanos();

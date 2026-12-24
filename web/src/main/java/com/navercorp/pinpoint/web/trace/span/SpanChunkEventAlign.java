@@ -34,11 +34,7 @@ public class SpanChunkEventAlign extends SpanEventAlign {
     private final SpanChunkBo spanChunkBo;
 
     public SpanChunkEventAlign(SpanBo spanBo, SpanChunkBo spanChunkBo, SpanEventBo spanEventBo) {
-        this(spanBo, spanChunkBo, spanEventBo, false);
-    }
-
-    public SpanChunkEventAlign(SpanBo spanBo, SpanChunkBo spanChunkBo, SpanEventBo spanEventBo, boolean opentelemetry) {
-        super(spanBo, spanEventBo, opentelemetry);
+        super(spanBo, spanEventBo);
         this.spanChunkBo = Objects.requireNonNull(spanChunkBo, "spanChunkBo");
     }
 
