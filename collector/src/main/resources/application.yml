@@ -65,10 +65,6 @@ management:
 
 pinpoint:
   modules:
-    collector:
-      grpc:
-        ssl:
-          enabled: false
     realtime:
       enabled: false
     uid:
