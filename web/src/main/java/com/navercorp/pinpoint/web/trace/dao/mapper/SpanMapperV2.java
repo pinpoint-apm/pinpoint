@@ -203,7 +203,7 @@ public class SpanMapperV2 implements RowMapper<List<SpanBo>> {
                     }
                 }
 
-                if (Boolean.FALSE == ignoreCollision) {
+                if (!ignoreCollision) {
                     if (agentLevelCollisionCount > 1 || spanIdCollisionSize > 1) {
                         // exceptional case dump
                         logger.warn("Collision agentLevel={}, spanId={}, matchedSpanBoList={}", agentLevelCollisionCount, spanIdCollisionSize, matchedSpanBoList);
@@ -271,5 +271,9 @@ public class SpanMapperV2 implements RowMapper<List<SpanBo>> {
     }
 
     private record AgentKey(String applicationName, String agentId, long spanId) {
+        private AgentKey {
+            Objects.requireNonNull(applicationName, "applicationName");
+            Objects.requireNonNull(agentId, "agentId");
+        }
     }
 }

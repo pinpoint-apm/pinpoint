@@ -25,6 +25,7 @@ import com.navercorp.pinpoint.common.server.bo.ApiMetaDataBo;
 import com.navercorp.pinpoint.common.server.bo.ExceptionInfo;
 import com.navercorp.pinpoint.common.server.bo.MethodTypeEnum;
 import com.navercorp.pinpoint.common.server.bo.SpanBo;
+import com.navercorp.pinpoint.common.server.bo.SpanOwner;
 import com.navercorp.pinpoint.common.server.bo.SqlMetaDataBo;
 import com.navercorp.pinpoint.common.server.bo.SqlUidMetaDataBo;
 import com.navercorp.pinpoint.common.server.bo.StringMetaDataBo;
@@ -62,7 +63,6 @@ import org.jspecify.annotations.NonNull;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
@@ -330,40 +330,17 @@ public class SpanServiceImpl implements SpanService {
         if (CollectionUtils.isEmpty(spanBoList)) {
             return;
         }
-        List<AgentIdStartTimeKey> query = spanBoList.stream()
-                .map(this::newAgentStartTimeKey)
-                .collect(Collectors.toList());
-
-        Map<AgentIdStartTimeKey, Optional<String>> agentNameMap = this.getAgentName(query);
-
-        bindAgentName(spanBoList, agentNameMap);
-    }
-
-    public AgentIdStartTimeKey newAgentStartTimeKey(SpanBo spanBo) {
-        return new AgentIdStartTimeKey(spanBo.getAgentId(), spanBo.getAgentStartTime());
-    }
-
-    private void bindAgentName(List<SpanBo> list, Map<AgentIdStartTimeKey, Optional<String>> agentNameMap) {
-        for (SpanBo spanBo : list) {
-            AgentIdStartTimeKey key = new AgentIdStartTimeKey(spanBo.getAgentId(), spanBo.getAgentStartTime());
-            Optional<String> agentName = agentNameMap.get(key);
-            spanBo.getSpanOwner().setAgentName(agentName.orElse(StringUtils.EMPTY));
+        final Map<AgentIdStartTimeKey, String> agentNameCache = new HashMap<>();
+        for (SpanBo spanBo : spanBoList) {
+            final SpanOwner owner = spanBo.getSpanOwner();
+            final AgentIdStartTimeKey key = new AgentIdStartTimeKey(owner.getAgentId(), owner.getAgentStartTime());
+            final String agentName = agentNameCache.computeIfAbsent(key, this::findAgentName);
+            owner.setAgentName(agentName);
         }
     }
 
-    private Map<AgentIdStartTimeKey, Optional<String>> getAgentName(List<AgentIdStartTimeKey> spanBoList) {
-        if (CollectionUtils.isEmpty(spanBoList)) {
-            return Collections.emptyMap();
-        }
-
-        Map<AgentIdStartTimeKey, Optional<String>> nameMap = new HashMap<>(spanBoList.size());
-        for (AgentIdStartTimeKey key : spanBoList) {
-            if (!nameMap.containsKey(key)) {
-                Optional<String> agentName = getAgentName(key.agentId(), key.agentStartTime());
-                nameMap.put(key, agentName);
-            }
-        }
-        return nameMap;
+    private String findAgentName(AgentIdStartTimeKey key) {
+        return getAgentName(key.agentId(), key.agentStartTime()).orElse(StringUtils.EMPTY);
     }
 
     private AnnotationReplacementCallback transitionSqlId() {
