@@ -87,6 +87,9 @@ public class RateLimitClientStreamServerInterceptor implements ServerInterceptor
                         bandwidthLogger.info("Too many requests. Bandwidth exceeded. {} {}/{} {} drop={}",
                                 name, serverCall.getApplicationName(), serverCall.getAgentId(), serverCall.getRemoteAddr(), count);
                     }
+                    // The delegate requests the next message after each one it receives, but it never sees a dropped one.
+                    // Without this request the stream is never read again, and the agent blocks once the window is full.
+                    call.request(1);
                 }
             }
         };
