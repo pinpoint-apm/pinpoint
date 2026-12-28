@@ -14,6 +14,7 @@ import {
   isServiceGroupVisible,
   NodeFilterState,
   showNodes,
+  showOnlyNodes,
   syncUserNodes,
 } from './mapNodeFilter';
 
@@ -165,6 +166,62 @@ describe('showNodes', () => {
 
   test('should return the same state when nothing is hidden', () => {
     expect(showNodes(EMPTY_NODE_FILTER_STATE, ['A'], graph)).toBe(EMPTY_NODE_FILTER_STATE);
+  });
+});
+
+describe('showOnlyNodes', () => {
+  // U1 → A → B → C, U2 → C, D
+  const graph = getNodeGraph(
+    [user('U1'), user('U2'), node('A'), node('B'), node('C'), node('D')],
+    [link('U1', 'A'), link('A', 'B'), link('B', 'C'), link('U2', 'C')],
+  );
+
+  test('should keep only the given nodes and the USER nodes calling them', () => {
+    const state = showOnlyNodes(EMPTY_NODE_FILTER_STATE, ['A'], graph);
+
+    expect(hiddenKeys(state)).toEqual(['B', 'C', 'D', 'U2']);
+  });
+
+  test('should also keep the directly connected nodes withNeighbors', () => {
+    const state = showOnlyNodes(EMPTY_NODE_FILTER_STATE, ['A'], graph, { withNeighbors: true });
+
+    expect(hiddenKeys(state)).toEqual(['C', 'D', 'U2']);
+  });
+
+  test('should show the kept nodes again when they were hidden', () => {
+    const state = showOnlyNodes({ hidden: new Set(['A', 'B', 'U1']) }, ['A'], graph, {
+      withNeighbors: true,
+    });
+
+    expect(hiddenKeys(state)).toEqual(['C', 'D', 'U2']);
+  });
+
+  test('should keep the node a USER node calls so that the USER node is visible', () => {
+    const state = showOnlyNodes(EMPTY_NODE_FILTER_STATE, ['U1'], graph);
+
+    expect(hiddenKeys(state)).toEqual(['B', 'C', 'D', 'U2']);
+  });
+
+  test('should not add other nodes a USER node calls when one of them is given', () => {
+    const shared = getNodeGraph(
+      [user('U'), node('A'), node('B')],
+      [link('U', 'A'), link('U', 'B')],
+    );
+
+    expect(hiddenKeys(showOnlyNodes(EMPTY_NODE_FILTER_STATE, ['A', 'U'], shared))).toEqual(['B']);
+    expect(hiddenKeys(showOnlyNodes(EMPTY_NODE_FILTER_STATE, ['U'], shared))).toEqual([]);
+  });
+
+  test('should leave hidden keys missing from the map as they are', () => {
+    const state = showOnlyNodes({ hidden: new Set(['gone']) }, ['A', 'B', 'C', 'D'], graph);
+
+    expect(hiddenKeys(state)).toEqual(['gone']);
+  });
+
+  test('should not be changed by syncUserNodes', () => {
+    const state = showOnlyNodes(EMPTY_NODE_FILTER_STATE, ['B'], graph, { withNeighbors: true });
+
+    expect(syncUserNodes(state, graph)).toBe(state);
   });
 });
 

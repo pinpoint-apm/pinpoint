@@ -1,5 +1,6 @@
+import cytoscape from 'cytoscape';
 import partition from 'lodash/partition';
-import { Node, Edge, MergedNode, MergedEdge } from '../types';
+import { Node, Edge, MergedNode, MergedEdge, MergeInfo } from '../types';
 import { getNodeSVGString } from '../ui/template/node';
 import { ServerMapProps } from '../ui';
 type GroupBySource = { [key: string]: string[] };
@@ -262,6 +263,23 @@ export const getMergedData = (
     ],
     mergeInfo: {
       types: Array.from(mergedTypes),
+      nodes: finalData.nodes.filter((node) => node.nodes),
+      edges: finalData.edges.filter((edge) => edge.edges),
     },
   };
+};
+
+/**
+ * 이미 그려진 묶음 노드·링크의 구성원을 새 데이터로 바꾼다.
+ *
+ * 묶음의 id는 구성원이 바뀌어도 같아서 요소가 새로 만들어지지 않는다. 그대로 두면 클릭할 때 넘기는
+ * 목록과, 구성원이 모두 숨겨졌는지 보는 것(`applyHiddenElements`)이 처음 그릴 때의 구성원을 본다.
+ */
+export const syncMergedMembers = (cy: cytoscape.Core, { nodes, edges }: MergeInfo) => {
+  nodes.forEach(({ id, label, nodes: members }) => {
+    cy.getElementById(id).data({ label, nodes: members });
+  });
+  edges.forEach(({ id, edges: members }) => {
+    cy.getElementById(id).data({ edges: members });
+  });
 };

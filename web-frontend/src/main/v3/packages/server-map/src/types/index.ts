@@ -51,6 +51,9 @@ export interface Edge {
 
 export interface MergeInfo {
   types: string[];
+  /** 자동 merge로 만들어진 묶음 노드와 묶음 링크. */
+  nodes: MergedNode[];
+  edges: MergedEdge[];
 }
 
 export interface MergedNode extends Node {

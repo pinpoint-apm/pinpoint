@@ -29,6 +29,10 @@ export interface ServerMapSearchListNodeFilter {
    * 검색 중에는 All을 그리지 않는다 — 걸러진 목록 위에 두면 그 항목만 바꾸는 것처럼 읽힌다.
    */
   onAllCheckedChange: (checked: boolean) => void;
+  /** 이 항목과 바로 이어진 노드만 보이게 한다. */
+  onShowOnly: (item: ServerMapSearchItem) => void;
+  /** 검색에 걸린 항목만 보이게 한다. */
+  onShowOnlyResults: (items: ServerMapSearchItem[]) => void;
 }
 
 export interface ServerMapSearchListProps {
@@ -42,6 +46,27 @@ export interface ServerMapSearchListProps {
   nodeFilter?: ServerMapSearchListNodeFilter;
 }
 
+/** 항목에 보일 글자. */
+const getItemText = ({ node, isServiceGroup, callee }: ServerMapSearchItem) => {
+  // service group은 application 묶음이라 serviceType이 없다. flatten이
+  // 자식 첫 노드의 타입을 합성해 두지만 그것을 이름 뒤에 붙이면 B가
+  // TOMCAT application인 것처럼 읽힌다. 이름만 보여준다.
+  if (isServiceGroup) {
+    return node.applicationName;
+  }
+  // USER 노드는 이름이 모두 `USER`라 호출하는 application으로 구별한다.
+  // 앞부분은 다른 노드와 같은 `이름 (타입)` 형식을 그대로 두고 뒤에 덧붙인다.
+  const nodeText = `${node.applicationName} (${node.serviceType})`;
+  return callee ? `${nodeText} → ${callee.applicationName} (${callee.serviceType})` : nodeText;
+};
+
+/**
+ * 검색 대상 글자. 소속 service로 검색해도 소속 application이 걸리고, application 이름으로 검색하면
+ * 그 앞의 USER도 함께 걸린다.
+ */
+const getItemKeywords = (item: ServerMapSearchItem) =>
+  [getItemText(item), item.serviceName].filter((k): k is string => !!k);
+
 export const ServerMapSearchList = ({
   list = [],
   onClickItem,
@@ -54,7 +79,12 @@ export const ServerMapSearchList = ({
   // 공백만 있으면 검색하지 않는 것으로 본다.
   const [search, setSearch] = React.useState('');
   const isSearching = search.trim() !== '';
+  // 검색에 걸린 항목. 목록(cmdk)과 같은 필터를 쓰므로 화면에 보이는 행과 같다.
+  const searchResults = isSearching
+    ? list.filter((item) => serverMapSearchFilter(item.node.key, search, getItemKeywords(item)))
+    : [];
   const allCheckboxId = React.useId();
+  const inputRef = React.useRef<HTMLInputElement>(null);
   // 숨긴 노드가 있으면(All이 꺼져 있으면) 검색 버튼에 빨간 점을 찍어 지도가 걸러져 있음을 알린다.
   const isFiltered = !!nodeFilter && !nodeFilter.isAllChecked;
 
@@ -69,6 +99,22 @@ export const ServerMapSearchList = ({
   const handleClickItem: ServerMapSearchListProps['onClickItem'] = (item) => {
     onClickItem?.(item);
     handleOpenChange(false);
+  };
+
+  // cmdk는 안쪽 버튼에서 누른 Enter도 강조된 행을 고른 것으로 처리한다. 버튼이 눌리도록 막는다.
+  const stopEnter = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter') {
+      e.stopPropagation();
+    }
+  };
+
+  // "Only" 버튼은 강조된 행에만 보인다. 버튼에서 화살표 키로 강조를 옮기면 버튼이 사라져 포커스를
+  // 잃으므로 검색창으로 돌려보낸다. 강조를 옮기는 것은 cmdk가 이어서 한다.
+  const handleOnlyKeyDown = (e: React.KeyboardEvent) => {
+    stopEnter(e);
+    if (['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key)) {
+      inputRef.current?.focus();
+    }
   };
 
   return (
@@ -94,6 +140,7 @@ export const ServerMapSearchList = ({
               <PopoverContent side={'left'} align="start" className="p-0 w-90">
                 <Command filter={serverMapSearchFilter}>
                   <CommandInput
+                    ref={inputRef}
                     placeholder={inputPlaceHolder}
                     value={search}
                     onValueChange={setSearch}
@@ -124,35 +171,38 @@ export const ServerMapSearchList = ({
                       </div>
                     </div>
                   )}
+                  {nodeFilter && searchResults.length > 0 && (
+                    <div className="p-1 border-b">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="justify-start w-full px-2"
+                        onKeyDown={stopEnter}
+                        onClick={() => {
+                          nodeFilter.onShowOnlyResults(searchResults);
+                          handleOpenChange(false);
+                        }}
+                      >
+                        {t('SERVER_MAP.NODE_FILTER_ONLY_RESULTS', { total: searchResults.length })}
+                      </Button>
+                    </div>
+                  )}
                   <CommandList>
                     <CommandEmpty>{t('COMMON.EMPTY_ON_SEARCH')}</CommandEmpty>
                     <CommandGroup>
                       {list.map((item, i) => {
-                        const { node, isServiceGroup, serviceName, callee } = item;
-                        // service group은 application 묶음이라 serviceType이 없다. flatten이
-                        // 자식 첫 노드의 타입을 합성해 두지만 그것을 이름 뒤에 붙이면 B가
-                        // TOMCAT application인 것처럼 읽힌다. 이름만 보여준다.
-                        // USER 노드는 이름이 모두 `USER`라 호출하는 application으로 구별한다.
-                        // 앞부분은 다른 노드와 같은 `이름 (타입)` 형식을 그대로 두고 뒤에 덧붙인다.
-                        const nodeText = `${node.applicationName} (${node.serviceType})`;
-                        const text = isServiceGroup
-                          ? node.applicationName
-                          : callee
-                            ? `${nodeText} → ${callee.applicationName} (${callee.serviceType})`
-                            : nodeText;
+                        const { node, serviceName } = item;
+                        const text = getItemText(item);
                         // cmdk는 value로 항목을 식별하므로 노드마다 하나뿐인 key를 쓴다. 보이는
                         // 글자를 value로 두면 USER처럼 같은 글자의 항목이 여럿일 때 화살표 키
-                        // 강조와 Enter 선택이 엉킨다. 검색은 keywords로 한다 — 소속 service로
-                        // 검색해도 소속 application이 걸리고, application 이름으로 검색하면
-                        // 그 앞의 USER도 함께 걸린다.
-                        const keywords = [text, serviceName].filter((k): k is string => !!k);
+                        // 강조와 Enter 선택이 엉킨다. 검색은 keywords로 한다.
                         const isChecked = nodeFilter ? nodeFilter.isChecked(item) : true;
 
                         return (
                           <CommandItem
                             key={`${node.key}-${i}`}
                             value={node.key}
-                            keywords={keywords}
+                            keywords={getItemKeywords(item)}
                             // disabled를 쓰지 않는다 — 행 전체에 pointer-events가 꺼져 체크박스까지
                             // 누를 수 없게 된다. 숨긴 항목은 고르는 것만 막는다.
                             onSelect={() => {
@@ -160,7 +210,10 @@ export const ServerMapSearchList = ({
                                 handleClickItem(item);
                               }
                             }}
-                            className={cn(nodeFilter && 'gap-2', !isChecked && 'cursor-default')}
+                            className={cn(
+                              nodeFilter && 'group gap-2',
+                              !isChecked && 'cursor-default',
+                            )}
                           >
                             {nodeFilter && (
                               <Checkbox
@@ -192,6 +245,24 @@ export const ServerMapSearchList = ({
                               >
                                 {serviceName}
                               </div>
+                            )}
+                            {nodeFilter && (
+                              // 강조된 행(마우스를 올렸거나 화살표 키로 고른 행)에만 보인다. 포커스가 있는
+                              // 동안은 마우스로 다른 행을 강조해도 남겨 둔다(사라지면 포커스를 잃는다).
+                              <Button
+                                variant="outline"
+                                size="xs"
+                                className="hidden h-5 shrink-0 bg-background group-data-[selected=true]:inline-flex focus:inline-flex"
+                                title={t('SERVER_MAP.NODE_FILTER_ONLY_DESC')}
+                                onKeyDown={handleOnlyKeyDown}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  nodeFilter.onShowOnly(item);
+                                  handleOpenChange(false);
+                                }}
+                              >
+                                {t('SERVER_MAP.NODE_FILTER_ONLY')}
+                              </Button>
                             )}
                           </CommandItem>
                         );

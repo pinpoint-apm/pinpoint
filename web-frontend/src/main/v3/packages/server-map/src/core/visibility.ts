@@ -2,6 +2,7 @@ import cytoscape from 'cytoscape';
 import { MergedNode, Node } from '../types';
 import { ServerMapProps } from '../ui';
 import { getNodeSVGString } from '../ui/template/node';
+import { findDrawnElement } from './selection';
 
 /**
  * 숨긴 요소에 붙이는 클래스. 스타일은 `visibility: hidden`이다(`theme-helper`).
@@ -44,6 +45,72 @@ export const applyHiddenElements = (cy: cytoscape.Core, hiddenIds: string[] = []
   cy.edges()
     .filter((edge) => ids.has(edge.id()))
     .addClass(HIDDEN_CLASS);
+};
+
+/** 숨기지 않은 노드. */
+export const getVisibleNodes = (cy: cytoscape.Core) => cy.nodes().not(`.${HIDDEN_CLASS}`);
+
+/** 숨긴 노드가 있는데 기준 노드는 보이지 않는가(숨겼거나, 기준 노드가 없는 map). */
+export const isBaseNodeOutOfView = (cy: cytoscape.Core, baseNodeId: string) =>
+  cy.nodes(`.${HIDDEN_CLASS}`).nonempty() &&
+  cy.getElementById(baseNodeId).not(`.${HIDDEN_CLASS}`).empty();
+
+/**
+ * 선택된 요소 중 보이는 것(노드 먼저, 없으면 링크). 숨겨도 cytoscape의 선택은 남아 있어, 그대로 쓰면
+ * 숨긴 자리(빈 화면)로 옮겨 간다.
+ */
+export const getVisibleSelection = (cy: cytoscape.Core) => {
+  const selected = cy.$(':selected').not(`.${HIDDEN_CLASS}`);
+  const nodes = selected.nodes();
+  return nodes.nonempty() ? nodes.first() : selected.edges().first();
+};
+
+/** 지금 하이라이트된 요소의 id를 `cy.scratch`에 담아 두는 키. 그래프 밖에서도 읽을 수 있게 한다. */
+export const HIGHLIGHTED_ID_KEY = '_highlightedId';
+
+/**
+ * 지금 대상인 요소 중 보이는 것. 바깥에서 정한 선택(`selectedId`), cytoscape의 선택, 하이라이트된 요소
+ * 순으로 찾는다.
+ *
+ * cytoscape의 선택만 보면 안 된다 — 빈 곳을 클릭하면 풀리는데, 조회 대상과 하이라이트는 그대로다.
+ */
+export const getVisibleTarget = (
+  cy: cytoscape.Core,
+  selectedId = '',
+): cytoscape.CollectionReturnValue => {
+  const isVisible = (element: cytoscape.CollectionReturnValue) =>
+    element.nonempty() && !element.hasClass(HIDDEN_CLASS);
+  const drawn = findDrawnElement(cy, selectedId);
+  if (isVisible(drawn)) {
+    return drawn;
+  }
+  const selection = getVisibleSelection(cy) as cytoscape.CollectionReturnValue;
+  if (selection.nonempty()) {
+    return selection;
+  }
+  const highlighted = cy.getElementById(cy.scratch(HIGHLIGHTED_ID_KEY) ?? '');
+  return isVisible(highlighted) ? highlighted : cy.collection();
+};
+
+/** 보이는 노드를 화면에 맞출 때 가장자리에 두는 여백(px) */
+const FIT_PADDING = 50;
+
+/**
+ * 보이는 노드가 모두 화면에 들어오게 확대/축소하고 옮긴다. 숨긴 노드도 자리는 차지하므로 전체를 맞추면
+ * 보이는 노드가 구석에 작게 남는다. 노드의 위치는 바꾸지 않는다.
+ *
+ * 원래 크기(zoom 1)보다 크게 확대하지는 않는다 — 노드가 한두 개면 화면을 가득 채워 버린다.
+ */
+export const fitVisibleNodes = (cy: cytoscape.Core) => {
+  const nodes = getVisibleNodes(cy);
+  if (nodes.empty()) {
+    return;
+  }
+  cy.fit(nodes, FIT_PADDING);
+  if (cy.zoom() > 1) {
+    cy.zoom(1);
+    cy.center(nodes);
+  }
 };
 
 /**

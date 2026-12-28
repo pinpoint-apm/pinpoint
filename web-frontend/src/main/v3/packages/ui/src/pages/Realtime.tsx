@@ -1,5 +1,5 @@
 import React from 'react';
-import { useAtom, useAtomValue, useSetAtom } from 'jotai';
+import { useAtomValue, useSetAtom } from 'jotai';
 import { useNavigate } from 'react-router';
 import { getServerMapPath, getServerImagePath, getRealtimePath } from '@pinpoint-fe/ui/src/utils';
 import {
@@ -68,7 +68,7 @@ export const RealtimePage = ({
 }: RealtimePageProps) => {
   const navigate = useNavigate();
   const { application, searchParameters, pathname } = useServerMapSearchParameters();
-  const [serverMapCurrentTarget, setServerMapCurrentTarget] = useAtom(serverMapCurrentTargetAtom);
+  const setServerMapCurrentTarget = useSetAtom(serverMapCurrentTargetAtom);
   // 기간 조회로 돌아갈 때 실어 보낼 고른 노드(보고 있는 service의 서버 노드만).
   const selectedNodeApplication = useSelectedNodeApplication();
   const carrySelectedNode = useCarrySelectedNode();
@@ -194,11 +194,9 @@ export const RealtimePage = ({
           )}
         </div>
       </MainHeader>
-      {/* 기준 application이 있는 map은 그 application이 곧 조회 대상이라 정해지기를 기다린다.
-          기준이 없는 map은 노드를 고르기 전에도 map 자체는 그려야 고를 수 있다. */}
-      {(!requiresApplication || serverMapCurrentTarget) && (
-        <Realtime MapView={MapView} requiresApplication={requiresApplication} />
-      )}
+      {/* 선택이 없어도 map은 그린다. 노드 필터로 고른 노드를 숨기면 선택이 풀리는데, 그때 map까지
+          지우면 다른 노드를 고르거나 숨긴 것을 되돌릴 방법이 없다. */}
+      {showMap && <Realtime MapView={MapView} requiresApplication={requiresApplication} />}
     </div>
   );
 };

@@ -7,3 +7,4 @@ export * from './useMapNodeFilter';
 export * from './useCarrySelectedNode';
 export * from './useSelectPathApplication';
 export * from './useSelectedNodeApplication';
+export * from './useSyncMergedTarget';

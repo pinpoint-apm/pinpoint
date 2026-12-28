@@ -6,6 +6,9 @@ import {
   ServerMap as ServerMapComponent,
   ServerMapProps as ServerMapComponentProps,
   MergedEdge,
+  fitVisibleNodes,
+  getVisibleTarget,
+  isBaseNodeOutOfView,
 } from '@pinpoint-fe/server-map';
 import { FilteredMapType as FilteredMap, GetServerMap } from '@pinpoint-fe/ui/src/constants';
 import {
@@ -29,6 +32,7 @@ import {
   isServiceGroupVisible,
   NodeFilterState,
   showNodes,
+  showOnlyNodes,
   syncUserNodes,
 } from '@pinpoint-fe/ui/src/utils';
 import {
@@ -111,6 +115,8 @@ export interface ServerMapCoreProps extends Omit<ServerMapComponentProps, 'data'
    */
   onClickMenuItem?: (type: SERVERMAP_MENU_FUNCTION_TYPE, data: Node | Edge) => void;
   onMergeStateChange?: () => void;
+  /** map 데이터가 올 때마다 지금 묶여 있는 노드와 링크를 넘긴다. */
+  onMergedChange?: ServerMapComponentProps['onDataMerged'];
   onClickSubNode?: (subNode: GetServerMap.NodeData) => void;
   selectedSubNodeId?: string;
   onClickSubLink?: (subLink: GetServerMap.LinkData) => void;
@@ -149,6 +155,7 @@ export const ServerMapCore = ({
   onClickEdge,
   onClickMenuItem,
   onMergeStateChange,
+  onMergedChange,
   onClickSubNode,
   selectedSubNodeId,
   onClickSubLink,
@@ -537,6 +544,15 @@ export const ServerMapCore = ({
     () => (nodeFilter ? getHiddenElementIds(nodeFilter, mapView) : undefined),
     [nodeFilter, mapView],
   );
+  // "이것만 보기"를 누르면 남은 노드를 화면에 맞춘다. 숨김이 그래프에 입혀진 뒤여야 하므로 표시만 해 두고
+  // 여기서 맞춘다(자식인 `ServerMap`의 effect가 먼저 돈다). 체크박스로 바꿀 때는 보던 자리를 지킨다.
+  const shouldFitRef = React.useRef(false);
+  React.useEffect(() => {
+    if (shouldFitRef.current && cyRef.current) {
+      shouldFitRef.current = false;
+      fitVisibleNodes(cyRef.current);
+    }
+  }, [hiddenIds]);
   const isSubNodeHidden = (key: string) => !!nodeFilter && isNodeHidden(nodeFilter, key);
   // group 링크(`subLinks` 보유). 라벨의 호출 수에서 숨긴 application에 닿는 안쪽 링크를 뺄 때 쓴다.
   // 숫자를 그래프 데이터에 담지 않는다 — 데이터를 다시 넘기면 배치가 다시 돌아 보던 자리를 잃는다.
@@ -548,6 +564,14 @@ export const ServerMapCore = ({
     if (!nodeFilter || !onChangeNodeFilter) {
       return undefined;
     }
+    // group은 소속 application 전체를 뜻한다.
+    const getItemKeys = ({ node, isServiceGroup }: ServerMapSearchItem) =>
+      isServiceGroup ? (node.subNodes ?? []).map(({ key }) => key) : [node.key];
+    const showOnly = (keys: string[], withNeighbors: boolean) => {
+      shouldFitRef.current = true;
+      onChangeNodeFilter(showOnlyNodes(nodeFilter, keys, nodeGraph, { withNeighbors }));
+    };
+
     return {
       isChecked: ({ node, isServiceGroup }: ServerMapSearchItem) =>
         isServiceGroup
@@ -567,12 +591,15 @@ export const ServerMapCore = ({
         );
       },
       // group의 체크박스는 소속 application 전체를 한꺼번에 숨기거나 보이게 한다.
-      onCheckedChange: ({ node, isServiceGroup }: ServerMapSearchItem, checked: boolean) => {
-        const keys = isServiceGroup ? (node.subNodes ?? []).map(({ key }) => key) : [node.key];
+      onCheckedChange: (item: ServerMapSearchItem, checked: boolean) => {
+        const keys = getItemKeys(item);
         onChangeNodeFilter(
           checked ? showNodes(nodeFilter, keys, nodeGraph) : hideNodes(nodeFilter, keys, nodeGraph),
         );
       },
+      onShowOnly: (item: ServerMapSearchItem) => showOnly(getItemKeys(item), true),
+      onShowOnlyResults: (items: ServerMapSearchItem[]) =>
+        showOnly(items.flatMap(getItemKeys), false),
     };
   }, [nodeFilter, onChangeNodeFilter, nodeGraph]);
 
@@ -880,6 +907,10 @@ export const ServerMapCore = ({
         rankSep: 200,
       } as cytoscape.LayoutOptions)
       .run();
+    // 기준 노드가 보이지 않으면 배치만으로는 보이는 노드가 화면 밖에 남을 수 있어 화면에 맞춘다.
+    if (cyRef.current && isBaseNodeOutOfView(cyRef.current, baseNodeId)) {
+      fitVisibleNodes(cyRef.current);
+    }
 
     cyRef.current?.$('node:selected').unselect();
     baseNode?.select();
@@ -888,11 +919,14 @@ export const ServerMapCore = ({
   };
 
   const locateCurrentTarget = () => {
-    const currentTargetId =
-      cyRef.current?.$('node:selected').id() || cyRef.current?.$('edge:selected').id();
+    const cy = cyRef.current;
+    const currentTarget = cy && getVisibleTarget(cy, props.selectedId);
 
-    if (currentTargetId) {
-      cyRef.current?.center(cyRef.current.getElementById(currentTargetId));
+    if (currentTarget?.nonempty()) {
+      cy?.center(currentTarget);
+    } else if (cy && nodeFilter && isNodeHidden(nodeFilter, baseNodeId)) {
+      // 기준 노드도 숨겼으면 돌아갈 곳이 없다. 보이는 노드를 화면에 맞춘다.
+      fitVisibleNodes(cy);
     } else {
       reset();
     }
@@ -1278,7 +1312,10 @@ export const ServerMapCore = ({
                   onDoubleClickNode={handleDoubleClickNode}
                   onSingleClickNode={handleSingleClickNode}
                   onClickEdge={handleClickEdge}
-                  onDataMerged={({ types }) => setCheckedServiceTypes(types)}
+                  onDataMerged={(mergeInfo) => {
+                    setCheckedServiceTypes(mergeInfo.types);
+                    onMergedChange?.(mergeInfo);
+                  }}
                   cy={(cy) => {
                     cyRef.current = cy;
                   }}

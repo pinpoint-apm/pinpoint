@@ -140,6 +140,11 @@ export const Realtime = ({ MapView = ServerMap, requiresApplication = true }: Re
       .sort((node1, node2) => node2.totalCount - node1.totalCount);
   };
 
+  const mergedNodeList =
+    serverMapCurrentTarget?.nodes || serverMapCurrentTarget?.edges
+      ? getClickedMergedNodeList(serverMapCurrentTarget)
+      : undefined;
+
   const { currentPanelWidth, resizeHandleWidth } = useLayoutWithHorizontalResizable();
   // servicemap 실시간 보기에서는 다른 service의 노드도 고를 수 있다. 우측 패널의 조회는
   // 화면의 service가 아니라 고른 노드의 service로 나가야 한다. 차트들에 prop으로 내려준다.
@@ -192,31 +197,20 @@ export const Realtime = ({ MapView = ServerMap, requiresApplication = true }: Re
           emptyMessage={t('COMMON.NO_DATA')}
           header={
             <ChartsBoardHeader
-              // 기준 application이 없는 map에서는 노드를 고르기 전까지 보여줄 대상이 없다.
-              // 빈 객체를 넘기면 이름 없는 아이콘만 덩그러니 남는다.
-              currentTarget={
-                serverMapCurrentTarget ||
-                (application
-                  ? {
-                      ...application,
-                      type: 'node',
-                    }
-                  : null)
-              }
+              // 고른 대상이 없으면 아래에 안내만 나오므로 이름도 비운다.
+              currentTarget={serverMapCurrentTarget ?? null}
+              mergedTotal={mergedNodeList?.length}
             />
           }
         >
           {!serverMapCurrentTarget ? (
             // 고른 대상이 없으면 헤더도 차트도 그릴 것이 없어 패널이 통째로 비어 보인다.
-            // 무엇을 해야 하는지 알려준다. (기준 application이 없는 map에서만 생기는 상태)
+            // 무엇을 해야 하는지 알려준다. (기준 application이 없는 map이거나, 고른 노드를 숨긴 상태)
             <div className="flex justify-center items-center w-full h-full text-muted-foreground">
               {t('SERVER_MAP.SELECT_NODE_FOR_CHART')}
             </div>
           ) : serverMapCurrentTarget?.nodes || serverMapCurrentTarget?.edges ? (
-            <MergedServerSearchList
-              list={getClickedMergedNodeList(serverMapCurrentTarget)}
-              onClickItem={handleClickMergedItem}
-            />
+            <MergedServerSearchList list={mergedNodeList} onClickItem={handleClickMergedItem} />
           ) : isUnauthorizedTarget ? (
             <div className="flex justify-center pt-24 font-semibold text-status-fail">
               {t('COMMON.DO_NOT_HAVE_PERMISSION')}

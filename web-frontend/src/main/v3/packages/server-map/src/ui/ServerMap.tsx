@@ -3,9 +3,17 @@ import cytoscape, { InputEventObject } from 'cytoscape';
 import dagre, { DagreLayoutOptions } from 'cytoscape-dagre';
 
 import { Node, Edge, MergedNode, MergedEdge, MergeInfo } from '../types';
-import { getMergedData } from '../core/merge';
+import { getMergedData, syncMergedMembers } from '../core/merge';
 import { syncEdges } from '../core/edge';
-import { applyHiddenElements, applyHiddenMemberCounts } from '../core/visibility';
+import {
+  applyHiddenElements,
+  applyHiddenMemberCounts,
+  fitVisibleNodes,
+  getVisibleNodes,
+  HIDDEN_CLASS,
+  HIGHLIGHTED_ID_KEY,
+  isBaseNodeOutOfView,
+} from '../core/visibility';
 import { findDrawnElement, getHighlightTarget } from '../core/selection';
 import {
   placeGroupChanges,
@@ -208,6 +216,7 @@ export const ServerMap = ({
 
           // 링크는 노드와 따로 맞춘다. 노드가 그대로여도 링크만 생기거나 없어질 수 있다.
           isEdgesChanged = syncEdges(cy, newEdges);
+          syncMergedMembers(cy, mergeInfo);
           applyHiddenElements(cy, hiddenIdsRef.current);
           applyHiddenMemberCounts(
             cy,
@@ -248,7 +257,12 @@ export const ServerMap = ({
           // 기준 노드가 없는 map은 배치할 때마다 전체 노드를 가운데에 둔다(`layoutready`). 선택이 있으면
           // 그것을 보여준다 — 캐시된 map에서 고른 노드로 옮긴 뒤 다시 조회한 map이 오면 자리를 잃는다.
           const selectedElement = selectedId ? findDrawnElement(cy, selectedId) : undefined;
-          if (selectedElement?.nonempty() && cy.getElementById(baseNodeId).empty()) {
+          // 숨긴 선택으로는 옮기지 않는다(빈 화면이 된다).
+          if (
+            selectedElement?.nonempty() &&
+            !selectedElement.hasClass(HIDDEN_CLASS) &&
+            cy.getElementById(baseNodeId).empty()
+          ) {
             cy.center(selectedElement);
           }
         } else {
@@ -404,6 +418,8 @@ export const ServerMap = ({
     const cy = cyRef.current;
 
     if (cy) {
+      // cytoscape 인스턴스마다 한 번 등록하므로 그 인스턴스의 첫 배치인지를 여기서 기억한다.
+      let isFirstLayout = true;
       // 전체 배치를 새로 하면 펼칠 때 비켜 세운 기록은 더 이상 지금 위치와 맞지 않는다.
       cy.on('layoutstart', () => {
         shiftsRef.current.clear();
@@ -420,7 +436,21 @@ export const ServerMap = ({
         // cy.center(empty)는 아무 동작도 하지 않아 노드가 화면 밖/구석에 남는다.
         // 이 경우 전체 노드 기준으로 센터링해 항상 화면 안에 보이도록 한다.
         // (엣지를 제외한 cy.nodes()를 사용해 노드 클러스터 중심에 더 가깝게 맞춘다.)
-        cy.center(baseNode.nonempty() ? baseNode : cy.nodes());
+        // 숨긴 노드가 있어 기준 노드를 가운데에 둘 수 없으면 보이는 노드를 기준으로 한다. 처음 그릴 때만
+        // 모두 들어오게 맞추고, 그 뒤(다시 조회, merge 변경)에는 사용자가 정한 확대 크기를 지킨다.
+        const visibleNodes = getVisibleNodes(cy);
+        if (visibleNodes.nonempty() && isBaseNodeOutOfView(cy, baseNodeId)) {
+          if (isFirstLayout) {
+            fitVisibleNodes(cy);
+          } else {
+            cy.center(visibleNodes);
+          }
+        } else {
+          cy.center(
+            baseNode.nonempty() && !baseNode.hasClass(HIDDEN_CLASS) ? baseNode : cy.nodes(),
+          );
+        }
+        isFirstLayout = false;
       })
         .on('mouseover', ({ target, renderedPosition }) => {
           cy.container()!.style.cursor = target === cy ? 'default' : 'pointer';
@@ -608,6 +638,7 @@ export const ServerMap = ({
   const highlightNode = (target: cytoscape.CollectionReturnValue) => {
     const cy = cyRef.current!;
     highlightedIdRef.current = target.nonempty() ? target.id() : undefined;
+    cy.scratch(HIGHLIGHTED_ID_KEY, highlightedIdRef.current ?? '');
     /* eslint-disable @typescript-eslint/no-non-null-asserted-optional-chain */
     resetNodeStyles();
     cy.edges().style(serverMapTheme.edge?.default!);
@@ -623,6 +654,7 @@ export const ServerMap = ({
   const highlightEdge = (target: cytoscape.CollectionReturnValue) => {
     const cy = cyRef.current!;
     highlightedIdRef.current = target.nonempty() ? target.id() : undefined;
+    cy.scratch(HIGHLIGHTED_ID_KEY, highlightedIdRef.current ?? '');
 
     /* eslint-disable @typescript-eslint/no-non-null-asserted-optional-chain */
     resetNodeStyles();

@@ -38,6 +38,8 @@ const makeNodeFilter = (isAllChecked = false): ServerMapSearchListNodeFilter => 
   onCheckedChange: vi.fn(),
   isAllChecked,
   onAllCheckedChange: vi.fn(),
+  onShowOnly: vi.fn(),
+  onShowOnlyResults: vi.fn(),
 });
 
 describe('ServerMapSearchList', () => {
@@ -87,6 +89,74 @@ describe('ServerMapSearchList', () => {
 
     fireEvent.click(screen.getByText('visible (TOMCAT)'));
     expect(onClickItem).toHaveBeenCalledWith(VISIBLE);
+  });
+
+  describe('show only', () => {
+    const RESULTS = 'SERVER_MAP.NODE_FILTER_ONLY_RESULTS';
+    const search = (value: string) =>
+      fireEvent.change(screen.getByRole('combobox'), { target: { value } });
+
+    test('should report the item, also a hidden one, and close without selecting it', () => {
+      const nodeFilter = makeNodeFilter();
+      const onClickItem = vi.fn();
+      renderList({ nodeFilter, onClickItem });
+
+      fireEvent.click(screen.getAllByText('SERVER_MAP.NODE_FILTER_ONLY')[1]);
+
+      expect(nodeFilter.onShowOnly).toHaveBeenCalledWith(HIDDEN);
+      expect(onClickItem).not.toHaveBeenCalled();
+      expect(screen.queryByRole('combobox')).toBeNull();
+    });
+
+    test('should not select the highlighted item when Enter is pressed on the button', () => {
+      const onClickItem = vi.fn();
+      renderList({ nodeFilter: makeNodeFilter(), onClickItem });
+
+      fireEvent.keyDown(screen.getAllByText('SERVER_MAP.NODE_FILTER_ONLY')[0], { key: 'Enter' });
+
+      expect(onClickItem).not.toHaveBeenCalled();
+    });
+
+    test('should return focus to the input and move the highlight on an arrow key', () => {
+      renderList({ nodeFilter: makeNodeFilter() });
+      const button = screen.getAllByText('SERVER_MAP.NODE_FILTER_ONLY')[0];
+      button.focus();
+
+      fireEvent.keyDown(button, { key: 'ArrowDown' });
+
+      expect(document.activeElement).toBe(screen.getByRole('combobox'));
+      expect(
+        screen.getByRole('option', { name: /hidden \(TOMCAT\)/ }).getAttribute('aria-selected'),
+      ).toBe('true');
+    });
+
+    test('should report only the items matching the search and close', () => {
+      const nodeFilter = makeNodeFilter();
+      renderList({ nodeFilter });
+      expect(screen.queryByText(RESULTS)).toBeNull();
+
+      search('VIS');
+      fireEvent.click(screen.getByText(RESULTS));
+
+      expect(nodeFilter.onShowOnlyResults).toHaveBeenCalledWith([VISIBLE]);
+      expect(screen.queryByRole('combobox')).toBeNull();
+    });
+
+    test('should not offer the results button when nothing matches', () => {
+      renderList({ nodeFilter: makeNodeFilter() });
+
+      search('nothing');
+
+      expect(screen.queryByText(RESULTS)).toBeNull();
+    });
+
+    test('should not render the buttons without a node filter', () => {
+      renderList();
+      search('vis');
+
+      expect(screen.queryByText(RESULTS)).toBeNull();
+      expect(screen.queryByText('SERVER_MAP.NODE_FILTER_ONLY')).toBeNull();
+    });
   });
 
   describe('filtered indicator', () => {
@@ -159,7 +229,7 @@ describe('ServerMapSearchList', () => {
       fireEvent.change(screen.getByRole('combobox'), { target: { value: 'vis' } });
 
       // 검색 버튼을 다시 눌러 닫고, 한 번 더 눌러 연다.
-      fireEvent.click(screen.getByRole('button'));
+      fireEvent.click(screen.getAllByRole('button')[0]);
       expect(screen.queryByRole('combobox')).toBeNull();
       fireEvent.click(screen.getByRole('button'));
 

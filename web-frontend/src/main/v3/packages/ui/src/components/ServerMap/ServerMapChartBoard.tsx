@@ -215,6 +215,11 @@ export const ServerMapChartsBoardFetcher = ({
       .sort((node1, node2) => node2.totalCount - node1.totalCount);
   };
 
+  const mergedNodeList =
+    serverMapData && (serverMapCurrentTarget?.nodes || serverMapCurrentTarget?.edges)
+      ? getClickedMergedNodeList(serverMapCurrentTarget)
+      : undefined;
+
   const handleClickMergedItem: MergedServerSearchListProps['onClickItem'] = (nodeData) => {
     const { key, applicationName, serviceType } = nodeData;
     setServerMapCurrentTarget({
@@ -316,6 +321,7 @@ export const ServerMapChartsBoardFetcher = ({
                     type: 'node',
                   }
             }
+            mergedTotal={mergedNodeList?.length}
           />
         }
         emptyMessage={t('COMMON.NO_DATA')}
@@ -327,10 +333,7 @@ export const ServerMapChartsBoardFetcher = ({
         (currentTargetData as GetServerMap.NodeData)?.isAuthorized ? (
           <>
             {serverMapCurrentTarget?.nodes || serverMapCurrentTarget?.edges ? (
-              <MergedServerSearchList
-                list={getClickedMergedNodeList(serverMapCurrentTarget)}
-                onClickItem={handleClickMergedItem}
-              />
+              <MergedServerSearchList list={mergedNodeList} onClickItem={handleClickMergedItem} />
             ) : (
               <>
                 {(serverMapCurrentTarget?.type === 'node' || !serverMapCurrentTarget) &&
