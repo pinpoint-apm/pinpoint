@@ -26,15 +26,21 @@ import java.util.Objects;
  *
  * @param destinationServiceType null : a rpc client, its type is not known
  */
-public record HeatmapStoredLink(String serviceName,
+public record HeatmapOutLink(String serviceName,
                                 String applicationName,
                                 int applicationServiceType,
                                 List<String> destinations,
                                 @Nullable Integer destinationServiceType) {
 
-    public HeatmapStoredLink {
+    public HeatmapOutLink {
         Objects.requireNonNull(serviceName, "serviceName");
         Objects.requireNonNull(applicationName, "applicationName");
         Objects.requireNonNull(destinations, "destinations");
+    }
+
+    // true : stored with the type of the rpc client the caller used, which hbase does not have.
+    // e.g. appA -> host1:8080(HTTP_CLIENT)
+    public boolean isRpcDestination() {
+        return destinationServiceType == null;
     }
 }
