@@ -29,6 +29,7 @@ vi.mock('@pinpoint-fe/ui/src/hooks', () => ({
 vi.mock('@pinpoint-fe/ui/src/hooks/serverMap', () => ({
   useMapNodeFilter: () => [{ hidden: new Set() }, vi.fn()],
   useClearHiddenTarget: () => undefined,
+  useSyncMergedTarget: () => vi.fn(),
   useServerMapCurrentTarget: () => useAtomValue(serverMapCurrentTargetAtom),
 }));
 

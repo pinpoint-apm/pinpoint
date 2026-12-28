@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import cytoscape from 'cytoscape';
 import dagre from 'cytoscape-dagre';
-import { applyHiddenElements, applyHiddenMemberCounts, HIDDEN_CLASS } from '../../core/visibility';
+import {
+  applyHiddenElements,
+  applyHiddenMemberCounts,
+  fitVisibleNodes,
+  getVisibleSelection,
+  getVisibleTarget,
+  HIDDEN_CLASS,
+  HIGHLIGHTED_ID_KEY,
+  isBaseNodeOutOfView,
+} from '../../core/visibility';
 
 cytoscape.use(dagre);
 
@@ -263,5 +272,122 @@ describe('applyHiddenMemberCounts', () => {
 
       expect(imageOf(cy)).toContain('new');
     });
+  });
+});
+
+describe('getVisibleSelection', () => {
+  it('returns the selected node, or the selected link when no node is selected', () => {
+    const cy = createCy();
+    cy.getElementById('a~b').select();
+    expect(getVisibleSelection(cy).id()).toBe('a~b');
+
+    cy.getElementById('a').select();
+    expect(getVisibleSelection(cy).id()).toBe('a');
+  });
+
+  it('ignores the selected node and link when they are hidden', () => {
+    const cy = createCy();
+    cy.getElementById('c').select();
+    cy.getElementById('a~c').select();
+    applyHiddenElements(cy, ['c']);
+
+    expect(getVisibleSelection(cy).empty()).toBe(true);
+  });
+});
+
+describe('fitVisibleNodes', () => {
+  // headless cytoscape는 화면 크기가 없어 fit이 동작하지 않으므로 크기를 준다.
+  const createSizedCy = () => {
+    const cy = createCy();
+    cy.width = () => 800;
+    cy.height = () => 600;
+    cy.getElementById('a').position({ x: 0, y: 0 });
+    cy.getElementById('b').position({ x: 3000, y: 0 });
+    cy.getElementById('c').position({ x: 5000, y: 5000 });
+    cy.getElementById('d').position({ x: 9000, y: 9000 });
+    return cy;
+  };
+  const isOnScreen = (cy: cytoscape.Core, id: string) => {
+    const { x, y } = cy.getElementById(id).renderedPosition();
+    return x >= 0 && x <= 800 && y >= 0 && y <= 600;
+  };
+
+  it('fits the visible nodes only and keeps their positions', () => {
+    const cy = createSizedCy();
+    applyHiddenElements(cy, ['c', 'd']);
+
+    fitVisibleNodes(cy);
+
+    expect(isOnScreen(cy, 'a')).toBe(true);
+    expect(isOnScreen(cy, 'b')).toBe(true);
+    expect(isOnScreen(cy, 'd')).toBe(false);
+    expect(cy.getElementById('b').position()).toEqual({ x: 3000, y: 0 });
+  });
+
+  it('does not zoom in beyond the original size', () => {
+    const cy = createSizedCy();
+    applyHiddenElements(cy, ['a', 'b', 'c']);
+
+    fitVisibleNodes(cy);
+
+    expect(cy.zoom()).toBe(1);
+    expect(cy.getElementById('d').renderedPosition()).toEqual({ x: 400, y: 300 });
+  });
+
+  it('does nothing when every node is hidden', () => {
+    const cy = createSizedCy();
+    applyHiddenElements(cy, ['a', 'b', 'c', 'd']);
+    const pan = { ...cy.pan() };
+
+    fitVisibleNodes(cy);
+
+    expect(cy.pan()).toEqual(pan);
+  });
+});
+
+describe('isBaseNodeOutOfView', () => {
+  it('is true only when a node is hidden and the base node is not visible', () => {
+    const cy = createCy();
+    expect(isBaseNodeOutOfView(cy, '')).toBe(false);
+
+    applyHiddenElements(cy, ['c']);
+
+    expect(isBaseNodeOutOfView(cy, 'a')).toBe(false);
+    expect(isBaseNodeOutOfView(cy, 'c')).toBe(true);
+    expect(isBaseNodeOutOfView(cy, '')).toBe(true);
+  });
+});
+
+describe('getVisibleTarget', () => {
+  const idsOf = (elements: cytoscape.CollectionReturnValue) => elements.map((el) => el.id());
+
+  it('prefers the given id, then the selection, then the highlighted element', () => {
+    const cy = createCy();
+    cy.scratch(HIGHLIGHTED_ID_KEY, 'a');
+    cy.getElementById('b').select();
+
+    expect(idsOf(getVisibleTarget(cy, 'c'))).toEqual(['c']);
+    expect(idsOf(getVisibleTarget(cy))).toEqual(['b']);
+
+    cy.elements().unselect();
+
+    expect(idsOf(getVisibleTarget(cy))).toEqual(['a']);
+  });
+
+  it('finds a highlighted link', () => {
+    const cy = createCy();
+    cy.scratch(HIGHLIGHTED_ID_KEY, 'a~b');
+
+    expect(idsOf(getVisibleTarget(cy))).toEqual(['a~b']);
+  });
+
+  it('ignores hidden elements and returns nothing when no target is visible', () => {
+    const cy = createCy();
+    cy.scratch(HIGHLIGHTED_ID_KEY, 'c');
+    cy.getElementById('c').select();
+    applyHiddenElements(cy, ['c']);
+
+    expect(getVisibleTarget(cy, 'c').empty()).toBe(true);
+    expect(getVisibleTarget(createCy()).empty()).toBe(true);
   });
 });

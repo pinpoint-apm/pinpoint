@@ -67,6 +67,9 @@
     "HEATMAP_API_ERROR_MESSAGE": "If the heatmap call error persists,\nplease refer to the scatter chart.",
     "SELECT_NODE_FOR_CHART": "Select a node on the map to see its charts.",
     "NODE_FILTER_ALL": "Show or hide all nodes",
+    "NODE_FILTER_ONLY": "Only",
+    "NODE_FILTER_ONLY_DESC": "Show only this node and the nodes directly connected to it",
+    "NODE_FILTER_ONLY_RESULTS": "Show only search results ({{total}})",
     "QUERY_OPTION": {
       "TITLE": "Server-map Query Option",
       "DESC": "Set the query options for the Server-map",

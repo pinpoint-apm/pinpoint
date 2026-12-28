@@ -67,6 +67,9 @@
     "HEATMAP_API_ERROR_MESSAGE": "Heatmap 호출 에러가 반복될 경우,\nscatter 차트를 참고해 주세요.",
     "SELECT_NODE_FOR_CHART": "서버맵에서 노드를 선택하면 차트를 볼 수 있습니다.",
     "NODE_FILTER_ALL": "모든 노드 보이기/숨기기",
+    "NODE_FILTER_ONLY": "이것만",
+    "NODE_FILTER_ONLY_DESC": "이 노드와 바로 연결된 노드만 보기",
+    "NODE_FILTER_ONLY_RESULTS": "검색 결과 {{total}}개만 보기",
     "QUERY_OPTION": {
       "TITLE": "서버맵 조회 옵션",
       "DESC": "서버맵 조회 옵션을 설정합니다",

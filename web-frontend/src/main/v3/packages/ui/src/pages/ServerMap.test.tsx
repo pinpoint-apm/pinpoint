@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import React from 'react';
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { createStore, Provider } from 'jotai';
 import { createMemoryRouter, MemoryRouter, Route, RouterProvider, Routes } from 'react-router';
 import { serverMapCurrentTargetAtom, serverMapDataAtom } from '@pinpoint-fe/ui/src/atoms';
@@ -228,7 +228,9 @@ describe('ServerMapPage without a base application', () => {
         <RouterProvider router={router} />
       </Provider>,
     );
-    await screen.findByTestId('path');
+    // 경로가 그려진 뒤에도 effect는 아직 돌지 않았을 수 있다(느린 CI). 그 전에 map을 넣으면 화면이 그것을
+    // 받지 못하므로, 경로의 application을 기억할 때까지 기다린다.
+    await waitFor(() => expect(chartsBoard.pendingApplication).toEqual(TARGET));
 
     deliverMapWithTarget();
     expect(screen.getByTestId('path').textContent).toBe(`/serviceMap/${SERVICE}/b-1@TOMCAT`);

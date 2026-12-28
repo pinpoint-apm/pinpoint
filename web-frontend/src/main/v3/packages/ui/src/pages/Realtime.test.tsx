@@ -43,7 +43,11 @@ vi.mock('@pinpoint-fe/ui', () => ({
   ApplicationCombinedList: () => null,
   ServerMap: () => null,
   // 실시간 화면의 우측 패널은 빼고 map만 그린다.
-  Realtime: ({ MapView }: { MapView: React.ComponentType }) => <MapView />,
+  Realtime: ({ MapView }: { MapView: React.ComponentType }) => (
+    <div data-testid="map">
+      <MapView />
+    </div>
+  ),
 }));
 
 // hooks barrel도 차트 라이브러리까지 끌어온다. 페이지가 쓰는 훅만 그 파일에서 직접 읽는다.
@@ -258,5 +262,17 @@ describe('RealtimePage with a base application', () => {
     act(() => datePicker.onChange?.({ isRealtime: false }));
 
     expect(screen.getByTestId('path').textContent).toBe(`/serviceMap/${SERVICE}/a-1@TOMCAT`);
+  });
+
+  // 노드 필터로 기준 노드를 숨기면 선택이 풀린다(`useClearHiddenTarget`). 그래도 map은 남아야 다른 노드를
+  // 고르거나 숨긴 것을 되돌릴 수 있다.
+  test('keeps the map when the selection is cleared', () => {
+    const store = renderPage(`/serviceMap/realtime/${SERVICE}/a-1@TOMCAT`, {
+      requiresApplication: true,
+    });
+
+    act(() => store.set(serverMapCurrentTargetAtom, undefined));
+
+    expect(screen.queryByTestId('map')).not.toBeNull();
   });
 });

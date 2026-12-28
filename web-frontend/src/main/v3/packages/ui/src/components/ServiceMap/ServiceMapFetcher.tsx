@@ -19,6 +19,7 @@ import {
   useClearHiddenTarget,
   useMapNodeFilter,
   useServerMapCurrentTarget,
+  useSyncMergedTarget,
 } from '@pinpoint-fe/ui/src/hooks/serverMap';
 import { useTranslation } from 'react-i18next';
 import {
@@ -92,6 +93,7 @@ export const ServiceMapFetcher = ({ shouldPoll, ...props }: ServiceMapFetcherPro
   // 숨긴 상태도 그때 초기화된다(→ `useMapNodeFilter`).
   const [nodeFilter, setNodeFilter] = useMapNodeFilter();
   useClearHiddenTarget(nodeFilter, baseNodeId);
+  const syncMergedTarget = useSyncMergedTarget();
 
   // 들어올 때 실려 온 노드(경로의 application, 또는 실시간 전환에서 맡긴 노드). 페이지는 경로를 정리한
   // 다음에야 그것을 고르므로(`useSelectPathApplication`), map이 캐시에 있으면 전체 기준으로 먼저 그려졌다가
@@ -224,6 +226,7 @@ export const ServiceMapFetcher = ({ shouldPoll, ...props }: ServiceMapFetcherPro
       // 그 요소(또는 그것을 대신 그리는 묶음 요소)를 하이라이트할 수 있다.
       selectedId={serverMapCurrentTarget?.id ?? arrivalNodeId}
       onMergeStateChange={handleMergeStateChange}
+      onMergedChange={shouldPoll ? syncMergedTarget : undefined}
       // 기준 노드가 없는 map에서 페이지가 대신 고른 노드(링크로 들어온 application)를 보여준다.
       focusNodeId={focusNodeId}
       onFocusNode={() => setFocusNodeId(undefined)}

@@ -148,6 +148,44 @@ export const showNodes = (
 };
 
 /**
+ * 주어진 노드만 보이게 하고 지금 map의 나머지는 숨긴다. `withNeighbors`면 바로 이어진 노드도 남긴다.
+ * 이전에 숨겼던 노드라도 남길 대상이면 다시 보인다.
+ *
+ * USER 노드는 여기서도 직접 정하지 않는다. 보이는 노드를 호출하는 USER는 함께 보인다. `keys`에 USER가
+ * 있는데 이어진 노드가 `keys`에 하나도 없으면 이어진 노드를 남긴다 — USER는 이어진 노드가 보여야만
+ * 보이므로, 그러지 않으면 USER만 골랐을 때 map이 텅 빈다. 하나라도 있으면 USER는 이미 보이므로 고르지
+ * 않은 노드를 더하지 않는다.
+ *
+ * 지금 map에 없는 숨긴 key는 그대로 둔다. 결과가 같아도 언제나 새 상태를 돌려준다 — 부르는 쪽이
+ * 상태가 바뀔 때 화면을 보이는 노드에 맞추므로, 같은 것을 다시 골라도 맞춰져야 한다.
+ */
+export const showOnlyNodes = (
+  state: NodeFilterState,
+  keys: string[],
+  graph: NodeGraph,
+  { withNeighbors = false }: { withNeighbors?: boolean } = {},
+): NodeFilterState => {
+  const selected = new Set(keys);
+  const visible = new Set(keys);
+  const isUserWithoutSelectedNeighbor = (key: string) =>
+    graph.userKeys.has(key) &&
+    ![...(graph.adjacency.get(key) ?? [])].some((neighbor) => selected.has(neighbor));
+  keys
+    .filter((key) => withNeighbors || isUserWithoutSelectedNeighbor(key))
+    .forEach((key) => graph.adjacency.get(key)?.forEach((neighbor) => visible.add(neighbor)));
+
+  const hidden = new Set(state.hidden);
+  graph.adjacency.forEach((_, key) => {
+    if (visible.has(key)) {
+      hidden.delete(key);
+    } else {
+      hidden.add(key);
+    }
+  });
+  return { hidden: withUserNodes(hidden, graph) };
+};
+
+/**
  * 지금 map에 숨긴 노드가 있는가. 목록의 All 체크와 필터 표시(빨간 점)는 이것으로 정한다.
  *
  * 지금 map에 없는 key는 세지 않는다 — 목록에 없는 노드 때문에 목록이 모두 체크인데도 필터 중으로
