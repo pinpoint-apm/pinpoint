@@ -8,6 +8,8 @@ import com.navercorp.pinpoint.collector.heatmap.vo.HeatmapInLinkKey;
 import com.navercorp.pinpoint.collector.heatmap.vo.HeatmapOutLinkKey;
 import com.navercorp.pinpoint.common.server.applicationmap.Vertex;
 import com.navercorp.pinpoint.common.trace.ServiceType;
+import com.navercorp.pinpoint.common.trace.ServiceTypeFactory;
+import com.navercorp.pinpoint.common.trace.ServiceTypeProperty;
 import org.junit.jupiter.api.Test;
 
 import java.util.Map;
@@ -21,6 +23,8 @@ class LinkHeatmapServiceTest {
     private static final ServiceType WAS = ServiceType.STAND_ALONE;
     // normal schema, terminal
     private static final ServiceType DB = ServiceType.UNKNOWN_DB;
+    private static final ServiceType QUEUE = ServiceTypeFactory.of(8990, "TEST_QUEUE",
+            ServiceTypeProperty.QUEUE, ServiceTypeProperty.RECORD_STATISTICS);
 
     private final Vertex appA = Vertex.of(PARENT_SERVICE_UID, "appA", WAS);
     private final Vertex appB = Vertex.of(SERVICE_UID, "appB", WAS);
@@ -28,7 +32,7 @@ class LinkHeatmapServiceTest {
 
     private final HeatmapCounter<HeatmapOutLinkKey> outCounter = new HeatmapCounter<>();
     private final HeatmapCounter<HeatmapInLinkKey> inCounter = new HeatmapCounter<>();
-    private final LinkHeatmapService service = new LinkHeatmapService(outCounter, true, inCounter);
+    private final LinkHeatmapService service = new LinkHeatmapService(outCounter, inCounter, true);
 
     private HeatmapOutLinkKey outKey(long eventTime, int elapsedTime, boolean success) {
         return new HeatmapOutLinkKey("svc", "appB", "db1", eventTime, elapsedTime, success,
@@ -88,21 +92,25 @@ class LinkHeatmapServiceTest {
                 inKey(appA, 20_000, 200, true),
                 inKey(appA, 20_000, 400, false),
                 inKey(user, 20_000, 200, true));
-        // USER -> application is also the out link of USER
-        assertThat(outCounter.snapshotAndClear()).containsOnlyKeys(
-                new HeatmapOutLinkKey("svc", "appB", "appB", 20_000, 200, true, ServiceType.USER.getCode(), WAS.getCode()));
+        // USER -> application is not an out link
+        assertThat(outCounter.snapshotAndClear()).isEmpty();
     }
 
     @Test
-    void userOutLinkIsSkippedWhenDisabled() {
-        LinkHeatmapService noUser = new LinkHeatmapService(outCounter, false, inCounter);
-        Vertex user = Vertex.of(SERVICE_UID, "appB", ServiceType.USER);
+    void queueOutLinkToWasIsSkippedWhenDisabled() {
+        LinkHeatmapService noQueue = new LinkHeatmapService(outCounter, inCounter, false);
+        Vertex queue = Vertex.of(SERVICE_UID, "topic", QUEUE);
         ApplicationMapModel model = new ApplicationMapModel(25_000);
-        model.addInLink(new InLinkRow(appB, user, "_", 30, false));
+        model.addOutLink(new OutLinkRow(queue, appB, "_", 30, false));
+        model.addOutLink(new OutLinkRow(appB, db, "db-host", 30, false));
+        model.addInLink(new InLinkRow(appB, queue, "_", 30, false));
 
-        noUser.onModel("svc", model);
+        service.onModel("svc", model);
+        assertThat(outCounter.snapshotAndClear()).hasSize(2);
+        assertThat(inCounter.snapshotAndClear()).hasSize(1);
 
-        assertThat(outCounter.snapshotAndClear()).isEmpty();
+        noQueue.onModel("svc", model);
+        assertThat(outCounter.snapshotAndClear()).containsOnlyKeys(outKey(20_000, 200, true));
         assertThat(inCounter.snapshotAndClear()).hasSize(1);
     }
 
@@ -114,23 +122,6 @@ class LinkHeatmapServiceTest {
         service.onModel("svc", model);
 
         assertThat(inCounter.snapshotAndClear()).isEmpty();
-    }
-
-    @Test
-    void disabledLinkIsSkipped() {
-        LinkHeatmapService outOnly = new LinkHeatmapService(outCounter, true, null);
-        LinkHeatmapService inOnly = new LinkHeatmapService(null, true, inCounter);
-        ApplicationMapModel model = new ApplicationMapModel(10_001);
-        model.addOutLink(new OutLinkRow(appB, db, "db-host", 150, false));
-        model.addInLink(new InLinkRow(appB, appA, "_", 150, false));
-
-        outOnly.onModel("svc", model);
-        assertThat(outCounter.snapshotAndClear()).hasSize(1);
-        assertThat(inCounter.snapshotAndClear()).isEmpty();
-
-        inOnly.onModel("svc", model);
-        assertThat(outCounter.snapshotAndClear()).isEmpty();
-        assertThat(inCounter.snapshotAndClear()).hasSize(1);
     }
 
     @Test

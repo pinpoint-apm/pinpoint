@@ -64,6 +64,9 @@ class HeatmapSchedulerConfigurationTest {
                 .run(context -> {
                     assertThat(context).hasSingleBean(LinkHeatmapService.class);
                     assertThat(context).hasBean("heatmapOutLinkFlusher");
+                    assertThat(context).hasBean("heatmapInLinkFlusher");
+                    HeatmapProperties heatmapProperties = context.getBean(HeatmapProperties.class);
+                    assertThat(heatmapProperties.isQueueLinkEnabled()).isTrue();
                 });
     }
 
@@ -85,24 +88,6 @@ class HeatmapSchedulerConfigurationTest {
                 .run(context -> {
                     assertThat(context).doesNotHaveBean(LinkHeatmapService.class);
                     assertThat(context).doesNotHaveBean("heatmapOutLinkFlusher");
-                });
-    }
-
-    @Test
-    void inLinkBeansAreCreatedWhenEnabled() {
-        newContextRunner()
-                .withPropertyValues("kafka.heatmap.in-link.enabled=true")
-                .run(context -> {
-                    assertThat(context).hasSingleBean(LinkHeatmapService.class);
-                    assertThat(context).hasBean("heatmapInLinkFlusher");
-                    assertThat(context).doesNotHaveBean("heatmapOutLinkFlusher");
-                });
-    }
-
-    @Test
-    void inLinkBeansAreNotCreatedByDefault() {
-        newContextRunner()
-                .run(context -> {
                     assertThat(context).doesNotHaveBean("heatmapInLinkFlusher");
                 });
     }

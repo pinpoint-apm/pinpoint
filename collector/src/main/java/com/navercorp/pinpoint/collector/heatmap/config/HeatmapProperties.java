@@ -63,12 +63,9 @@ public class HeatmapProperties {
     @Value("${kafka.heatmap.link.aggregation.interval-ms:10000}")
     private long outLinkAggregationIntervalMillis;
 
-    // USER -> application is stored as the out link of USER
-    @Value("${kafka.heatmap.link.user.enabled:true}")
-    private boolean userLinkEnabled;
-
-    @Value("${kafka.heatmap.in-link.enabled:false}")
-    private boolean inLinkEnabled;
+    // queue -> WAS. the in link table also has it
+    @Value("${kafka.heatmap.link.queue.enabled:true}")
+    private boolean queueLinkEnabled;
 
     @Value("${kafka.heatmap.in-link.topic:heatmap-stat-in-link}")
     private String inLinkTopic;
@@ -88,13 +85,10 @@ public class HeatmapProperties {
         return linkAggregationInterval("kafka.heatmap.link.aggregation.interval-ms", outLinkAggregationIntervalMillis);
     }
 
-    public boolean isUserLinkEnabled() {
-        return userLinkEnabled;
+    public boolean isQueueLinkEnabled() {
+        return queueLinkEnabled;
     }
 
-    public boolean isInLinkEnabled() {
-        return inLinkEnabled;
-    }
 
     public String getInLinkTopic() {
         return inLinkTopic;

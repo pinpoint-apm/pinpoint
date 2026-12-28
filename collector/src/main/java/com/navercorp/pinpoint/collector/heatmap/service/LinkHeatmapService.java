@@ -25,7 +25,8 @@ import com.navercorp.pinpoint.collector.heatmap.vo.HeatmapOutLinkKey;
 import com.navercorp.pinpoint.common.server.applicationmap.Vertex;
 import com.navercorp.pinpoint.common.timeseries.window.DefaultTimeSlot;
 import com.navercorp.pinpoint.common.timeseries.window.TimeSlot;
-import org.jspecify.annotations.Nullable;
+
+import java.util.Objects;
 
 /**
  * Counts the links of the application map.
@@ -36,17 +37,17 @@ public class LinkHeatmapService implements ApplicationMapModelListener {
     // matches roundedEventTime granularity of the pinot heatmap tables
     private static final long TIME_SLOT_RESOLUTION = 10_000L;
 
-    // null when the link is disabled
-    private final @Nullable HeatmapCounter<HeatmapOutLinkKey> outLinkCounter;
-    private final boolean userLinkEnabled;
-    private final @Nullable HeatmapCounter<HeatmapInLinkKey> inLinkCounter;
+    private final HeatmapCounter<HeatmapOutLinkKey> outLinkCounter;
+    private final HeatmapCounter<HeatmapInLinkKey> inLinkCounter;
+    // queue -> WAS is also stored in the link table
+    private final boolean queueLinkEnabled;
     private final TimeSlot timeSlot = new DefaultTimeSlot(TIME_SLOT_RESOLUTION);
 
-    public LinkHeatmapService(@Nullable HeatmapCounter<HeatmapOutLinkKey> outLinkCounter, boolean userLinkEnabled,
-                              @Nullable HeatmapCounter<HeatmapInLinkKey> inLinkCounter) {
-        this.outLinkCounter = outLinkCounter;
-        this.userLinkEnabled = userLinkEnabled;
-        this.inLinkCounter = inLinkCounter;
+    public LinkHeatmapService(HeatmapCounter<HeatmapOutLinkKey> outLinkCounter, HeatmapCounter<HeatmapInLinkKey> inLinkCounter,
+                              boolean queueLinkEnabled) {
+        this.outLinkCounter = Objects.requireNonNull(outLinkCounter, "outLinkCounter");
+        this.inLinkCounter = Objects.requireNonNull(inLinkCounter, "inLinkCounter");
+        this.queueLinkEnabled = queueLinkEnabled;
     }
 
     @Override
@@ -55,36 +56,28 @@ public class LinkHeatmapService implements ApplicationMapModelListener {
             return;
         }
         final long eventTime = timeSlot.getTimeSlot(model.getRequestTime());
-        if (outLinkCounter != null) {
-            for (OutLinkRow row : model.getOutLinks()) {
-                if (row.elapsed() < 0) {
-                    continue;
-                }
-                final Vertex destination = row.outVertex();
-                outLinkCounter.increment(HeatmapOutLinkKey.of(serviceName, eventTime, row.selfVertex(),
-                        destination.applicationName(), destination.serviceType(), row.elapsed(), row.error()));
+        for (OutLinkRow row : model.getOutLinks()) {
+            if (row.elapsed() < 0) {
+                continue;
             }
-            if (userLinkEnabled) {
-                for (InLinkRow row : model.getInLinks()) {
-                    // USER has no span, USER -> application exists only as the in link of the application
-                    final Vertex user = row.selfVertex();
-                    if (row.elapsed() < 0 || !user.serviceType().isUser()) {
-                        continue;
-                    }
-                    final Vertex application = row.inVertex();
-                    outLinkCounter.increment(HeatmapOutLinkKey.of(serviceName, eventTime, user,
-                            application.applicationName(), application.serviceType(), row.elapsed(), row.error()));
-                }
+            // queue -> WAS : the in link table has the same row
+            if (!queueLinkEnabled && row.selfVertex().serviceType().isQueue() && row.outVertex().serviceType().isWas()) {
+                continue;
             }
+            final Vertex destination = row.outVertex();
+            outLinkCounter.increment(HeatmapOutLinkKey.of(serviceName, eventTime, row.selfVertex(),
+                    destination.applicationName(), destination.serviceType(), row.elapsed(), row.error()));
         }
-        if (inLinkCounter != null) {
-            for (InLinkRow row : model.getInLinks()) {
-                // the in link of a span event is the mirror of an out link
-                if (row.elapsed() < 0 || !row.inVertex().serviceType().isWas()) {
-                    continue;
-                }
-                inLinkCounter.increment(HeatmapInLinkKey.of(serviceName, eventTime, row.inVertex(),
-                        row.selfVertex(), row.elapsed(), row.error()));
+        for (InLinkRow row : model.getInLinks()) {
+            if (row.elapsed() < 0) {
+                continue;
+            }
+            final Vertex caller = row.selfVertex();
+            final Vertex application = row.inVertex();
+            // the in link of a span event is the mirror of an out link
+            if (application.serviceType().isWas()) {
+                inLinkCounter.increment(HeatmapInLinkKey.of(serviceName, eventTime, application,
+                        caller, row.elapsed(), row.error()));
             }
         }
     }

@@ -32,7 +32,8 @@ import com.navercorp.pinpoint.common.trace.ServiceTypeProperty;
 import com.navercorp.pinpoint.web.applicationmap.map.LinkSelector;
 import com.navercorp.pinpoint.web.applicationmap.map.LinkSelectorFactory;
 import com.navercorp.pinpoint.web.applicationmap.map.LinkSelectorType;
-import com.navercorp.pinpoint.web.heatmap.vo.HeatmapStoredLink;
+import com.navercorp.pinpoint.web.heatmap.vo.HeatmapResolvedLinks;
+import com.navercorp.pinpoint.web.heatmap.vo.HeatmapOutLink;
 import com.navercorp.pinpoint.web.security.ServerMapDataFilter;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -91,15 +92,15 @@ class LinkHeatmapLinkResolverTest {
                 new AcceptApplication("b2:8080", appB),
                 new AcceptApplication("c1:8080", appC)));
 
-        List<HeatmapStoredLink> storedLinks = resolver.findStoredLinks(List.of(new LinkKey(appA, appB)), range);
+        List<HeatmapOutLink> outLinks = resolver.resolveLinks(List.of(new LinkKey(appA, appB)), range).outLinks();
 
-        assertThat(storedLinks).hasSize(1);
-        HeatmapStoredLink storedLink = storedLinks.get(0);
-        assertThat(storedLink.serviceName()).isEqualTo(DEFAULT_SERVICE);
-        assertThat(storedLink.applicationName()).isEqualTo("appA");
-        assertThat(storedLink.applicationServiceType()).isEqualTo(WAS_TYPE);
-        assertThat(storedLink.destinations()).containsExactlyInAnyOrder("b1:8080", "b2:8080");
-        assertThat(storedLink.destinationServiceType()).isNull();
+        assertThat(outLinks).hasSize(1);
+        HeatmapOutLink outLink = outLinks.get(0);
+        assertThat(outLink.serviceName()).isEqualTo(DEFAULT_SERVICE);
+        assertThat(outLink.applicationName()).isEqualTo("appA");
+        assertThat(outLink.applicationServiceType()).isEqualTo(WAS_TYPE);
+        assertThat(outLink.destinations()).containsExactlyInAnyOrder("b1:8080", "b2:8080");
+        assertThat(outLink.destinationServiceType()).isNull();
     }
 
     @Test
@@ -109,39 +110,82 @@ class LinkHeatmapLinkResolverTest {
         when(hostApplicationMapDao.findAcceptApplicationName(appA, range)).thenReturn(Set.of(
                 new AcceptApplication("es1:9200", alias)));
 
-        assertThat(resolver.findStoredLinks(List.of(new LinkKey(appA, alias)), range))
-                .containsExactly(new HeatmapStoredLink(DEFAULT_SERVICE, "appA", WAS_TYPE, List.of("es1:9200"), null));
+        assertThat(resolver.resolveLinks(List.of(new LinkKey(appA, alias)), range).outLinks())
+                .containsExactly(new HeatmapOutLink(DEFAULT_SERVICE, "appA", WAS_TYPE, List.of("es1:9200"), null));
     }
 
     @Test
-    void wasTargetWithoutHostHasNoStoredLink() {
+    void wasTargetWithoutHostHasNoOutLink() {
         when(hostApplicationMapDao.findAcceptApplicationName(appA, range)).thenReturn(Set.of());
 
-        assertThat(resolver.findStoredLinks(List.of(new LinkKey(appA, appB)), range)).isEmpty();
+        assertThat(resolver.resolveLinks(List.of(new LinkKey(appA, appB)), range).outLinks()).isEmpty();
     }
 
     @Test
-    void hostsOfUnfilteredWasTargetsAreOneStoredLink() {
+    void hostsOfUnfilteredWasTargetsAreOneOutLink() {
         Application testAppB = new Application("appB", ServiceType.TEST_STAND_ALONE);
         when(hostApplicationMapDao.findAcceptApplicationName(appA, range)).thenReturn(Set.of(
                 new AcceptApplication("b1:8080", appB),
                 new AcceptApplication("b1:8080", testAppB),
                 new AcceptApplication("b2:8080", testAppB)));
 
-        List<HeatmapStoredLink> storedLinks = resolver.findStoredLinks(List.of(new LinkKey(appA, appB), new LinkKey(appA, testAppB)), range);
+        List<HeatmapOutLink> outLinks = resolver.resolveLinks(List.of(new LinkKey(appA, appB), new LinkKey(appA, testAppB)), range).outLinks();
 
-        assertThat(storedLinks).hasSize(1);
-        assertThat(storedLinks.get(0).destinations()).containsExactlyInAnyOrder("b1:8080", "b2:8080");
+        assertThat(outLinks).hasSize(1);
+        assertThat(outLinks.get(0).destinations()).containsExactlyInAnyOrder("b1:8080", "b2:8080");
         // the host mapping of a caller is read once
         verify(hostApplicationMapDao, times(1)).findAcceptApplicationName(appA, range);
+    }
+
+    @Test
+    void sharedHostLinkIsSplitFromOutLinks() {
+        when(hostApplicationMapDao.findAcceptApplicationName(appA, range)).thenReturn(Set.of(
+                new AcceptApplication("gw:80", appB),
+                new AcceptApplication("gw:80", appC)));
+        LinkKey link = new LinkKey(appA, appB);
+
+        HeatmapResolvedLinks resolvedLinks = resolver.resolveLinks(List.of(link), range);
+
+        assertThat(resolvedLinks.outLinks()).isEmpty();
+        assertThat(resolvedLinks.inLinks()).containsExactly(link);
+    }
+
+    @Test
+    void everyWasTargetIsSplitWhenOneHasSharedHost() {
+        Application appD = new Application("appD", ServiceType.STAND_ALONE);
+        when(hostApplicationMapDao.findAcceptApplicationName(appA, range)).thenReturn(Set.of(
+                new AcceptApplication("gw:80", appB),
+                new AcceptApplication("gw:80", appC),
+                new AcceptApplication("b1:8080", appB),
+                new AcceptApplication("b1:8080", appD)));
+        LinkKey linkB = new LinkKey(appA, appB);
+        LinkKey linkD = new LinkKey(appA, appD);
+
+        HeatmapResolvedLinks resolvedLinks = resolver.resolveLinks(List.of(linkB, linkD), range);
+
+        assertThat(resolvedLinks.outLinks()).isEmpty();
+        assertThat(resolvedLinks.inLinks()).containsExactly(linkB, linkD);
+    }
+
+    @Test
+    void hostOfOneApplicationIsNotSplit() {
+        when(hostApplicationMapDao.findAcceptApplicationName(appA, range)).thenReturn(Set.of(
+                new AcceptApplication("b1:8080", appB),
+                new AcceptApplication("c1:8080", appC)));
+
+        HeatmapResolvedLinks resolvedLinks = resolver.resolveLinks(List.of(new LinkKey(appA, appB)), range);
+
+        assertThat(resolvedLinks.outLinks())
+                .containsExactly(new HeatmapOutLink(DEFAULT_SERVICE, "appA", WAS_TYPE, List.of("b1:8080"), null));
+        assertThat(resolvedLinks.inLinks()).isEmpty();
     }
 
     @Test
     void terminalTargetIsStoredWithItsNameAndType() {
         Application db = new Application("db1", ServiceType.UNKNOWN_DB);
 
-        assertThat(resolver.findStoredLinks(List.of(new LinkKey(appA, db)), range))
-                .containsExactly(new HeatmapStoredLink(DEFAULT_SERVICE, "appA", WAS_TYPE, List.of("db1"), (int) ServiceType.UNKNOWN_DB.getCode()));
+        assertThat(resolver.resolveLinks(List.of(new LinkKey(appA, db)), range).outLinks())
+                .containsExactly(new HeatmapOutLink(DEFAULT_SERVICE, "appA", WAS_TYPE, List.of("db1"), (int) ServiceType.UNKNOWN_DB.getCode()));
         verifyNoInteractions(hostApplicationMapDao);
     }
 
@@ -149,15 +193,15 @@ class LinkHeatmapLinkResolverTest {
     void unknownTargetIsStoredWithItsNameAsRpc() {
         Application unknown = new Application("external:80", ServiceType.UNKNOWN);
 
-        assertThat(resolver.findStoredLinks(List.of(new LinkKey(appA, unknown)), range))
-                .containsExactly(new HeatmapStoredLink(DEFAULT_SERVICE, "appA", WAS_TYPE, List.of("external:80"), null));
+        assertThat(resolver.resolveLinks(List.of(new LinkKey(appA, unknown)), range).outLinks())
+                .containsExactly(new HeatmapOutLink(DEFAULT_SERVICE, "appA", WAS_TYPE, List.of("external:80"), null));
         verifyNoInteractions(hostApplicationMapDao);
     }
 
     @Test
     void destinationWithoutTypeIsRpc() {
-        assertThat(resolver.isRpcDestination(new HeatmapStoredLink(DEFAULT_SERVICE, "appA", WAS_TYPE, List.of("b1:8080"), null))).isTrue();
-        assertThat(resolver.isRpcDestination(new HeatmapStoredLink(DEFAULT_SERVICE, "appA", WAS_TYPE, List.of("db1"), (int) ServiceType.UNKNOWN_DB.getCode()))).isFalse();
+        assertThat(new HeatmapOutLink(DEFAULT_SERVICE, "appA", WAS_TYPE, List.of("b1:8080"), null).isRpcDestination()).isTrue();
+        assertThat(new HeatmapOutLink(DEFAULT_SERVICE, "appA", WAS_TYPE, List.of("db1"), (int) ServiceType.UNKNOWN_DB.getCode()).isRpcDestination()).isFalse();
     }
 
     @Test
@@ -165,8 +209,8 @@ class LinkHeatmapLinkResolverTest {
         ServiceType queueType = ServiceTypeFactory.of(8799, "QUEUE", "QUEUE", ServiceTypeProperty.QUEUE, ServiceTypeProperty.RECORD_STATISTICS);
         Application queue = new Application("topic", queueType);
 
-        assertThat(resolver.findStoredLinks(List.of(new LinkKey(queue, appB)), range))
-                .containsExactly(new HeatmapStoredLink(DEFAULT_SERVICE, "topic", 8799, List.of("appB"), WAS_TYPE));
+        assertThat(resolver.resolveLinks(List.of(new LinkKey(queue, appB)), range).outLinks())
+                .containsExactly(new HeatmapOutLink(DEFAULT_SERVICE, "topic", 8799, List.of("appB"), WAS_TYPE));
         verifyNoInteractions(hostApplicationMapDao);
     }
 

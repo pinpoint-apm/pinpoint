@@ -29,7 +29,8 @@ import com.navercorp.pinpoint.common.trace.ServiceType;
 import com.navercorp.pinpoint.web.applicationmap.map.LinkSelector;
 import com.navercorp.pinpoint.web.applicationmap.map.LinkSelectorFactory;
 import com.navercorp.pinpoint.web.applicationmap.map.LinkSelectorType;
-import com.navercorp.pinpoint.web.heatmap.vo.HeatmapStoredLink;
+import com.navercorp.pinpoint.web.heatmap.vo.HeatmapResolvedLinks;
+import com.navercorp.pinpoint.web.heatmap.vo.HeatmapOutLink;
 import com.navercorp.pinpoint.web.security.ServerMapDataFilter;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -48,7 +49,7 @@ import java.util.Set;
 /**
  * Finds how a link drawn on the server map is stored, using hbase.
  * <p>
- * stored links : what the collector stored for the link. a caller stores the address it called,
+ * out links : what the collector stored for the link. a caller stores the address it called,
  * not the name of the WAS. e.g. appA -> appB is stored as appA -> host1:8080
  * <p>
  * unfiltered links : needed only with a ServerMapDataFilter. the filter may draw an application differently
@@ -74,24 +75,44 @@ public class LinkHeatmapLinkResolver {
     }
 
     // how the collector stored the unfiltered links
-    public List<HeatmapStoredLink> findStoredLinks(List<LinkKey> unfilteredLinks, Range range) {
-        final List<HeatmapStoredLink> storedLinks = new ArrayList<>();
-        final List<LinkKey> hostLinks = new ArrayList<>();
+    // a link to a WAS through a shared host has no out link, it is returned as inLinks
+    public HeatmapResolvedLinks resolveLinks(List<LinkKey> unfilteredLinks, Range range) {
+        final List<HeatmapOutLink> outLinks = new ArrayList<>();
+        final List<LinkKey> inLinks = new ArrayList<>();
+        final Map<Application, List<Application>> callerTargets = new LinkedHashMap<>();
         for (LinkKey link : unfilteredLinks) {
             if (isStoredWithHost(link)) {
-                hostLinks.add(link);
+                callerTargets.computeIfAbsent(link.getFrom(), key -> new ArrayList<>()).add(link.getTo());
             } else {
-                storedLinks.add(newStoredLink(link));
+                outLinks.add(newOutLink(link));
             }
         }
-        storedLinks.addAll(findHostStoredLinks(hostLinks, range));
-        return storedLinks;
-    }
-
-    // true : stored with the type of the rpc client the caller used, which hbase does not have.
-    // e.g. appA -> host1:8080(HTTP_CLIENT)
-    public boolean isRpcDestination(HeatmapStoredLink link) {
-        return link.destinationServiceType() == null;
+        // one out link for each caller, with the hosts of all its targets
+        for (Map.Entry<Application, List<Application>> entry : callerTargets.entrySet()) {
+            final Application from = entry.getKey();
+            final List<Application> targets = entry.getValue();
+            final Set<AcceptApplication> acceptApplications = hostApplicationMapDao.findAcceptApplicationName(from, range);
+            final Map<Application, Set<String>> targetHosts = findTargetHosts(targets, acceptApplications);
+            final boolean sharedWas = hasSharedWas(targetHosts, acceptApplications);
+            final Set<String> hosts = new LinkedHashSet<>();
+            for (Application target : targetHosts.keySet()) {
+                // every WAS target is read from the in link table, a host they share would count its calls twice.
+                // an alias has no in link
+                if (sharedWas && !target.getServiceType().isAlias()) {
+                    inLinks.add(new LinkKey(from, target));
+                } else {
+                    hosts.addAll(targetHosts.get(target));
+                }
+            }
+            logger.debug("accept hosts. from:{} targets:{} range:{} hosts:{} inLinks:{}", from, targets, range, hosts, inLinks);
+            // empty : the host mapping of the range is not stored, or every target is a shared host link
+            if (!hosts.isEmpty()) {
+                // TODO only rpc clients are searched. RpcCallProcessor also maps a queue destination to a WAS,
+                //  e.g. a consumer whose end point is the address of the broker. that link has no heatmap
+                outLinks.add(newOutLink(from, List.copyOf(hosts), null));
+            }
+        }
+        return new HeatmapResolvedLinks(outLinks, inLinks);
     }
 
     // -> WAS : the caller stored the address it called, RpcCallProcessor draws it as the WAS that accepted it.
@@ -106,71 +127,52 @@ public class LinkHeatmapLinkResolver {
         return toServiceType.isWas() || toServiceType.isAlias();
     }
 
-    private HeatmapStoredLink newStoredLink(LinkKey link) {
+    private HeatmapOutLink newOutLink(LinkKey link) {
         final Application to = link.getTo();
         // -> UNKNOWN : a rpc call that no application accepted, see RpcCallProcessor. e.g. appA -> external.com:443
         if (to.getServiceType().isUnknown()) {
-            return newStoredLink(link.getFrom(), List.of(to.getApplicationName()), null);
+            return newOutLink(link.getFrom(), List.of(to.getApplicationName()), null);
         }
         // others : the name and the type of the target. e.g. appA -> db1(MYSQL), topic -> appB(TOMCAT)
-        return newStoredLink(link.getFrom(), List.of(to.getApplicationName()), (int) to.getServiceType().getCode());
+        return newOutLink(link.getFrom(), List.of(to.getApplicationName()), (int) to.getServiceType().getCode());
     }
 
-    private HeatmapStoredLink newStoredLink(Application from, List<String> destinations, @Nullable Integer destinationServiceType) {
-        return new HeatmapStoredLink(from.getService().getServiceName(), from.getApplicationName(), from.getServiceType().getCode(),
+    private HeatmapOutLink newOutLink(Application from, List<String> destinations, @Nullable Integer destinationServiceType) {
+        return new HeatmapOutLink(from.getService().getServiceName(), from.getApplicationName(), from.getServiceType().getCode(),
                 destinations, destinationServiceType);
     }
 
-    // one stored link for each caller, with the hosts of all its targets
-    private List<HeatmapStoredLink> findHostStoredLinks(List<LinkKey> hostLinks, Range range) {
-        final Map<Application, List<Application>> targetMap = new LinkedHashMap<>();
-        for (LinkKey link : hostLinks) {
-            targetMap.computeIfAbsent(link.getFrom(), key -> new ArrayList<>()).add(link.getTo());
+    // addresses of each target that the caller called, from the host mapping. e.g. appB : [host1:8080, host2:8080]
+    private Map<Application, Set<String>> findTargetHosts(List<Application> targets, Set<AcceptApplication> acceptApplications) {
+        final Map<Application, Set<String>> targetHosts = new LinkedHashMap<>();
+        for (Application target : targets) {
+            targetHosts.put(target, new LinkedHashSet<>());
         }
-        final List<HeatmapStoredLink> storedLinks = new ArrayList<>();
-        for (Map.Entry<Application, List<Application>> entry : targetMap.entrySet()) {
-            final Application from = entry.getKey();
-            final Set<String> hosts = findHosts(from, entry.getValue(), range);
-            // empty : the host mapping of the range is not stored
-            if (!hosts.isEmpty()) {
-                // TODO only rpc clients are searched. RpcCallProcessor also maps a queue destination to a WAS,
-                //  e.g. a consumer whose end point is the address of the broker. that link has no heatmap
-                storedLinks.add(newStoredLink(from, List.copyOf(hosts), null));
-            }
-        }
-        return storedLinks;
-    }
-
-    // addresses of the targets that `from` called, from the host mapping. e.g. appA -> appB : [host1:8080, host2:8080]
-    private Set<String> findHosts(Application from, List<Application> targets, Range range) {
-        final Set<AcceptApplication> acceptApplications = hostApplicationMapDao.findAcceptApplicationName(from, range);
-        final Set<String> hosts = new LinkedHashSet<>();
         for (AcceptApplication acceptApplication : acceptApplications) {
-            if (targets.contains(acceptApplication.getApplication())) {
+            final Set<String> hosts = targetHosts.get(acceptApplication.getApplication());
+            if (hosts != null) {
                 hosts.add(acceptApplication.getHost());
             }
         }
-        logger.debug("accept hosts. from:{} targets:{} range:{} hosts:{}", from, targets, range, hosts);
-        logSharedHosts(from, targets, range, hosts, acceptApplications);
-        return hosts;
+        return targetHosts;
     }
 
-    // the stored rows of a host cannot be split by its accept applications, each of them is given every row of the host.
-    // e.g. a gateway address accepted by appB and appC
-    private void logSharedHosts(Application from, List<Application> targets, Range range, Set<String> hosts, Set<AcceptApplication> acceptApplications) {
-        if (!logger.isInfoEnabled()) {
-            return;
-        }
+    // true : a host of a WAS target is also accepted by an application that is not a target.
+    // the stored rows of a host cannot be split by its accept applications, e.g. a gateway address accepted by appB and appC
+    private boolean hasSharedWas(Map<Application, Set<String>> targetHosts, Set<AcceptApplication> acceptApplications) {
         for (AcceptApplication acceptApplication : acceptApplications) {
             final Application other = acceptApplication.getApplication();
-            if (targets.contains(other) || other.getServiceType().isAlias()) {
+            if (targetHosts.containsKey(other) || other.getServiceType().isAlias()) {
                 continue;
             }
-            if (hosts.contains(acceptApplication.getHost())) {
-                logger.info("host accepted by several applications. from:{} targets:{} host:{} other:{} range:{}",
-                        from, targets, acceptApplication.getHost(), other, range);
+            for (Map.Entry<Application, Set<String>> entry : targetHosts.entrySet()) {
+                // an alias has no in link
+                if (!entry.getKey().getServiceType().isAlias() && entry.getValue().contains(acceptApplication.getHost())) {
+                    return true;
+                }
             }
         }
+        return false;
     }
 
     // the requested link itself, unless ServerMapDataFilter filters an application of it.

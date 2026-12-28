@@ -34,7 +34,8 @@ import com.navercorp.pinpoint.web.heatmap.vo.HeatmapLinkSearchKey;
 import com.navercorp.pinpoint.web.heatmap.vo.HeatmapLinkTypeRangeSearchKey;
 import com.navercorp.pinpoint.web.heatmap.vo.HeatmapResultCell;
 import com.navercorp.pinpoint.web.heatmap.vo.HeatmapSearchKey;
-import com.navercorp.pinpoint.web.heatmap.vo.HeatmapStoredLink;
+import com.navercorp.pinpoint.web.heatmap.vo.HeatmapResolvedLinks;
+import com.navercorp.pinpoint.web.heatmap.vo.HeatmapOutLink;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.springframework.beans.factory.annotation.Value;
@@ -74,8 +75,6 @@ public class HeatmapChartServiceImpl implements HeatmapChartService {
     private final String agentTableName;
     private final String linkTableName;
     private final String inLinkTableName;
-    // optional, its usage is not decided yet. true : the in link table is also read
-    private final boolean inLinkEnabled;
     private final LinkHeatmapLinkResolver linkResolver;
 
     public HeatmapChartServiceImpl(HeatmapChartDao heatmapChartDao,
@@ -83,15 +82,13 @@ public class HeatmapChartServiceImpl implements HeatmapChartService {
                                    @Value("${pinpoint.web.heatmap.application.table.name:heatmapStatApp}") String applicationTableName,
                                    @Value("${pinpoint.web.heatmap.agent.table.name:heatmapStat}") String agentTableName,
                                    @Value("${pinpoint.web.heatmap.link.table.name:heatmapStatLink}") String linkTableName,
-                                   @Value("${pinpoint.web.heatmap.in-link.table.name:heatmapStatInLink}") String inLinkTableName,
-                                   @Value("${pinpoint.web.heatmap.in-link.enabled:false}") boolean inLinkEnabled) {
+                                   @Value("${pinpoint.web.heatmap.in-link.table.name:heatmapStatInLink}") String inLinkTableName) {
         this.heatmapChartDao = Objects.requireNonNull(heatmapChartDao, "heatmapChartDao");
         this.linkResolver = Objects.requireNonNull(linkResolver, "linkResolver");
         this.applicationTableName = StringPrecondition.requireHasLength(applicationTableName, "applicationTableName");
         this.agentTableName = StringPrecondition.requireHasLength(agentTableName, "agentTableName");
         this.linkTableName = StringPrecondition.requireHasLength(linkTableName, "linkTableName");
         this.inLinkTableName = StringPrecondition.requireHasLength(inLinkTableName, "inLinkTableName");
-        this.inLinkEnabled = inLinkEnabled;
     }
 
     @Override
@@ -149,6 +146,8 @@ public class HeatmapChartServiceImpl implements HeatmapChartService {
         return createHeatmapData(timeWindow, successData, failData, bucketInfo);
     }
 
+    // searched in the same order as the link histogram : out link first, in link only if it is empty.
+    // a shared host is the exception, the link table cannot split its rows and the server map also draws it with the in link
     private List<HeatmapResultCell> selectLinkData(Application from, Application to, TimeWindow timeWindow, ElapsedTimeBucketInfo bucketInfo) {
         if (from.getServiceType().isUser()) {
             return selectUserLinkData(to, timeWindow, bucketInfo);
@@ -158,22 +157,30 @@ public class HeatmapChartServiceImpl implements HeatmapChartService {
             logger.debug("link not found. from:{} to:{}", from, to);
             return List.of();
         }
-        // same order as the link histogram : out link first, in link of the WAS only if it is empty
-        final List<HeatmapResultCell> outLinkData = selectOutLinkData(unfilteredLinks, timeWindow, bucketInfo);
-        if (!outLinkData.isEmpty() || !inLinkEnabled || !to.getServiceType().isWas()) {
-            return outLinkData;
+        final HeatmapResolvedLinks resolvedLinks = linkResolver.resolveLinks(unfilteredLinks, timeWindow.getWindowRange());
+        final List<HeatmapResultCell> linkData = mergeCells(List.of(
+                selectOutLinkData(resolvedLinks.outLinks(), timeWindow, bucketInfo),
+                selectInLinkData(resolvedLinks.inLinks(), timeWindow, bucketInfo)));
+        // the in link is of a WAS only
+        if (!linkData.isEmpty() || !to.getServiceType().isWas()) {
+            return linkData;
+        }
+        final List<LinkKey> fallbackLinks = new ArrayList<>(unfilteredLinks);
+        fallbackLinks.removeAll(resolvedLinks.inLinks());
+        if (fallbackLinks.isEmpty()) {
+            return linkData;
         }
         // getCounter() does not include this call yet
         inLinkFallbackLogger.info("in link table is read, the link table has no row. total:{} from:{} to:{}",
                 inLinkFallbackLogger.getCounter() + 1, from, to);
-        return selectInLinkData(unfilteredLinks, timeWindow, bucketInfo);
+        return selectInLinkData(fallbackLinks, timeWindow, bucketInfo);
     }
 
-    // one query for each stored link
-    private List<HeatmapResultCell> selectOutLinkData(List<LinkKey> unfilteredLinks, TimeWindow timeWindow, ElapsedTimeBucketInfo bucketInfo) {
+    // one query for each out link
+    private List<HeatmapResultCell> selectOutLinkData(List<HeatmapOutLink> outLinks, TimeWindow timeWindow, ElapsedTimeBucketInfo bucketInfo) {
         final List<List<HeatmapResultCell>> results = new ArrayList<>();
-        for (HeatmapStoredLink link : linkResolver.findStoredLinks(unfilteredLinks, timeWindow.getWindowRange())) {
-            if (linkResolver.isRpcDestination(link)) {
+        for (HeatmapOutLink link : outLinks) {
+            if (link.isRpcDestination()) {
                 HeatmapLinkTypeRangeSearchKey searchKey = new HeatmapLinkTypeRangeSearchKey(linkTableName,
                         link.serviceName(), link.applicationName(), link.applicationServiceType(),
                         link.destinations(), ServiceTypeCategory.RPC.getMinCode(), ServiceTypeCategory.RPC.getMaxCode(),
@@ -207,24 +214,13 @@ public class HeatmapChartServiceImpl implements HeatmapChartService {
         return mergeCells(results);
     }
 
-    // USER has no agent, USER -> WAS is recorded only by the span of the WAS.
-    // hbase : in link of the WAS. pinot : out link of USER in the link table, in link of the WAS in the in link table
-    // the link table has no USER row if the collector does not store it (kafka.heatmap.link.user.enabled)
+    // USER has no agent, USER -> WAS is recorded only by the span of the WAS : the in link of the WAS
     private List<HeatmapResultCell> selectUserLinkData(Application to, TimeWindow timeWindow, ElapsedTimeBucketInfo bucketInfo) {
-        // the link table is read unless the in link is enabled
-        if (inLinkEnabled) {
-            HeatmapInLinkSearchKey searchKey = new HeatmapInLinkSearchKey(inLinkTableName,
-                    to.getService().getServiceName(), to.getApplicationName(), (int) to.getServiceType().getCode(),
-                    to.getService().getServiceUid(), to.getApplicationName(), (int) ServiceType.USER.getCode(),
-                    timeWindow, bucketInfo);
-            return heatmapChartDao.getHeatmapInLinkData(searchKey);
-        }
-        // USER is stored with the service and the name of the WAS. e.g. USER -> appA : appA(USER) -> appA(TOMCAT)
-        HeatmapLinkSearchKey searchKey = new HeatmapLinkSearchKey(linkTableName,
-                to.getService().getServiceName(), to.getApplicationName(), (int) ServiceType.USER.getCode(),
-                List.of(to.getApplicationName()), (int) to.getServiceType().getCode(),
+        HeatmapInLinkSearchKey searchKey = new HeatmapInLinkSearchKey(inLinkTableName,
+                to.getService().getServiceName(), to.getApplicationName(), (int) to.getServiceType().getCode(),
+                to.getService().getServiceUid(), to.getApplicationName(), (int) ServiceType.USER.getCode(),
                 timeWindow, bucketInfo);
-        return heatmapChartDao.getHeatmapLinkData(searchKey);
+        return heatmapChartDao.getHeatmapInLinkData(searchKey);
     }
 
     // the same cell of several queries is summed here, the heatmap builder overwrites a cell given twice
