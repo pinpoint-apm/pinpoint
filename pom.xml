@@ -278,7 +278,7 @@
         <mybatis.spring.version>4.1.0</mybatis.spring.version>
         <mybatis.version>3.5.19</mybatis.version>
 
-        <jjwt.version>0.12.3</jjwt.version>
+        <jjwt.version>0.13.0</jjwt.version>
 
         <!-- jaxb -->
         <javax.jaxb-api.version>2.3.1</javax.jaxb-api.version>
