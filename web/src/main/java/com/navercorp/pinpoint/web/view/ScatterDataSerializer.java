@@ -84,14 +84,12 @@ public class ScatterDataSerializer extends ValueSerializer<ScatterData> {
         jgen.writeNumber(agentId);
 
         ServerTraceId serverTraceId = dot.getTransactionId();
-        if (agentId == -1) {
-            jgen.writeString(serverTraceId.toString());
+        if (agentId != -1 && serverTraceId instanceof PinpointServerTraceId pServerTraceId) {
+            // number: transactionSequence, the metadata has the rest of the id
+            jgen.writeNumber(pServerTraceId.getTransactionSequence());
         } else {
-            if (serverTraceId instanceof PinpointServerTraceId pServerTraceId) {
-                jgen.writeNumber(pServerTraceId.getTransactionSequence());
-            } else {
-                jgen.writeNumber(0);
-            }
+            // string: complete id
+            jgen.writeString(serverTraceId.toString());
         }
 
         jgen.writeNumber(dot.getStatus().getCode());

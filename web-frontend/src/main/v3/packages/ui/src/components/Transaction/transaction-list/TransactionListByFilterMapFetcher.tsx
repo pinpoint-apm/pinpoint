@@ -11,6 +11,7 @@ import {
   SCATTER_DATA_TOTAL_KEY,
   ScatterDataByAgent,
 } from '@pinpoint-fe/ui/src/constants';
+import { getScatterTransactionId } from '@pinpoint-fe/ui/src/utils';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../../ui';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
@@ -67,10 +68,7 @@ export const TransactionListByFilterMapFetcher = ({
         datas
           .sort((a, b) => a.x - b.x)
           .forEach((data, i) => {
-            formData.append(
-              `I${i}`,
-              `${data.agentId}^${data.collectorAcceptTime}^${data.transactionId}`,
-            );
+            formData.append(`I${i}`, getScatterTransactionId(data));
             formData.append(`T${i}`, `${data.x}`);
             formData.append(`R${i}`, `${data.y}`);
           });

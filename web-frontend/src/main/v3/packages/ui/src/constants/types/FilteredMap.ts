@@ -1,5 +1,6 @@
 /* eslint-disable  @typescript-eslint/no-explicit-any */
 
+import { GetScatter } from './GetScatter';
 import { GetServerMap } from './GetServerMap';
 export namespace FilteredMapType {
   export interface Agent {
@@ -93,7 +94,7 @@ export namespace FilteredMapType {
 
   export interface Scatter {
     metadata: Metadata;
-    dotList: number[][];
+    dotList: GetScatter.Dot[];
   }
 
   export interface Metadata {

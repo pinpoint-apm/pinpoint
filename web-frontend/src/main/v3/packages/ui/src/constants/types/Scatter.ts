@@ -5,7 +5,7 @@ export type ScatterData = {
   y: number;
   type: string;
   hidden: boolean;
-  transactionId?: string;
+  transactionId?: number | string; // see GetScatter.Dot
   collectorAcceptTime?: number;
   agentId?: string;
 };
