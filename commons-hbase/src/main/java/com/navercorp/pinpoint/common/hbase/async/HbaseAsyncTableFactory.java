@@ -23,11 +23,15 @@ import org.apache.hadoop.hbase.client.AsyncConnection;
 import org.apache.hadoop.hbase.client.AsyncTable;
 import org.apache.hadoop.hbase.client.AsyncTableBuilder;
 import org.apache.hadoop.hbase.client.ScanResultConsumer;
-import org.springframework.cache.annotation.Cacheable;
 
 import java.util.Objects;
 import java.util.concurrent.ExecutorService;
 
+/**
+ * Creates a new AsyncTable on every call.
+ * An AsyncTable is an immutable view of the connection that holds no resource of its own,
+ * so there is nothing to gain from caching it.
+ */
 public class HbaseAsyncTableFactory implements AsyncTableFactory {
 
     private final AsyncConnection connection;
@@ -39,7 +43,6 @@ public class HbaseAsyncTableFactory implements AsyncTableFactory {
     }
 
     @Override
-    @Cacheable(cacheNames = "AdvancedAsyncTable", keyGenerator = "tableNameAndPoolKeyGenerator", cacheManager = "hbaseAsyncTableManager")
     public AsyncTable<AdvancedScanResultConsumer> getTable(TableName tableName) {
         AsyncTableBuilder<AdvancedScanResultConsumer> builder = connection.getTableBuilder(tableName);
         this.customizer.customize(builder);
@@ -47,7 +50,6 @@ public class HbaseAsyncTableFactory implements AsyncTableFactory {
     }
 
     @Override
-    @Cacheable(cacheNames = "AsyncTable", keyGenerator = "tableNameAndPoolKeyGenerator", cacheManager = "hbaseAsyncTableManager")
     public AsyncTable<ScanResultConsumer> getTable(TableName tableName, ExecutorService pool) {
         AsyncTableBuilder<ScanResultConsumer> builder = connection.getTableBuilder(tableName, pool);
         this.customizer.customize(builder);
