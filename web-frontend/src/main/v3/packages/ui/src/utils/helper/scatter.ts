@@ -2,10 +2,11 @@ import {
   FilteredMapType as FilteredMap,
   GetScatter,
   SCATTER_DATA_TOTAL_KEY,
+  ScatterData,
   ScatterDataByAgent,
 } from '@pinpoint-fe/ui/src/constants';
 
-const getScatterChartedData = (dotList: number[], from: number) => {
+const getScatterChartedData = (dotList: GetScatter.Dot, from: number) => {
   return {
     x: from + dotList[0],
     y: dotList[1],
@@ -15,9 +16,9 @@ const getScatterChartedData = (dotList: number[], from: number) => {
 };
 
 const getFilterMapScatterChartedData = (
-  dotList: number[],
+  dotList: GetScatter.Dot,
   from: number,
-  transactionId: number,
+  transactionId: number | string,
   collectorAcceptTime: number,
   agentId: string,
 ) => {
@@ -27,6 +28,14 @@ const getFilterMapScatterChartedData = (
     collectorAcceptTime,
     agentId,
   };
+};
+
+// Returns the complete transaction id of a filtered map point.
+export const getScatterTransactionId = (data: ScatterData) => {
+  if (typeof data.transactionId === 'string') {
+    return data.transactionId;
+  }
+  return `${data.agentId}^${data.collectorAcceptTime}^${data.transactionId}`;
 };
 
 export const getScatterData = (

@@ -23,8 +23,19 @@ export namespace GetScatter {
 
   export interface Scatter {
     metadata: Metadata;
-    dotList: number[][];
+    dotList: Dot[];
   }
+
+  // A number `transactionId` is the sequence of a Pinpoint v1 id, the metadata has the rest of the id.
+  // A string `transactionId` is the complete id.
+  export type Dot = [
+    x: number,
+    y: number,
+    metadataKey: number,
+    transactionId: number | string,
+    status: number,
+    dotSize: number,
+  ];
 
   export interface Metadata {
     [key: number]: [string, string, number];

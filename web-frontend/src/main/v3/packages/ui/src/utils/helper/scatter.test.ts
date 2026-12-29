@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { getScatterData } from './scatter';
+import { getScatterData, getScatterTransactionId } from './scatter';
 import {
   GetScatter,
   FilteredMapType as FilteredMap,
@@ -175,6 +175,31 @@ describe('Test scatter helper utils', () => {
       expect(scatterData?.agentId).toBe('agent-id-1');
     });
 
+    test('Keep the complete transaction id of FilteredMap scatter data', () => {
+      const newData: FilteredMap.ScatterData = {
+        scatter: {
+          dotList: [
+            [100, 200, 0, 'AAECAwQFBgcICQoLDA0ODw^2^0', 1, 1],
+            [150, 250, 0, '000102030405060708090a0b0c0d0e0f', 1, 1],
+          ],
+          metadata: {
+            0: ['agent-1', '', 0],
+          },
+        },
+        from: 1000,
+        to: 2000,
+        resultFrom: 1000,
+        resultTo: 2000,
+      };
+
+      const result = getScatterData(newData, undefined, { isFilterMap: true });
+
+      expect(result.curr['agent-1']?.map((data) => data.transactionId)).toEqual([
+        'AAECAwQFBgcICQoLDA0ODw^2^0',
+        '000102030405060708090a0b0c0d0e0f',
+      ]);
+    });
+
     test('Handle incomplete data (no dateRange)', () => {
       const newData: GetScatter.Response = {
         scatter: {
@@ -237,6 +262,32 @@ describe('Test scatter helper utils', () => {
 
       expect(result1.curr).not.toBe(result2.curr);
       expect(result1.acc).not.toBe(result2.acc);
+    });
+  });
+
+  describe('Test "getScatterTransactionId"', () => {
+    const point = { x: 1100, y: 200, type: 'success', hidden: false };
+
+    test('Compose a v1 id when the transaction id is a sequence', () => {
+      expect(
+        getScatterTransactionId({
+          ...point,
+          transactionId: 0,
+          collectorAcceptTime: 1234567890,
+          agentId: 'agent-id-1',
+        }),
+      ).toBe('agent-id-1^1234567890^0');
+    });
+
+    test('Return the transaction id as it is when it is a string', () => {
+      expect(
+        getScatterTransactionId({
+          ...point,
+          transactionId: '000102030405060708090a0b0c0d0e0f',
+          collectorAcceptTime: 0,
+          agentId: '',
+        }),
+      ).toBe('000102030405060708090a0b0c0d0e0f');
     });
   });
 });

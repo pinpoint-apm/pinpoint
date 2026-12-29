@@ -15,6 +15,8 @@
 
 package com.navercorp.pinpoint.web.scatter.vo;
 
+import com.navercorp.pinpoint.common.server.trace.PinpointServerTraceId;
+
 /**
  * @author Taejin Koo
  */
@@ -25,7 +27,15 @@ public class DotAgentInfo {
     private final long transactionAgentStartTime;
 
     public DotAgentInfo(Dot dot) {
-        this(dot.getAgentId(), dot.getTransactionId().toString(), 0);
+        this.agentId = dot.getAgentId();
+        if (dot.getTransactionId() instanceof PinpointServerTraceId pinpointServerTraceId) {
+            this.transactionAgentId = pinpointServerTraceId.getAgentId();
+            this.transactionAgentStartTime = pinpointServerTraceId.getAgentStartTime();
+        } else {
+            // a 16-byte trace id has no agent, the dot has the complete id
+            this.transactionAgentId = "";
+            this.transactionAgentStartTime = 0;
+        }
     }
 
     public DotAgentInfo(String agentId, String transactionAgentId, long transactionAgentStartTime) {
