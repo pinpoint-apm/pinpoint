@@ -205,4 +205,34 @@ public class AsyncPollerThread implements Closeable {
                 ", thread=" + thread +
                 '}';
     }
+
+    private static class WriteRequest {
+
+        private final TableName tableName;
+        private final List<Put> puts;
+        private final List<CompletableFuture<Void>> futures;
+
+        WriteRequest(TableName tableName, List<Put> puts) {
+            this.tableName = Objects.requireNonNull(tableName, "tableName");
+            this.puts = Objects.requireNonNull(puts, "puts");
+
+            this.futures = FutureUtils.newFutureList(CompletableFuture::new, puts.size());
+        }
+
+        TableName getTableName() {
+            return tableName;
+        }
+
+        List<Put> getPuts() {
+            return puts;
+        }
+
+        List<CompletableFuture<Void>> getFutures() {
+            return futures;
+        }
+
+        int size() {
+            return puts.size();
+        }
+    }
 }
