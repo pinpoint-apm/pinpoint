@@ -19,6 +19,7 @@ import {
   FaRegHandPointer,
 } from 'react-icons/fa';
 import { BsGearFill } from 'react-icons/bs';
+import { TbFilterSearch } from 'react-icons/tb';
 import { VscDebugStepInto, VscDebugStepOut } from 'react-icons/vsc';
 import * as PopoverPrimitive from '@radix-ui/react-popover';
 import { Trans, useTranslation } from 'react-i18next';
@@ -65,6 +66,7 @@ const components = {
   Lt: <React.Fragment key="Lt">{'<'}</React.Fragment>,
   FaRegHandPointer: <FaRegHandPointer key="FaRegHandPointer" />,
   HeatmapVisualMapIcon: <HeatmapVisualMapIcon key="HeatmapVisualMapIcon" />,
+  TbFilterSearch: <TbFilterSearch key="TbFilterSearch" />,
   VscDebugStepInto: <VscDebugStepInto key="VscDebugStepInto" />,
   VscDebugStepOut: <VscDebugStepOut key="VscDebugStepOut" />,
 };
