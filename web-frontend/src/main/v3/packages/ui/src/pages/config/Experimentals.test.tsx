@@ -14,7 +14,6 @@ const store = getDefaultStore();
 // 체크박스 라벨은 configuration이 내려주는 description이다.
 const SERVICE_MAP_LABEL = 'Enable service-based application map grouping.';
 const configuration = {
-  'experimental.enableServerMapRealTime.description': 'Enable server map real time.',
   'experimental.useStatisticsAgentState.description': 'Use statistics agent state.',
   'experimental.enableServiceMap.description': SERVICE_MAP_LABEL,
   'experimental.enableServiceMap.value': false,
@@ -70,21 +69,18 @@ describe('ExperimentalPage', () => {
   test('stays hidden across a re-render caused by toggling another item', () => {
     render(<ExperimentalPage showEnableServiceMap={false} />);
 
-    const realTime = document.getElementById(
-      EXPERIMENTAL_CONFIG_KEYS.ENABLE_SERVER_MAP_REAL_TIME,
+    const statisticsAgentState = document.getElementById(
+      EXPERIMENTAL_CONFIG_KEYS.USE_STATISTICS_AGENT_STATE,
     ) as HTMLElement;
-    fireEvent.click(realTime);
+    fireEvent.click(statisticsAgentState);
 
     expect(serviceMapCheckbox()).toBeNull();
     expect(screen.queryByText(SERVICE_MAP_LABEL)).toBeNull();
   });
 
-  test('the other experimental items stay put either way', () => {
+  test('the other experimental item stays put either way', () => {
     const { unmount } = render(<ExperimentalPage showEnableServiceMap={false} />);
 
-    expect(
-      document.getElementById(EXPERIMENTAL_CONFIG_KEYS.ENABLE_SERVER_MAP_REAL_TIME),
-    ).not.toBeNull();
     expect(
       document.getElementById(EXPERIMENTAL_CONFIG_KEYS.USE_STATISTICS_AGENT_STATE),
     ).not.toBeNull();
@@ -92,9 +88,6 @@ describe('ExperimentalPage', () => {
 
     render(<ExperimentalPage />);
 
-    expect(
-      document.getElementById(EXPERIMENTAL_CONFIG_KEYS.ENABLE_SERVER_MAP_REAL_TIME),
-    ).not.toBeNull();
     expect(
       document.getElementById(EXPERIMENTAL_CONFIG_KEYS.USE_STATISTICS_AGENT_STATE),
     ).not.toBeNull();

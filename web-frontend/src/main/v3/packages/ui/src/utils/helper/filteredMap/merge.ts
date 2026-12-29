@@ -37,6 +37,13 @@ export const mergeFilteredMapNodeData = (
     },
   );
   mergeServerList(acc, neo);
+  // 나눠 받은 응답마다 요청을 받은 agent만 실려 올 수 있어, 합친 목록에서 세야 전체 수가 된다.
+  if (acc.serverList) {
+    acc.instanceCount = Object.values(acc.serverList).reduce(
+      (count, server) => count + Object.keys(server.instanceList).length,
+      0,
+    );
+  }
 
   return acc;
 };

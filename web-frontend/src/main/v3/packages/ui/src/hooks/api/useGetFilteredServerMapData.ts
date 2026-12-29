@@ -1,4 +1,5 @@
 import React from 'react';
+import { useEnableStatisticsAgentState } from '../utility/useEnableStatisticsAgentState';
 import { useUpdateEffect } from '../utility/useUpdateEffect';
 import { END_POINTS, FilteredMapType as FilteredMap } from '@pinpoint-fe/ui/src/constants';
 import { convertParamsToQueryString, toBasicISOStringMs } from '@pinpoint-fe/ui/src/utils';
@@ -21,6 +22,7 @@ const getQueryString = (queryParams: Partial<FilteredMap.Parameters>) => {
 
 export const useGetFilteredServerMapData = (isPaused: boolean) => {
   const { dateRange, application, search, searchParameters } = useFilteredMapParameters();
+  const useStatisticsAgentState = useEnableStatisticsAgentState();
   const from = toBasicISOStringMs(dateRange.from);
   const to = toBasicISOStringMs(dateRange.to);
   const defaultPartialOptions = {
@@ -34,7 +36,7 @@ export const useGetFilteredServerMapData = (isPaused: boolean) => {
     limit: 5000,
     xGroupUnit: 987,
     yGroupUnit: 57,
-    useStatisticsAgentState: false,
+    useStatisticsAgentState,
   };
   const [queryParams, setQueryParams] = React.useState<Partial<FilteredMap.Parameters>>({
     ...defaultPartialOptions,

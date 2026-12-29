@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, test, vi, type Mock } from 'vi
 import React from 'react';
 import { renderHook, waitFor, act } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { END_POINTS } from '@pinpoint-fe/ui/src/constants';
+import { getDefaultStore } from 'jotai';
+import { configurationAtom } from '@pinpoint-fe/ui/src/atoms';
+import { Configuration, END_POINTS, EXPERIMENTAL_CONFIG_KEYS } from '@pinpoint-fe/ui/src/constants';
 
 vi.mock('../searchParameters', () => ({
   useFilteredMapParameters: vi.fn(),
@@ -37,6 +39,8 @@ describe('useGetFilteredServerMapData', () => {
 
   afterEach(() => {
     vi.resetAllMocks();
+    window.localStorage.clear();
+    getDefaultStore().set(configurationAtom, undefined);
   });
 
   test('fetches the filtered server map with application and filter in the query', async () => {
@@ -57,6 +61,34 @@ describe('useGetFilteredServerMapData', () => {
     expect(calledUrl).toContain('serviceTypeName=SPRING_BOOT');
     await waitFor(() => expect(result.current.data).toEqual({ applicationMapData: {} }));
   });
+
+  test.each([
+    { stored: null, server: true, expected: true },
+    { stored: null, server: false, expected: false },
+    { stored: false, server: true, expected: false },
+    { stored: true, server: false, expected: true },
+  ])(
+    'sends useStatisticsAgentState=$expected when the user picked $stored and the server says $server',
+    async ({ stored, server, expected }) => {
+      if (stored !== null) {
+        window.localStorage.setItem(
+          EXPERIMENTAL_CONFIG_KEYS.USE_STATISTICS_AGENT_STATE,
+          String(stored),
+        );
+      }
+      getDefaultStore().set(configurationAtom, {
+        'experimental.useStatisticsAgentState.value': server,
+      } as unknown as Configuration);
+      (global.fetch as Mock).mockResolvedValue({ ok: true, json: async () => ({}) });
+
+      renderHook(() => useGetFilteredServerMapData(false), { wrapper: createWrapper() });
+
+      await waitFor(() => expect(global.fetch).toHaveBeenCalled());
+      expect((global.fetch as Mock).mock.calls[0][0]).toContain(
+        `useStatisticsAgentState=${expected}`,
+      );
+    },
+  );
 
   test('does not fetch while paused', async () => {
     renderHook(() => useGetFilteredServerMapData(true), { wrapper: createWrapper() });

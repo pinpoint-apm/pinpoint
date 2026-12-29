@@ -8,9 +8,9 @@ import {
   serverMapCurrentTargetAtom,
   serverMapFocusNodeIdAtom,
 } from '@pinpoint-fe/ui/src/atoms';
-import { EXPERIMENTAL_CONFIG_KEYS, GetServerMap } from '@pinpoint-fe/ui/src/constants';
+import { GetServerMap } from '@pinpoint-fe/ui/src/constants';
 import {
-  useExperimentals,
+  useEnableStatisticsAgentState,
   useGetServiceMap,
   useIsDefaultService,
   useServerMapSearchParameters,
@@ -51,9 +51,7 @@ export const ServiceMapFetcher = ({ shouldPoll, ...props }: ServiceMapFetcherPro
   const [focusNodeId, setFocusNodeId] = useAtom(serverMapFocusNodeIdAtom);
   const { application, dateRange, queryOption } = useServerMapSearchParameters();
   const isDefaultService = useIsDefaultService();
-  const experimentalOption = useExperimentals();
-  const useStatisticsAgentState =
-    experimentalOption[EXPERIMENTAL_CONFIG_KEYS.USE_STATISTICS_AGENT_STATE].value || true;
+  const useStatisticsAgentState = useEnableStatisticsAgentState();
 
   const {
     data: rawData,
