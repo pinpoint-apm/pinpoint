@@ -25,3 +25,14 @@ export const getEnableServiceMap = (configuration?: Configuration) =>
     getLocalStorageValue(EXPERIMENTAL_CONFIG_KEYS.ENABLE_SERVICE_MAP),
     configuration,
   );
+
+/**
+ * `experimental.useStatisticsAgentState`의 값을 정하는 단 하나의 규칙. `pickEnableServiceMap`과 같이
+ * 사용자가 고른 값이 먼저고, 고르지 않았으면 configuration의 값을 쓴다.
+ *
+ * configuration이 아직 없으면 켜진 것으로 본다. 맵은 줄곧 켜진 값으로 조회해 왔다.
+ */
+export const pickUseStatisticsAgentState = (stored: unknown, configuration?: Configuration) =>
+  typeof stored === 'boolean'
+    ? stored
+    : (configuration?.['experimental.useStatisticsAgentState.value'] ?? true);

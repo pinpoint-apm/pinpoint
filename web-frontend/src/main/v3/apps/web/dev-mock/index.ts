@@ -113,8 +113,6 @@ const FALLBACK_CONFIGURATION = {
   version: 'mock',
   'experimental.enableHeatmap.value': true,
   'experimental.enableHeatmap.description': 'mock',
-  'experimental.enableServerMapRealTime.value': true,
-  'experimental.enableServerMapRealTime.description': 'mock',
   'experimental.enableServerSideScanForScatter.value': false,
   'experimental.enableServerSideScanForScatter.description': 'mock',
   'experimental.useStatisticsAgentState.value': true,

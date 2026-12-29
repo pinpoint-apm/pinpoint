@@ -7,8 +7,7 @@
 
 configuration API의 `experimental.enableServiceMap.value`가 **기본값**이고, 사용자가 Experimental
 설정에서 값을 정하면 그 값이 이긴다. 저장되는 localStorage key는 `pp.serviceMap`
-(= `EXPERIMENTAL_CONFIG_KEYS.ENABLE_SERVICE_MAP`)이다 — 다른 experimental key와 달리 접두사가
-붙으므로 devtools에서 찾을 때 주의한다. 규칙은 `pickEnableServiceMap` 하나뿐이고,
+(= `EXPERIMENTAL_CONFIG_KEYS.ENABLE_SERVICE_MAP`)이다. 규칙은 `pickEnableServiceMap` 하나뿐이고,
 두 갈래로만 읽는다:
 
 | 읽는 곳 | 경로 |
@@ -19,10 +18,10 @@ configuration API의 `experimental.enableServiceMap.value`가 **기본값**이�
 - **`configuration?.['experimental.enableServiceMap.value']`를 직접 읽지 않는다.** 직접 읽으면
   localStorage로 끈 사용자에게도 그 화면만 켜진 것처럼 동작하거나(반대로) 화면에는 service 개념이
   없는데 serviceName은 실려 나간다. 타입 검사로 잡히지 않는 어긋남이다.
-- **저장된 값이 없는 상태(`null`)를 boolean으로 눌러 담지 않는다.** 다른 experimental처럼
+- **저장된 값이 없는 상태(`null`)를 boolean으로 눌러 담지 않는다.**
   `useLocalStorage(key, !!config값)`으로 두면 configuration이 도착하기 전에 마운트되는 순간
   `false`가 localStorage에 박혀, 사용자가 고른 적 없는 값이 서버 기본값을 영구히 덮어쓴다.
-  그래서 `useExperimentals`도 이 키만 초기값을 `null`로 두고 seed 하지 않는다.
+  그래서 `useExperimentals`는 모든 키의 초기값을 `null`로 두고 seed 하지 않는다.
 - 체크박스에 보이는 값도 같은 함수를 지난다(`useExperimentals`). 화면·요청·체크박스가 갈리면
   사용자는 켜 놓은 줄 알고 꺼진 화면을 본다.
 - 설정을 바꾸면 새로고침 없이 반영된다. `useLocalStorage`가 `local-storage` 이벤트로 같은 key를

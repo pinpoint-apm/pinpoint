@@ -7,7 +7,7 @@ import {
   serverMapCurrentTargetAtom,
 } from '@pinpoint-fe/ui/src/atoms';
 import {
-  useExperimentals,
+  useEnableStatisticsAgentState,
   useGetServerMapDataV2,
   useServerMapSearchParameters,
 } from '@pinpoint-fe/ui/src/hooks';
@@ -32,8 +32,7 @@ export const ServerMapFetcher = ({ shouldPoll, ...props }: ServerMapFetcherProps
   const setCurrentServer = useSetAtom(currentServerAtom);
   const setServerMapCurrentTarget = useSetAtom(serverMapCurrentTargetAtom);
   const { application, dateRange, queryOption } = useServerMapSearchParameters();
-  const experimentalOption = useExperimentals();
-  const useStatisticsAgentState = experimentalOption.statisticsAgentState.value || true;
+  const useStatisticsAgentState = useEnableStatisticsAgentState();
 
   const { data, isLoading, error } = useGetServerMapDataV2({
     shouldPoll: !!shouldPoll,

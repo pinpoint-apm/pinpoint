@@ -6,6 +6,7 @@ import { GetServiceMap } from '@pinpoint-fe/ui/src/constants';
 
 const mockUseGetServiceMap = vi.fn();
 const mockIsDefaultService = vi.fn();
+const mockEnableStatisticsAgentState = vi.fn();
 const mockServerMapCore = vi.fn();
 let mockApplication: { applicationName: string; serviceType: string } | null;
 const mockQueryOption = {
@@ -18,7 +19,7 @@ const mockQueryOption = {
 vi.mock('@pinpoint-fe/ui/src/hooks', () => ({
   useGetServiceMap: (...args: unknown[]) => mockUseGetServiceMap(...args),
   useIsDefaultService: () => mockIsDefaultService(),
-  useExperimentals: () => ({ statisticsAgentState: { value: true } }),
+  useEnableStatisticsAgentState: () => mockEnableStatisticsAgentState(),
   useServerMapSearchParameters: () => ({
     application: mockApplication,
     dateRange: { from: new Date('2024-01-01T00:00:00'), to: new Date('2024-01-01T01:00:00') },
@@ -53,10 +54,20 @@ describe('ServiceMapFetcher', () => {
   beforeEach(() => {
     mockApplication = { applicationName: 'a-1', serviceType: 'SPRING_BOOT' };
     mockUseGetServiceMap.mockReturnValue({ data: undefined, isLoading: false, error: null });
+    mockEnableStatisticsAgentState.mockReturnValue(true);
   });
 
   afterEach(() => {
     vi.clearAllMocks();
+  });
+
+  test.each([true, false])('sends useStatisticsAgentState=%s as it is set', (enabled) => {
+    mockIsDefaultService.mockReturnValue(true);
+    mockEnableStatisticsAgentState.mockReturnValue(enabled);
+
+    render(<ServiceMapFetcher />);
+
+    expect(getRequestedParams().useStatisticsAgentState).toBe(enabled);
   });
 
   // DEFAULT service는 고른 application 하나를 기준으로 map을 그리므로 조회 조건 박스가 있고,

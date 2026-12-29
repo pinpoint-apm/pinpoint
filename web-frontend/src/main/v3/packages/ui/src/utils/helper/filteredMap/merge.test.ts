@@ -26,6 +26,24 @@ describe('Test merge helper utils', () => {
       );
       expect(result).toEqual(resultNode);
     });
+
+    test('Count every distinct instance across the merged responses', () => {
+      const nodeWithAgents = (agentIds: string[]) => {
+        const node = structuredClone(newNode);
+        node.instanceCount = agentIds.length;
+        node.serverList = Object.fromEntries(
+          agentIds.map((agentId) => [agentId, { instanceList: { [agentId]: {} } }]),
+        ) as unknown as typeof node.serverList;
+        return node;
+      };
+
+      const result = mergeFilteredMapNodeData(
+        { timestamp: prevTimestamp, data: nodeWithAgents(['a', 'b']) },
+        { timestamp: nextTimestamp, data: nodeWithAgents(['b', 'c', 'd']) },
+      );
+
+      expect(result.instanceCount).toBe(4);
+    });
   });
   describe('Test "mergeFilteredMapLinkData"', () => {
     test('Merge two links to one link', () => {

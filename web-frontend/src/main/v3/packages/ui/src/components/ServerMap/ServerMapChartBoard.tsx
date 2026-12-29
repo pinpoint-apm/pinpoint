@@ -20,7 +20,7 @@ import {
 } from '@pinpoint-fe/ui/src/components';
 import { ApplicationType, GetServerMap } from '@pinpoint-fe/ui/src/constants';
 import {
-  useExperimentals,
+  useEnableStatisticsAgentState,
   useServerMapSearchParameters,
   useRequestService,
 } from '@pinpoint-fe/ui/src/hooks';
@@ -91,7 +91,6 @@ export const ServerMapChartsBoardFetcher = ({
   ...props
 }: ServerMapChartsBoardFetcherProps) => {
   const { t } = useTranslation();
-  const experimentalOption = useExperimentals();
   const {
     application: pathApplication,
     dateRange,
@@ -107,7 +106,7 @@ export const ServerMapChartsBoardFetcher = ({
 
   const [openServerView, setOpenServerView] = React.useState(false);
   const [isScatterDataOutdated, setIsScatterDataOutdated] = React.useState(chartType !== 'scatter');
-  const useStatisticsAgentState = experimentalOption.statisticsAgentState.value ?? true;
+  const useStatisticsAgentState = useEnableStatisticsAgentState();
 
   // /api/servermap/serverMap 로 가져온 data
   const serverMapData = useAtomValue(serverMapDataAtom);

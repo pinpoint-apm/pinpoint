@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 import { Configuration, EXPERIMENTAL_CONFIG_KEYS } from '@pinpoint-fe/ui/src/constants';
-import { getEnableServiceMap, pickEnableServiceMap } from './experimental';
+import {
+  getEnableServiceMap,
+  pickEnableServiceMap,
+  pickUseStatisticsAgentState,
+} from './experimental';
 
 const configWithServiceMap = (enable: boolean) =>
   ({ 'experimental.enableServiceMap.value': enable }) as unknown as Configuration;
@@ -33,6 +37,25 @@ describe('pickEnableServiceMap', () => {
   test('ignores a stored value that is not a boolean', () => {
     expect(pickEnableServiceMap('true', configWithServiceMap(false))).toBe(false);
     expect(pickEnableServiceMap(1, configWithServiceMap(false))).toBe(false);
+  });
+});
+
+describe('pickUseStatisticsAgentState', () => {
+  const configWithAgentState = (enable: boolean) =>
+    ({ 'experimental.useStatisticsAgentState.value': enable }) as unknown as Configuration;
+
+  test('uses the configuration value while the user has picked nothing', () => {
+    expect(pickUseStatisticsAgentState(null, configWithAgentState(true))).toBe(true);
+    expect(pickUseStatisticsAgentState(null, configWithAgentState(false))).toBe(false);
+  });
+
+  test('is true while configuration has not loaded yet', () => {
+    expect(pickUseStatisticsAgentState(null, undefined)).toBe(true);
+  });
+
+  test('the value the user picked wins over the configuration default, both ways', () => {
+    expect(pickUseStatisticsAgentState(false, configWithAgentState(true))).toBe(false);
+    expect(pickUseStatisticsAgentState(true, configWithAgentState(false))).toBe(true);
   });
 });
 
