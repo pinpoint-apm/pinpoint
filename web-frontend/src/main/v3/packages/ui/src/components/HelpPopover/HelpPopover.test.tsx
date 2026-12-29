@@ -117,6 +117,19 @@ describe('HelpPopover', () => {
     expect(ko.HELP_VIEWER.SERVICE_MAP.CATEGORY.length).toBeGreaterThan(0);
   });
 
+  // 아이콘 이름이 components 맵에 없으면 글자도 남지 않고 빈칸이 되어 아래 태그 검사로는 못 잡는다.
+  it('renders the node filter icon in both map helps', async () => {
+    for (const helpKey of ['HELP_VIEWER.SERVER_MAP', 'HELP_VIEWER.SERVICE_MAP']) {
+      const { content, unmount } = await openHelp(helpKey);
+      const title = Array.from(content.querySelectorAll('h4')).find(
+        (h4) => h4.textContent === 'Node Filter',
+      );
+
+      expect(title?.parentElement?.parentElement?.querySelector('svg')).toBeTruthy();
+      unmount();
+    }
+  });
+
   it('renders every help key in both locales without leaving a raw tag in the text', async () => {
     const helpKeys = Object.keys(en.HELP_VIEWER).flatMap((key) =>
       key === 'INSPECTOR'

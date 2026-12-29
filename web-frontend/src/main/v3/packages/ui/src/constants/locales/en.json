@@ -528,6 +528,35 @@
           ]
         },
         {
+          "TITLE": "Node Filter",
+          "ITEMS": [
+            {
+              "NAME": "<TbFilterSearch />",
+              "DESC": "Search for or hide nodes. A red dot means some nodes are hidden."
+            },
+            {
+              "NAME": "Checkbox",
+              "DESC": "Shows or hides the node and its arrows."
+            },
+            {
+              "NAME": "Only",
+              "DESC": "Shows only the node and those directly connected to it."
+            },
+            {
+              "NAME": "Show only search results",
+              "DESC": "Shows only the nodes that match the search."
+            },
+            {
+              "NAME": "USER",
+              "DESC": "Cannot be hidden directly. Hidden when all its connected nodes are hidden."
+            },
+            {
+              "NAME": "Reset",
+              "DESC": "Refresh the page to show all nodes again."
+            }
+          ]
+        },
+        {
           "TITLE": "Server Map Configuration",
           "ITEMS": [
             {
@@ -596,6 +625,35 @@
             },
             {
               "DESC": "Filter wizard allows you to configure more detailed filters."
+            }
+          ]
+        },
+        {
+          "TITLE": "Node Filter",
+          "ITEMS": [
+            {
+              "NAME": "<TbFilterSearch />",
+              "DESC": "Search for or hide nodes. A red dot means some nodes are hidden."
+            },
+            {
+              "NAME": "Checkbox",
+              "DESC": "Shows or hides the node and its arrows."
+            },
+            {
+              "NAME": "Only",
+              "DESC": "Shows only the node and those directly connected to it."
+            },
+            {
+              "NAME": "Show only search results",
+              "DESC": "Shows only the nodes that match the search."
+            },
+            {
+              "NAME": "USER",
+              "DESC": "Cannot be hidden directly. Hidden when all its connected nodes are hidden."
+            },
+            {
+              "NAME": "Reset",
+              "DESC": "Refresh the page to show all nodes again."
             }
           ]
         },
