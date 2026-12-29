@@ -111,15 +111,6 @@ public class HbaseAsyncCacheConfiguration {
         return cacheManager;
     }
 
-    @Bean
-    public CacheManager hbaseAsyncBufferedMutatorManager() {
-        Caffeine<Object, Object> builder = newCacheBuilder();
-
-        CaffeineCacheManager cacheManager = new CaffeineCacheManager();
-        cacheManager.setCaffeine(builder);
-        return cacheManager;
-    }
-
     private Caffeine<Object, Object> newCacheBuilder() {
         return Caffeine.newBuilder()
                 .expireAfterWrite(60, TimeUnit.SECONDS)

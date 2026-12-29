@@ -107,11 +107,21 @@ public class HbasePutWriterConfiguration {
             return new HbaseAsyncBufferedMutatorFactory(connection, customizer);
         }
 
+        /**
+         * Owns the AsyncBufferedMutator of each table. It is shared by hbasePutWriter and spanPutWriter.
+         * As a bean it is closed before the hbaseAsyncConnection it depends on,
+         * so the puts left in the buffers are flushed when the application stops.
+         */
+        @Bean
+        public BatchAsyncHbasePutWriter batchAsyncHbasePutWriter(@Qualifier("hbaseAsyncBufferedMutatorFactory") AsyncBufferedMutatorFactory mutatorFactory) {
+            return new BatchAsyncHbasePutWriter(mutatorFactory);
+        }
+
         @Primary
         @Bean
-        public HbasePutWriter hbasePutWriter(@Qualifier("hbaseAsyncBufferedMutatorFactory") AsyncBufferedMutatorFactory asyncTableFactory,
+        public HbasePutWriter hbasePutWriter(@Qualifier("batchAsyncHbasePutWriter") HbasePutWriter batchWriter,
                                              @Qualifier("concurrencyDecorator") HbasePutWriterDecorator decorator) {
-            HbasePutWriter hbasePutWriter = newPutWriter(asyncTableFactory, decorator);
+            HbasePutWriter hbasePutWriter = newPutWriter(batchWriter, decorator);
             logger.info("hbasePutWriter {}", hbasePutWriter);
             return hbasePutWriter;
         }
@@ -122,9 +132,9 @@ public class HbasePutWriterConfiguration {
         }
 
         @Bean
-        public HbasePutWriter spanPutWriter(@Qualifier("hbaseAsyncBufferedMutatorFactory") AsyncBufferedMutatorFactory asyncTableFactory,
+        public HbasePutWriter spanPutWriter(@Qualifier("batchAsyncHbasePutWriter") HbasePutWriter batchWriter,
                                             @Qualifier("spanConcurrencyDecorator") HbasePutWriterDecorator decorator) {
-            HbasePutWriter hbasePutWriter = newPutWriter(asyncTableFactory, decorator);
+            HbasePutWriter hbasePutWriter = newPutWriter(batchWriter, decorator);
             logger.info("HbaseSpanPutWriter {}", hbasePutWriter);
             return hbasePutWriter;
         }
@@ -134,9 +144,8 @@ public class HbasePutWriterConfiguration {
             return new ConcurrencyDecorator(concurrency);
         }
 
-        private HbasePutWriter newPutWriter(AsyncBufferedMutatorFactory asyncTableFactory, HbasePutWriterDecorator decorator) {
-            HbasePutWriter writer = new BatchAsyncHbasePutWriter(asyncTableFactory);
-            HbasePutWriter putWriter = decorator.decorator(writer);
+        private HbasePutWriter newPutWriter(HbasePutWriter batchWriter, HbasePutWriterDecorator decorator) {
+            HbasePutWriter putWriter = decorator.decorator(batchWriter);
             return new LoggingHbasePutWriter(putWriter);
         }
     }

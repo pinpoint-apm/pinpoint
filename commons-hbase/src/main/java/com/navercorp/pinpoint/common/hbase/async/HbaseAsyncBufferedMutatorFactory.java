@@ -4,7 +4,6 @@ import org.apache.hadoop.hbase.TableName;
 import org.apache.hadoop.hbase.client.AsyncBufferedMutator;
 import org.apache.hadoop.hbase.client.AsyncBufferedMutatorBuilder;
 import org.apache.hadoop.hbase.client.AsyncConnection;
-import org.springframework.cache.annotation.Cacheable;
 
 import java.util.Objects;
 import java.util.concurrent.ExecutorService;
@@ -19,9 +18,7 @@ public class HbaseAsyncBufferedMutatorFactory implements AsyncBufferedMutatorFac
         this.customizer = Objects.requireNonNull(customizer, "customizer");
     }
 
-
     @Override
-    @Cacheable(cacheNames = "bufferedMutator-pool", keyGenerator = "tableNameAndPoolKeyGenerator", cacheManager = "hbaseAsyncBufferedMutatorManager")
     public AsyncBufferedMutator getBufferedMutator(TableName tableName, ExecutorService pool) {
         AsyncBufferedMutatorBuilder builder = connection.getBufferedMutatorBuilder(tableName, pool);
         customizer.customize(builder);
@@ -29,7 +26,6 @@ public class HbaseAsyncBufferedMutatorFactory implements AsyncBufferedMutatorFac
     }
 
     @Override
-    @Cacheable(cacheNames = "bufferedMutator", keyGenerator = "tableNameAndPoolKeyGenerator", cacheManager = "hbaseAsyncBufferedMutatorManager")
     public AsyncBufferedMutator getBufferedMutator(TableName tableName) {
         AsyncBufferedMutatorBuilder builder = connection.getBufferedMutatorBuilder(tableName);
         customizer.customize(builder);
