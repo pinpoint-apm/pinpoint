@@ -10,6 +10,8 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 import java.util.Random;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 
 
@@ -46,6 +48,51 @@ class AsyncPollerThreadTest {
         Assertions.assertNull(awaitAndGet(future4, 0));
 
         poller.close();
+    }
+
+    @Test
+    void write_queueOverflow() throws Exception {
+        CountDownLatch firstBatch = new CountDownLatch(1);
+        TableWriterFactory factory = tableName -> puts -> {
+            if (firstBatch.getCount() > 0) {
+                firstBatch.countDown();
+                // keeps the poller thread here until close() interrupts it, so that the queue fills up
+                awaitInterrupt();
+            }
+            return putAll(puts);
+        };
+
+        AsyncPollerOption option = new AsyncPollerOption();
+        option.setQueueSize(2);
+        option.setWriteBufferSize(1);
+
+        AsyncPollerThread poller = new AsyncPollerThread("test", factory, option);
+        try {
+            Put put = new Put(nextBytes(8));
+            poller.write(this.table, List.of(put));
+            Assertions.assertTrue(firstBatch.await(3, TimeUnit.SECONDS));
+            // fills the queue
+            poller.write(this.table, List.of(put));
+            poller.write(this.table, List.of(put));
+
+            List<CompletableFuture<Void>> overflow = poller.write(this.table, List.of(put, put));
+
+            Assertions.assertEquals(2, overflow.size());
+            for (CompletableFuture<Void> future : overflow) {
+                ExecutionException e = Assertions.assertThrows(ExecutionException.class, future::get);
+                Assertions.assertSame(AsyncPollerThread.OVERFLOW, e.getCause());
+            }
+        } finally {
+            poller.close();
+        }
+    }
+
+    private static void awaitInterrupt() {
+        try {
+            new CountDownLatch(1).await();
+        } catch (InterruptedException ignored) {
+            // close() was called
+        }
     }
 
     private byte[] nextBytes(int size) {
