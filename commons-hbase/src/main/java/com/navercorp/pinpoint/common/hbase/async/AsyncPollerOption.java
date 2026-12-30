@@ -36,6 +36,11 @@ public class AsyncPollerOption {
     }
 
     public void setWriteBufferPeriodicFlush(int writeBufferPeriodicFlush) {
+        // The poller counts the time in millis. With 0 or a negative value the time is over as soon as a put is polled,
+        // so every put is written alone and nothing is batched
+        if (writeBufferPeriodicFlush <= 0) {
+            throw new IllegalArgumentException("writeBufferPeriodicFlush must be at least 1ms. writeBufferPeriodicFlush:" + writeBufferPeriodicFlush);
+        }
         this.writeBufferPeriodicFlush = writeBufferPeriodicFlush;
     }
 
