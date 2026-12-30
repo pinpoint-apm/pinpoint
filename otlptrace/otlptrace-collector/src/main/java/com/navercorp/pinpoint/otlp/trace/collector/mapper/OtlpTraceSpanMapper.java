@@ -38,6 +38,7 @@ import com.navercorp.pinpoint.otlp.trace.collector.util.AttributeUtils;
 import io.opentelemetry.proto.common.v1.InstrumentationScope;
 import io.opentelemetry.proto.trace.v1.Span;
 import io.opentelemetry.proto.trace.v1.Status;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -89,20 +90,7 @@ public class OtlpTraceSpanMapper {
     SpanBo map(IdAndName idAndName, Span span, InstrumentationScope scope, long agentStartTimeMillis) {
         final long startTimeNanos = span.getStartTimeUnixNano();
 
-        final SpanOwner owner = new SpanOwner();
-        owner.setAgentId(idAndName.agentId());
-        if (idAndName.agentName() != null) {
-            owner.setAgentName(idAndName.agentName());
-        }
-        owner.setApplicationName(idAndName.applicationName());
-        owner.setServiceName(idAndName.serviceName());
-        owner.setServiceUid(idAndName.serviceUid());
-        // process.creation.time (resource) when provided — the actual process session start,
-        // matching the native agent's RuntimeMXBean.getStartTime(). Otherwise the span start
-        // time remains the per-span approximation for exporters that don't report it.
-        owner.setAgentStartTime(agentStartTimeMillis != OtlpAgentStartTimeResolver.UNSET
-                ? agentStartTimeMillis
-                : TimeUnit.NANOSECONDS.toMillis(startTimeNanos));
+        final SpanOwner owner = newSpanOwner(idAndName, agentStartTimeMillis, startTimeNanos);
 
         SpanBo spanBo = new SpanBo(TraceSourceType.OPENTELEMETRY, owner);
         // Application-level type is always the generic OTel server type. The span-level
@@ -240,6 +228,25 @@ public class OtlpTraceSpanMapper {
         }
 
         return spanBo;
+    }
+
+    private @NonNull SpanOwner newSpanOwner(IdAndName idAndName, long agentStartTimeMillis, long startTimeNanos) {
+        final SpanOwner owner = new SpanOwner();
+        owner.setAgentId(idAndName.agentId());
+        if (idAndName.agentName() != null) {
+            owner.setAgentName(idAndName.agentName());
+        }
+        owner.setApplicationName(idAndName.applicationName());
+        owner.setServiceName(idAndName.serviceName());
+        owner.setServiceUid(idAndName.serviceUid());
+        // process.creation.time (resource) when provided — the actual process session start,
+        // matching the native agent's RuntimeMXBean.getStartTime(). Otherwise the span start
+        // time remains the per-span approximation for exporters that don't report it.
+        long agentStartTime = agentStartTimeMillis != OtlpAgentStartTimeResolver.UNSET
+                ? agentStartTimeMillis
+                : TimeUnit.NANOSECONDS.toMillis(startTimeNanos);
+        owner.setAgentStartTime(agentStartTime);
+        return owner;
     }
 
     /**
