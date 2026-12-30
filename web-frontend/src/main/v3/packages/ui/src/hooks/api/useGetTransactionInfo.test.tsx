@@ -65,10 +65,25 @@ describe('useGetTransactionInfo', () => {
     );
   });
 
-  test('does not fetch without agentId when there are no link ids', async () => {
-    const { result } = renderHook(() => useGetTransactionInfo({ spanId: '123', traceId: 't1' }), {
-      wrapper: createSuspenseWrapper(),
-    });
+  test('fetches without agentId when searching by transaction id', async () => {
+    mockFetchResponse({ callStackIndex: {}, callStack: [] });
+
+    const { result } = renderHook(
+      () => useGetTransactionInfo({ spanId: '-1', traceId: 't1', focusTimestamp: 0 }),
+      { wrapper: createSuspenseWrapper() },
+    );
+
+    await waitFor(() => expect(result.current?.data).not.toBeNull());
+    expect(getFetchedUrl()).toBe(
+      `${END_POINTS.TRANSACTION_INFO}?spanId=-1&traceId=t1&focusTimestamp=0`,
+    );
+  });
+
+  test('does not fetch without traceId', async () => {
+    const { result } = renderHook(
+      () => useGetTransactionInfo({ agentId: 'agent-1', spanId: '123' }),
+      { wrapper: createSuspenseWrapper() },
+    );
 
     await expectNoFetch(result);
   });

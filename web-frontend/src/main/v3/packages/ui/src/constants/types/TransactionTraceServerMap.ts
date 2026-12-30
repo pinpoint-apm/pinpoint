@@ -2,7 +2,7 @@ import { GetServerMap } from './GetServerMap';
 
 export namespace TransactionTraceServerMap {
   export interface Parameters {
-    agentId: string;
+    agentId?: string;
     spanId: string;
     traceId: string;
     focusTimestamp: number;

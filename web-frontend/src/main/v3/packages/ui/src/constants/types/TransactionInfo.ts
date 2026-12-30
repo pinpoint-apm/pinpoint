@@ -1,7 +1,7 @@
 /* eslint-disable  @typescript-eslint/no-explicit-any */
 export namespace TransactionInfoType {
   export interface Parameters {
-    agentId: string;
+    agentId?: string;
     spanId: string;
     traceId: string;
     focusTimestamp: number;

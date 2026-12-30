@@ -248,13 +248,14 @@ public class TransactionInfoServiceImpl implements TransactionInfoService {
     private Align findViewPoint(List<Align> alignList, Predicate<SpanBo> viewPointFilter) {
         Align firstSpan = null;
         for (Align align : alignList) {
-            if (align.isSpan()) {
+            // do not use unknown, corrupted span as view point.
+            // It is a placeholder without an agent, and it matches a filter without conditions (e.g. search by transaction id).
+            if (align.isSpan() && !align.isMeta()) {
                 final SpanBo spanBo = align.getSpanBo();
                 if (isViewPoint(spanBo, viewPointFilter)) {
                     return align;
                 }
-                // do not use unknown, corrupted span as firstSpan
-                if (firstSpan == null && !align.isMeta()) {
+                if (firstSpan == null) {
                     firstSpan = align;
                 }
             }
