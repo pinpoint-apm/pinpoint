@@ -38,6 +38,19 @@
 
     </properties>
 
+    <dependencyManagement>
+        <dependencies>
+            <!-- Jackson 2 version shared by the testwebs, instead of the one Vert.x manages -->
+            <dependency>
+                <groupId>com.fasterxml.jackson</groupId>
+                <artifactId>jackson-bom</artifactId>
+                <version>${testweb.jackson2.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
     <dependencies>
         <dependency>
             <groupId>io.vertx</groupId>

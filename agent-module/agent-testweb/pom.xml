@@ -89,6 +89,9 @@
         <testweb.kotlin1.version>1.9.25</testweb.kotlin1.version>
         <testweb.kotlin2.version>2.3.21</testweb.kotlin2.version>
         <testweb.kotlinx-coroutines.version>1.7.3</testweb.kotlinx-coroutines.version>
+
+        <!-- Jackson 2 version shared by the Spring Boot 2 and 3 testwebs, instead of the one each Spring Boot BOM manages -->
+        <testweb.jackson2.version>2.21.9</testweb.jackson2.version>
     </properties>
 
     <dependencyManagement>
