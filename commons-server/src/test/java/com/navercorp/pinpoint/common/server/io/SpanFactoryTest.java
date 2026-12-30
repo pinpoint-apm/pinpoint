@@ -123,7 +123,7 @@ public class SpanFactoryTest {
     public void testTransactionId_skip_agentId() {
         PSpan.Builder tSpan = PSpan.newBuilder();
         PTransactionId pTransactionId = PTransactionId.newBuilder()
-                .setAgentStartTime(1)
+                .setAgentStartTime(1700000000000L)
                 .setSequence(2)
                 .build();
         tSpan.setTransactionId(pTransactionId);
@@ -134,7 +134,7 @@ public class SpanFactoryTest {
 
         PinpointServerTraceId pinpointServerTraceId = (PinpointServerTraceId) transactionId;
         Assertions.assertEquals("agentId", pinpointServerTraceId.getAgentId());
-        Assertions.assertEquals(1, pinpointServerTraceId.getAgentStartTime());
+        Assertions.assertEquals(1700000000000L, pinpointServerTraceId.getAgentStartTime());
         Assertions.assertEquals(2, pinpointServerTraceId.getTransactionSequence());
     }
 
@@ -142,7 +142,7 @@ public class SpanFactoryTest {
     public void testTransactionId_include_agentId() {
         PTransactionId pTransaction = PTransactionId.newBuilder()
                 .setAgentId("transactionAgentId")
-                .setAgentStartTime(1)
+                .setAgentStartTime(1700000000000L)
                 .setSequence(2)
                 .build();
         PSpan tSpan = PSpan.newBuilder()
@@ -155,7 +155,7 @@ public class SpanFactoryTest {
 
         PinpointServerTraceId pinpointServerTraceId = (PinpointServerTraceId) transactionId;
         Assertions.assertEquals("transactionAgentId", pinpointServerTraceId.getAgentId());
-        Assertions.assertEquals(1, pinpointServerTraceId.getAgentStartTime());
+        Assertions.assertEquals(1700000000000L, pinpointServerTraceId.getAgentStartTime());
         Assertions.assertEquals(2, pinpointServerTraceId.getTransactionSequence());
     }
 

@@ -47,6 +47,23 @@ export const getTransactionTableUniqueKey = (transaction: {
   }`;
 };
 
+// Pinpoint V2 transaction id: <16 bytes in base64url, 22 characters>^2^<sequence>
+const TRANSACTION_ID_V2 = /^([\w-]{22})\^2\^\d+$/;
+
+/**
+ * Text of a transaction id to show to the user. A Pinpoint V2 id is shown as 32 hex characters, the same as an
+ * OpenTelemetry trace id. Keep the original id for requests and links.
+ */
+export const formatTransactionId = (transactionId?: string) => {
+  const encoded = transactionId?.match(TRANSACTION_ID_V2)?.[1];
+  if (!encoded) {
+    return transactionId;
+  }
+  return Array.from(atob(encoded.replace(/-/g, '+').replace(/_/g, '/')), (char) =>
+    char.charCodeAt(0).toString(16).padStart(2, '0'),
+  ).join('');
+};
+
 export const getTransactionDetailPathByTransactionId = (transactionId: string) => {
   const trimmedId = transactionId.trim();
   const [agentId] = trimmedId.split('^');

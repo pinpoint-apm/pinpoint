@@ -28,7 +28,8 @@ public class PercentRateSampler<T> implements Sampler<T> {
 
     @Override
     public boolean isSampling(T target) {
-        long dividend = function.sample(target) % MAX;
+        // the value can be negative, a 16 byte transaction id is hashed
+        long dividend = Math.floorMod(function.sample(target), MAX);
         return (dividend < samplingRate);
     }
 }

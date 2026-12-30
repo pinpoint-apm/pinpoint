@@ -21,6 +21,7 @@ import com.navercorp.pinpoint.common.hbase.wd.RowKeyDistributor;
 import com.navercorp.pinpoint.common.server.bo.serializer.RowKeyEncoder;
 import com.navercorp.pinpoint.common.server.trace.OtelServerTraceId;
 import com.navercorp.pinpoint.common.server.trace.PinpointServerTraceId;
+import com.navercorp.pinpoint.common.server.trace.PinpointServerTraceIdV2;
 import com.navercorp.pinpoint.common.server.trace.ServerTraceId;
 
 import java.util.Objects;
@@ -61,6 +62,11 @@ public class TraceRowKeyEncoderV2 implements RowKeyEncoder<ServerTraceId> {
             return otelByteHasher.writeSaltKey(rowKey);
         }
 
+        if (serverTraceId instanceof PinpointServerTraceIdV2 pinpointServerTraceIdV2) {
+            // same row as the OpenTelemetry span of the same trace id
+            byte[] rowKey = OtelTraceRowKeyCodec.encode(pinpointServerTraceIdV2.getId());
+            return otelByteHasher.writeSaltKey(rowKey);
+        }
         throw new IllegalStateException("Unsupported ServerTraceId:" + serverTraceId);
     }
 }

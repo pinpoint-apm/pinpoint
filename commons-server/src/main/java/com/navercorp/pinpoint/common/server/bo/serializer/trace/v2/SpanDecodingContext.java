@@ -17,6 +17,9 @@
 package com.navercorp.pinpoint.common.server.bo.serializer.trace.v2;
 
 import com.navercorp.pinpoint.common.buffer.StringAllocator;
+import com.navercorp.pinpoint.common.server.bo.TraceSourceType;
+import com.navercorp.pinpoint.common.server.trace.OtelServerTraceId;
+import com.navercorp.pinpoint.common.server.trace.PinpointServerTraceIdV2;
 import com.navercorp.pinpoint.common.server.trace.ServerTraceId;
 import com.navercorp.pinpoint.common.server.uid.ServiceNameFactory;
 import com.navercorp.pinpoint.common.server.uid.ServiceNameSupplier;
@@ -34,6 +37,8 @@ import java.util.Objects;
 public class SpanDecodingContext {
 
     private final ServerTraceId transactionId;
+    // Row-scoped state, see getTransactionId(TraceSourceType)
+    private ServerTraceId pinpointTransactionId;
 
     //    private AnnotationBo prevAnnotationBo;
     private long collectorAcceptedTime;
@@ -89,7 +94,19 @@ public class SpanDecodingContext {
         return collectorAcceptedTime;
     }
 
-    public ServerTraceId getTransactionId() {
+    /**
+     * A 16 byte row key is shared by OpenTelemetry and Pinpoint V2, and the row key decoder returns
+     * an {@link OtelServerTraceId} for it. The source of each span decides the type.
+     */
+    public ServerTraceId getTransactionId(TraceSourceType traceSourceType) {
+        if (traceSourceType == TraceSourceType.PINPOINT && transactionId instanceof OtelServerTraceId) {
+            ServerTraceId pinpointTransactionId = this.pinpointTransactionId;
+            if (pinpointTransactionId == null) {
+                pinpointTransactionId = new PinpointServerTraceIdV2(transactionId.getId());
+                this.pinpointTransactionId = pinpointTransactionId;
+            }
+            return pinpointTransactionId;
+        }
         return transactionId;
     }
 

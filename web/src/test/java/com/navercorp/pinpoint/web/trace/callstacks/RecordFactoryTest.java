@@ -358,6 +358,7 @@ public class RecordFactoryTest {
         TransactionInfoService dut = new TransactionInfoServiceImpl(mockedAnnotationKeyMatcherService, Optional.empty(), mockedProvider, mockServiceTypeRegistryService);
 
         RecordSet actuals = dut.createRecordSet(callTreeIterator, spanMatchFilter);
+        assertThat(actuals.getTransactionId()).isEqualTo(spanBo.getTransactionId());
         assertThat(actuals.getStartTime()).isEqualTo(1670305848569L);
         assertThat(actuals.getEndTime()).isEqualTo(1670305848583L);
         List<com.navercorp.pinpoint.web.trace.callstacks.Record> recordActuals = actuals.getRecordList();

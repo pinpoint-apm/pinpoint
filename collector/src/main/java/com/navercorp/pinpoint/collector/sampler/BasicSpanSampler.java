@@ -5,6 +5,7 @@ import com.google.common.hash.Hashing;
 import com.navercorp.pinpoint.common.server.bo.BasicSpan;
 import com.navercorp.pinpoint.common.server.trace.OtelServerTraceId;
 import com.navercorp.pinpoint.common.server.trace.PinpointServerTraceId;
+import com.navercorp.pinpoint.common.server.trace.PinpointServerTraceIdV2;
 import com.navercorp.pinpoint.common.server.trace.ServerTraceId;
 
 public class BasicSpanSampler implements SamplingFunction<BasicSpan> {
@@ -22,6 +23,11 @@ public class BasicSpanSampler implements SamplingFunction<BasicSpan> {
             return hashFunction.hashBytes(id).asLong();
         }
 
+        if (serverTraceId instanceof PinpointServerTraceIdV2 pinpointServerTraceIdV2) {
+            // must be the same as OtelServerTraceId, both can be in one trace
+            byte[] id = pinpointServerTraceIdV2.getId();
+            return hashFunction.hashBytes(id).asLong();
+        }
         throw new IllegalArgumentException("Unsupported ServerTraceId:" + serverTraceId);
     }
 }

@@ -1,7 +1,7 @@
 import { ActiveThreadLightDump } from '@pinpoint-fe/ui/src/constants';
 import { ColumnDef } from '@tanstack/react-table';
 import { formatInTimeZone } from 'date-fns-tz';
-import { getTimezone } from '@pinpoint-fe/ui/src/utils';
+import { formatTransactionId, getTimezone } from '@pinpoint-fe/ui/src/utils';
 
 export const transactionListTableColumns =
   (): ColumnDef<ActiveThreadLightDump.ThreadDumpData>[] => [
@@ -101,7 +101,7 @@ export const transactionListTableColumns =
       header: 'Transaction ID',
       size: 100,
       cell: (props) => {
-        return props.getValue();
+        return formatTransactionId(props.getValue() as string);
       },
     },
   ];

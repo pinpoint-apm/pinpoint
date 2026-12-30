@@ -18,6 +18,7 @@ package com.navercorp.pinpoint.web.view;
 
 import com.navercorp.pinpoint.common.server.trace.OtelServerTraceId;
 import com.navercorp.pinpoint.common.server.trace.PinpointServerTraceId;
+import com.navercorp.pinpoint.common.server.trace.PinpointServerTraceIdV2;
 import com.navercorp.pinpoint.common.server.trace.ServerTraceId;
 import com.navercorp.pinpoint.common.server.util.json.Jackson;
 import com.navercorp.pinpoint.web.scatter.ScatterDataBuilder;
@@ -50,6 +51,18 @@ public class ScatterDataSerializerTest {
         assertThat(scatter.get("metadata")).hasSize(2);
         assertThat(scatter.get("dotList")).allMatch(dot -> dot.get(3).isNumber());
         assertThat(readTransactionIds(scatter)).containsExactlyInAnyOrder(id1, id2, id3);
+    }
+
+    @Test
+    public void serialize_v2() {
+        ServerTraceId id1 = new PinpointServerTraceIdV2(newTraceId(1));
+        ServerTraceId id2 = new PinpointServerTraceIdV2(newTraceId(2));
+
+        JsonNode scatter = serialize(id1, id2);
+
+        assertThat(scatter.get("metadata")).hasSize(1);
+        assertThat(scatter.get("dotList")).allMatch(dot -> dot.get(3).isString());
+        assertThat(readTransactionIds(scatter)).containsExactlyInAnyOrder(id1, id2);
     }
 
     @Test

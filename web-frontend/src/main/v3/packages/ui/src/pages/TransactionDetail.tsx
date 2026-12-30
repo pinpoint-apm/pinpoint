@@ -8,6 +8,7 @@ import { useIsForbiddenPath, useTransactionSearchParameters } from '@pinpoint-fe
 import { Forbidden403 } from './Forbidden403';
 import { transactionInfoDatasAtom } from '@pinpoint-fe/ui/src/atoms';
 import { APP_SETTING_KEYS } from '@pinpoint-fe/ui/src/constants';
+import { formatTransactionId } from '@pinpoint-fe/ui/src/utils';
 import { TransactionCharts } from '../components/Transaction/charts/TransactionCharts';
 
 export interface TransactionDetailPageProps {
@@ -37,7 +38,7 @@ export const TransactionDetailPage = ({ transactionInfoProps }: TransactionDetai
             <div className="truncate">{transactionInfoData.uri}</div>
             <FaChevronRight className="fill-slate-400 mx-1.5 flex-none" />
             <div className="truncate text-muted-foreground">
-              {transactionInfoData.transactionId}
+              {formatTransactionId(transactionInfoData.transactionId)}
             </div>
           </div>
         )}

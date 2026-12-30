@@ -87,6 +87,9 @@ public class TransactionInfoServiceImpl implements TransactionInfoService {
         Align viewPointAlign = findViewPoint(alignList, viewPointFilter);
         // FIXME patched temporarily for cases where focusTimeSpanBo is not found. Need a more complete solution.
         if (viewPointAlign != null) {
+            if (!viewPointAlign.isMeta()) {
+                recordSet.setTransactionId(viewPointAlign.getSpanBo().getTransactionId());
+            }
             recordSet.setAgentId(viewPointAlign.getAgentId());
             recordSet.setAgentName(viewPointAlign.getAgentName());
             recordSet.setApplicationName(viewPointAlign.getApplicationName());

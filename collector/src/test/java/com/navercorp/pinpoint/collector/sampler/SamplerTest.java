@@ -71,6 +71,20 @@ public class SamplerTest {
     }
 
     @Test
+    public void percentageSamplerNegativeValueTest() {
+        Sampler<Long> sampler = new PercentRateSampler<>("10", identityFunction);
+
+        long sampled = 0;
+        for (long i = -PercentRateSampler.MAX; i < PercentRateSampler.MAX; i++) {
+            if (sampler.isSampling(i)) {
+                sampled++;
+            }
+        }
+        // 10% of 20000
+        assertThat(sampled).isEqualTo(2000);
+    }
+
+    @Test
     public void percentageSamplerConstructorCheckTest() {
         assertThatIllegalArgumentException().isThrownBy(() -> new PercentRateSampler<>("-1", identityFunction));
         assertThatIllegalArgumentException().isThrownBy(() -> new PercentRateSampler<>("101", identityFunction));

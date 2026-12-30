@@ -18,7 +18,6 @@ package com.navercorp.pinpoint.collector.handler.grpc;
 import com.navercorp.pinpoint.collector.handler.RequestResponseHandler;
 import com.navercorp.pinpoint.collector.service.ExceptionMetaDataService;
 import com.navercorp.pinpoint.common.server.bo.exception.ExceptionMetaDataBo;
-import com.navercorp.pinpoint.common.server.trace.PinpointServerTraceId;
 import com.navercorp.pinpoint.common.server.trace.ServerTraceId;
 import com.navercorp.pinpoint.common.server.bo.exception.ExceptionWrapperBo;
 import com.navercorp.pinpoint.common.server.bo.exception.StackTraceElementWrapperBo;
@@ -149,11 +148,6 @@ public class GrpcExceptionMetaDataHandler implements RequestResponseHandler<PExc
     }
 
     private ServerTraceId newTransactionId(PTransactionId pTransactionId, String spanAgentId) {
-        final String transactionAgentId = pTransactionId.getAgentId();
-        if (StringUtils.hasLength(transactionAgentId)) {
-            return new PinpointServerTraceId(transactionAgentId, pTransactionId.getAgentStartTime(), pTransactionId.getSequence());
-        } else {
-            return new PinpointServerTraceId(spanAgentId, pTransactionId.getAgentStartTime(), pTransactionId.getSequence());
-        }
+        return ServerTraceId.ofTransactionId(pTransactionId.getAgentId(), pTransactionId.getAgentStartTime(), pTransactionId.getSequence(), spanAgentId);
     }
 }
