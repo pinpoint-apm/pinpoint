@@ -106,6 +106,10 @@ public final class TransactionIdUtils {
             transactionSequenceIndex = transactionId.length();
         }
         final long transactionSequence = parseLong(transactionId, agentStartTimeIndex + 1, transactionSequenceIndex);
+        if (TransactionIdV2.isReservedVersion(agentStartTime)) {
+            // The agentStartTime field decides the version. A malformed id is rejected.
+            return TransactionIdV2.of(agentId, agentStartTime);
+        }
         return TransactionId.of(agentId, agentStartTime, transactionSequence);
     }
 

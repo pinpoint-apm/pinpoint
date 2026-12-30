@@ -63,6 +63,9 @@ public class DefaultContextConfig implements ContextConfig {
     @Value("${profiler.proxy.http.header.enable}")
     private boolean proxyHttpHeaderEnable = true;
 
+    @Value("${profiler.traceid.version}")
+    private int traceIdVersion = 1;
+
     public DefaultContextConfig() {
     }
 
@@ -132,6 +135,11 @@ public class DefaultContextConfig implements ContextConfig {
     }
 
     @Override
+    public int getTraceIdVersion() {
+        return traceIdVersion;
+    }
+
+    @Override
     public String toString() {
         return "DefaultContextConfig{" +
                 "traceAgentActiveThread=" + traceAgentActiveThread +
@@ -148,6 +156,7 @@ public class DefaultContextConfig implements ContextConfig {
                 ", DEFAULT_AGENT_INFO_SEND_RETRY_INTERVAL=" + DEFAULT_AGENT_INFO_SEND_RETRY_INTERVAL +
                 ", agentInfoSendRetryInterval=" + agentInfoSendRetryInterval +
                 ", proxyHttpHeaderEnable=" + proxyHttpHeaderEnable +
+                ", traceIdVersion=" + traceIdVersion +
                 '}';
     }
 }

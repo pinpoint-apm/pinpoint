@@ -30,17 +30,17 @@ public class TransactionIdUtilsTest {
 
     @Test
     public void testParseTransactionId() {
-        TransactionId transactionId = TransactionIdUtils.parseTransactionId(AGENT_ID + TransactionIdUtils.TRANSACTION_ID_DELIMITER + "1" + TransactionIdUtils.TRANSACTION_ID_DELIMITER + "2");
+        TransactionId transactionId = TransactionIdUtils.parseTransactionId(AGENT_ID + TransactionIdUtils.TRANSACTION_ID_DELIMITER + "1700000000000" + TransactionIdUtils.TRANSACTION_ID_DELIMITER + "2");
         Assertions.assertEquals("test", transactionId.getAgentId());
-        Assertions.assertEquals(1L, transactionId.getAgentStartTime());
+        Assertions.assertEquals(1700000000000L, transactionId.getAgentStartTime());
         Assertions.assertEquals(2L, transactionId.getTransactionSequence());
     }
 
     @Test
     public void testParseTransactionId2() {
-        TransactionId transactionId = TransactionIdUtils.parseTransactionId(AGENT_ID + TransactionIdUtils.TRANSACTION_ID_DELIMITER + "1" + TransactionIdUtils.TRANSACTION_ID_DELIMITER + "2" + TransactionIdUtils.TRANSACTION_ID_DELIMITER);
+        TransactionId transactionId = TransactionIdUtils.parseTransactionId(AGENT_ID + TransactionIdUtils.TRANSACTION_ID_DELIMITER + "1700000000000" + TransactionIdUtils.TRANSACTION_ID_DELIMITER + "2" + TransactionIdUtils.TRANSACTION_ID_DELIMITER);
         Assertions.assertEquals(AGENT_ID, transactionId.getAgentId());
-        Assertions.assertEquals(1L, transactionId.getAgentStartTime());
+        Assertions.assertEquals(1700000000000L, transactionId.getAgentStartTime());
         Assertions.assertEquals(2L, transactionId.getTransactionSequence());
     }
 
@@ -49,11 +49,11 @@ public class TransactionIdUtilsTest {
     public void testParseTransactionId_RpcHeaderDuplicateAdd_BugReproduce() {
         Assertions.assertThrows(Exception.class, () -> {
             // #27 http://yobi.navercorp.com/pinpoint/pinpoint/issue/27
-            String id1 = AGENT_ID + TransactionIdUtils.TRANSACTION_ID_DELIMITER + "1" + TransactionIdUtils.TRANSACTION_ID_DELIMITER + "2";
-            String id2 = AGENT_ID + TransactionIdUtils.TRANSACTION_ID_DELIMITER + "1" + TransactionIdUtils.TRANSACTION_ID_DELIMITER + "3";
+            String id1 = AGENT_ID + TransactionIdUtils.TRANSACTION_ID_DELIMITER + "1700000000000" + TransactionIdUtils.TRANSACTION_ID_DELIMITER + "2";
+            String id2 = AGENT_ID + TransactionIdUtils.TRANSACTION_ID_DELIMITER + "1700000000000" + TransactionIdUtils.TRANSACTION_ID_DELIMITER + "3";
             TransactionId transactionId = TransactionIdUtils.parseTransactionId(id1 + ", " + id2);
             Assertions.assertEquals("test", transactionId.getAgentId());
-            Assertions.assertEquals(1L, transactionId.getAgentStartTime());
+            Assertions.assertEquals(1700000000000L, transactionId.getAgentStartTime());
             Assertions.assertEquals(2L, transactionId.getTransactionSequence());
         });
     }
@@ -61,14 +61,14 @@ public class TransactionIdUtilsTest {
     @Test
     public void validateAgentId() {
         Assertions.assertThrows(IllegalArgumentException.class, () -> {
-            TransactionIdUtils.parseTransactionId("ag$$ent^1^2");
+            TransactionIdUtils.parseTransactionId("ag$$ent^1700000000000^2");
         });
     }
 
     @Test
     public void longAgentId() {
         String agentId = StringUtils.repeat('a', PinpointConstants.AGENT_ID_MAX_LEN);
-        TransactionId transactionId = TransactionIdUtils.parseTransactionId(agentId + "^1^2");
+        TransactionId transactionId = TransactionIdUtils.parseTransactionId(agentId + "^1700000000000^2");
         Assertions.assertEquals(agentId, transactionId.getAgentId());
     }
 }
