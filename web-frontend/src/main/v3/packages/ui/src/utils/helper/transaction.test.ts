@@ -224,5 +224,19 @@ describe('Test transaction helper utils', () => {
       expect(decoded.agentId).toBe('agent-123');
       expect(decoded.traceId).toBe('agent-123');
     });
+
+    test('Handle 32 hex characters without agentId', () => {
+      const transactionId = ' da20c11e62a64f66bfcba1245cb84159 ';
+      const result = getTransactionDetailPathByTransactionId(transactionId);
+
+      const queryString = result.split('?')[1];
+      const decoded = JSON.parse(decodeURI(queryString.split('=')[1]));
+
+      expect(decoded).toEqual({
+        spanId: '-1',
+        traceId: 'da20c11e62a64f66bfcba1245cb84159',
+        focusTimestamp: 0,
+      });
+    });
   });
 });

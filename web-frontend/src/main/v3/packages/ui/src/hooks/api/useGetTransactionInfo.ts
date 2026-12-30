@@ -8,13 +8,7 @@ const hasLinkParams = (queryParams: Partial<TransactionInfo.Parameters>) =>
   !!queryParams.linkTraceId && !!queryParams.linkSpanId;
 
 const getQueryString = (queryParams: Partial<TransactionInfo.Parameters>) => {
-  if (hasLinkParams(queryParams)) {
-    if (queryParams.spanId && queryParams.traceId) {
-      return '?' + convertParamsToQueryString(queryParams);
-    }
-    return '';
-  }
-  if (queryParams?.agentId && queryParams?.spanId && queryParams?.traceId) {
+  if (queryParams.spanId && queryParams.traceId) {
     return '?' + convertParamsToQueryString(queryParams);
   }
   return '';

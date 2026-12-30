@@ -64,9 +64,13 @@ export const formatTransactionId = (transactionId?: string) => {
   ).join('');
 };
 
+// 32 hex characters: a Pinpoint V2 id as shown on the screen, or an OpenTelemetry trace id
+const HEX_TRACE_ID = /^[0-9a-fA-F]{32}$/;
+
 export const getTransactionDetailPathByTransactionId = (transactionId: string) => {
   const trimmedId = transactionId.trim();
-  const [agentId] = trimmedId.split('^');
+  // A hex id has no agentId. The server picks the span to show.
+  const agentId = HEX_TRACE_ID.test(trimmedId) ? undefined : trimmedId.split('^')[0];
 
   return `${getTransactionDetailPath()}?${getTransactionDetailQueryString({
     agentId,

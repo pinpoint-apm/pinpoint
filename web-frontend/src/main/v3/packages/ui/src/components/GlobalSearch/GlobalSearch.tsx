@@ -26,7 +26,8 @@ export interface GlobalSearchProps {
 }
 
 export const GlobalSearch = ({ services }: GlobalSearchProps) => {
-  const transactionIdRegExp = new RegExp(/^[a-zA-Z0-9-_.]+\^\d+\^\d+$/);
+  // agentId^agentStartTime^sequence, or 32 hex characters (a Pinpoint V2 id as shown, or an OpenTelemetry id)
+  const transactionIdRegExp = new RegExp(/^(?:[a-zA-Z0-9-_.]+\^\d+\^\d+|[0-9a-fA-F]{32})$/);
   const navigate = useNavigate();
   const portalTargetElement = document.getElementById('__pinpoint_global_search__');
   const [open, setOpen] = useAtom(globalSearchDisplayAtom);

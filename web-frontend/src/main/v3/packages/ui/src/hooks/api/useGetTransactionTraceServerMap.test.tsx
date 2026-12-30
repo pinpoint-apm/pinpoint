@@ -32,6 +32,18 @@ describe('useGetTransactionTraceServerMap', () => {
     );
   });
 
+  test('fetches without agentId', async () => {
+    const { result } = renderHook(
+      () => useGetTransactionTraceServerMap({ spanId: '-1', traceId: 't1', focusTimestamp: 0 }),
+      { wrapper: createSuspenseWrapper() },
+    );
+
+    await waitFor(() => expect(result.current?.data).toEqual({ applicationMapData: {} }));
+    expect(getFetchedUrl()).toBe(
+      `${END_POINTS.TRANSACTION_TRACE_SERVER_MAP}?spanId=-1&traceId=t1&focusTimestamp=0`,
+    );
+  });
+
   test('uses the link endpoint when link ids are given', async () => {
     const { result } = renderHook(
       () =>
