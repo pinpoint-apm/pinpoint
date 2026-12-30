@@ -55,4 +55,15 @@ class AsyncPollerOptionTest {
 
         Assertions.assertEquals(4, option.getParallelism());
     }
+
+    @Test
+    void setWriteBufferPeriodicFlush_rejectsNonPositive() {
+        AsyncPollerOption option = new AsyncPollerOption();
+
+        Assertions.assertThrows(IllegalArgumentException.class, () -> option.setWriteBufferPeriodicFlush(0));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> option.setWriteBufferPeriodicFlush(-1));
+
+        option.setWriteBufferPeriodicFlush(1);
+        Assertions.assertEquals(1, option.getWriteBufferPeriodicFlush());
+    }
 }
