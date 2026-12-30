@@ -67,11 +67,7 @@ public class AsyncPollerThread implements Closeable {
         }
         tLogger.info("write queue overflow");
         // the request was not queued: its futures are failed and returned, instead of creating failed ones
-        List<CompletableFuture<Void>> futures = writeRequest.getFutures();
-        for (CompletableFuture<Void> future : futures) {
-            future.completeExceptionally(OVERFLOW);
-        }
-        return futures;
+        return writeRequest.completeExceptionally(OVERFLOW);
     }
 
 
@@ -228,6 +224,17 @@ public class AsyncPollerThread implements Closeable {
         }
 
         List<CompletableFuture<Void>> getFutures() {
+            return futures;
+        }
+
+        /**
+         * Completes every future of the request exceptionally.
+         * @return the failed futures
+         */
+        List<CompletableFuture<Void>> completeExceptionally(Throwable cause) {
+            for (CompletableFuture<Void> future : futures) {
+                future.completeExceptionally(cause);
+            }
             return futures;
         }
 
