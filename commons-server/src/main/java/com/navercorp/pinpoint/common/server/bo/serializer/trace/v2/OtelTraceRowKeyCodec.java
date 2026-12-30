@@ -46,7 +46,14 @@ public final class OtelTraceRowKeyCodec {
     }
 
     public static byte[] encode(OtelServerTraceId traceId) {
-        byte[] traceIdBytes = traceId.getId();
+        return encode(traceId.getId());
+    }
+
+    /**
+     * A {@link com.navercorp.pinpoint.common.server.trace.PinpointServerTraceIdV2} shares this row key,
+     * so that the spans of one 16 byte trace id are stored in one row.
+     */
+    public static byte[] encode(byte[] traceIdBytes) {
         byte[] rowKey = new byte[SALT_KEY_SIZE + TRACE_ID_LEN];
         System.arraycopy(traceIdBytes, 0, rowKey, SALT_KEY_SIZE, TRACE_ID_LEN);
         return rowKey;

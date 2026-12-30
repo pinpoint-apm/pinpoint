@@ -23,7 +23,9 @@ import com.navercorp.pinpoint.common.server.bo.SpanBo;
 import com.navercorp.pinpoint.common.server.bo.SpanChunkBo;
 import com.navercorp.pinpoint.common.server.bo.SpanOwner;
 import com.navercorp.pinpoint.common.server.bo.TraceSourceType;
+import com.navercorp.pinpoint.common.server.trace.OtelServerTraceId;
 import com.navercorp.pinpoint.common.server.trace.PinpointServerTraceId;
+import com.navercorp.pinpoint.common.server.trace.PinpointServerTraceIdV2;
 import com.navercorp.pinpoint.common.server.trace.ServerTraceId;
 import com.navercorp.pinpoint.common.server.uid.LazyServiceNameFactory;
 import com.navercorp.pinpoint.common.server.uid.ServiceNameResolver;
@@ -81,6 +83,19 @@ class SpanDecoderV0Test {
 
         assertThat(decoded).isInstanceOf(SpanChunkBo.class);
         assertThat(decoded.getTraceSourceType()).isEqualTo(TraceSourceType.OPENTELEMETRY);
+    }
+
+    @Test
+    void decode_16bytesRow_sourceDecidesTransactionIdType() {
+        // OpenTelemetry and Pinpoint V2 share the row, the row key decoder returns an OtelServerTraceId for both
+        byte[] traceId = new byte[]{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16};
+        ServerTraceId rowKey = new OtelServerTraceId(traceId);
+        ServerTraceId v2 = new PinpointServerTraceIdV2(traceId);
+
+        assertThat(roundTripSpan(newMinimalSpan(TraceSourceType.PINPOINT), rowKey).getTransactionId()).isEqualTo(v2);
+        assertThat(roundTripSpanChunk(newMinimalSpanChunk(TraceSourceType.PINPOINT), rowKey).getTransactionId()).isEqualTo(v2);
+        assertThat(roundTripSpan(newMinimalSpan(TraceSourceType.OPENTELEMETRY), rowKey).getTransactionId()).isEqualTo(rowKey);
+        assertThat(roundTripSpanChunk(newMinimalSpanChunk(TraceSourceType.OPENTELEMETRY), rowKey).getTransactionId()).isEqualTo(rowKey);
     }
 
     @Test
@@ -257,7 +272,15 @@ class SpanDecoderV0Test {
     }
 
     private BasicSpan roundTripSpan(SpanEncoderV0 encoder, SpanBo input) {
-        SpanDecodingContext decCtx = new SpanDecodingContext(newTransactionId());
+        return roundTripSpan(encoder, input, newTransactionId());
+    }
+
+    private BasicSpan roundTripSpan(SpanBo input, ServerTraceId rowKey) {
+        return roundTripSpan(encoder, input, rowKey);
+    }
+
+    private BasicSpan roundTripSpan(SpanEncoderV0 encoder, SpanBo input, ServerTraceId rowKey) {
+        SpanDecodingContext decCtx = new SpanDecodingContext(rowKey);
         return decodeWith(encoder, decoder, decCtx, input);
     }
 
@@ -287,11 +310,19 @@ class SpanDecoderV0Test {
     }
 
     private BasicSpan roundTripSpanChunk(SpanEncoderV0 encoder, SpanChunkBo input) {
+        return roundTripSpanChunk(encoder, input, newTransactionId());
+    }
+
+    private BasicSpan roundTripSpanChunk(SpanChunkBo input, ServerTraceId rowKey) {
+        return roundTripSpanChunk(encoder, input, rowKey);
+    }
+
+    private BasicSpan roundTripSpanChunk(SpanEncoderV0 encoder, SpanChunkBo input, ServerTraceId rowKey) {
         SpanEncodingContext<SpanChunkBo> encCtx = new SpanEncodingContext<>(input);
         Buffer qualifier = wrap(encoder.encodeSpanChunkQualifier(encCtx));
         Buffer value = wrap(encoder.encodeSpanChunkColumnValue(encCtx));
 
-        SpanDecodingContext decCtx = new SpanDecodingContext(newTransactionId());
+        SpanDecodingContext decCtx = new SpanDecodingContext(rowKey);
         decCtx.setCollectorAcceptedTime(input.getCollectorAcceptTime());
         return decoder.decode(qualifier, value, decCtx);
     }

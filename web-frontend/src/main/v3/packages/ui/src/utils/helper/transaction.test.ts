@@ -1,5 +1,6 @@
 import { describe, expect, test, vi } from 'vitest';
 import {
+  formatTransactionId,
   getTransactionListQueryString,
   getTransactionDetailQueryString,
   getTransactionTableUniqueKey,
@@ -12,6 +13,27 @@ vi.mock('./route', () => ({
 }));
 
 describe('Test transaction helper utils', () => {
+  describe('Test "formatTransactionId"', () => {
+    test.each([
+      ['AZz_-w8QESAhMEFSY3SFlg^2^0', '019cfffb0f1011202130415263748596'],
+      ['AAAAAAAAAAAAAAAAAAAAAQ^2^0', '00000000000000000000000000000001'],
+      ['_____________________w^2^0', 'ffffffffffffffffffffffffffffffff'],
+    ])('shows the V2 id %s as hex', (id, expected) => {
+      expect(formatTransactionId(id)).toBe(expected);
+    });
+
+    test.each([
+      'agent-1^1699626600000^1',
+      // V1 whose agentId has 22 characters
+      'azlEuz82QNWNHbF9F9E5nQ^1797905892813^2',
+      'da20c11e62a64f66bfcba1245cb84159',
+      '',
+      undefined,
+    ])('keeps %s', (id) => {
+      expect(formatTransactionId(id)).toBe(id);
+    });
+  });
+
   describe('Test "getTransactionListQueryString"', () => {
     test('Generate query string with all parameters', () => {
       const queryParam = {

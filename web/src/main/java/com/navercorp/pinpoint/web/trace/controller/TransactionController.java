@@ -171,9 +171,21 @@ public class TransactionController {
         final CallTreeIterator callTreeIterator = spanResult.callTree();
         final RecordSet recordSet = this.transactionInfoService.createRecordSet(callTreeIterator, spanMatchFilter);
 
-        final String traceIdStr = serverTraceId.toString();
+        final String traceIdStr = storedTransactionId(serverTraceId, recordSet.getTransactionId()).toString();
         final LogLinkView logLinkView = logLinkBuilder.build(traceIdStr, spanId, recordSet.getApplicationName(), recordSet.getStartTime());
         return new TransactionCallTreeViewModel(traceIdStr, spanId, recordSet, spanResult.traceState(), logLinkView);
+    }
+
+    /**
+     * A Pinpoint V2 transaction can be requested by the 32 hex characters shown in the UI, which are parsed as an OpenTelemetry id.
+     * The application log and the links need the notation of the stored span.
+     * The view point is a span of another transaction when a link is followed, then the requested id is used.
+     */
+    private static ServerTraceId storedTransactionId(ServerTraceId requested, ServerTraceId viewPoint) {
+        if (viewPoint != null && SpanFilters.isSameTransaction(requested, viewPoint)) {
+            return viewPoint;
+        }
+        return requested;
     }
 
 

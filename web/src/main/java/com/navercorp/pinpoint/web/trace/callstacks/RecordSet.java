@@ -16,6 +16,7 @@
 
 package com.navercorp.pinpoint.web.trace.callstacks;
 
+import com.navercorp.pinpoint.common.server.trace.ServerTraceId;
 import com.navercorp.pinpoint.common.server.util.StringPrecondition;
 import com.navercorp.pinpoint.common.trace.ServiceType;
 
@@ -36,6 +37,9 @@ public class RecordSet {
     private List<Record> recordList;
     private String uri;
     private long beginTimestamp;
+
+    // id of the view point span, as it was stored. null if there is no view point
+    private ServerTraceId transactionId;
 
     private String agentId;
     private String agentName;
@@ -156,6 +160,14 @@ public class RecordSet {
         this.serviceName = StringPrecondition.requireHasLength(serviceName, "serviceName");
     }
     
+    public ServerTraceId getTransactionId() {
+        return transactionId;
+    }
+
+    public void setTransactionId(ServerTraceId transactionId) {
+        this.transactionId = transactionId;
+    }
+
     public boolean isLoggingTransactionInfo() {
         return loggingTransactionInfo;
     }

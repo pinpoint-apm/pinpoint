@@ -18,6 +18,7 @@ package com.navercorp.pinpoint.web.trace.span;
 
 import com.navercorp.pinpoint.common.server.bo.SpanBo;
 import com.navercorp.pinpoint.common.server.bo.SpanId;
+import com.navercorp.pinpoint.common.server.trace.PinpointServerTraceId;
 import com.navercorp.pinpoint.common.server.trace.ServerTraceId;
 import com.navercorp.pinpoint.common.util.StringUtils;
 import com.navercorp.pinpoint.web.trace.controller.TransactionController;
@@ -174,7 +175,7 @@ public class SpanFilters {
         return new Predicate<>() {
             @Override
             public boolean test(SpanBo spanBo) {
-                return transactionId.equals(spanBo.getTransactionId());
+                return isSameTransaction(transactionId, spanBo.getTransactionId());
             }
 
             @Override
@@ -182,6 +183,14 @@ public class SpanFilters {
                 return "transactionId=" + transactionId;
             }
         };
+    }
+
+    public static boolean isSameTransaction(ServerTraceId transactionId, ServerTraceId spanTransactionId) {
+        if (transactionId instanceof PinpointServerTraceId || spanTransactionId instanceof PinpointServerTraceId) {
+            return transactionId.equals(spanTransactionId);
+        }
+        // The Pinpoint V2 spans and the OpenTelemetry spans of the same 16-byte trace id are one transaction in the same row
+        return spanTransactionId != null && Arrays.equals(transactionId.getId(), spanTransactionId.getId());
     }
 
     public static Predicate<SpanBo> applicationIdFilter(String applicationName) {

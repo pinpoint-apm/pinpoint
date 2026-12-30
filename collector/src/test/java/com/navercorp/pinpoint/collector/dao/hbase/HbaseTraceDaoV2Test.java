@@ -62,7 +62,7 @@ class HbaseTraceDaoV2Test {
         SpanChunkBo spanChunk = new SpanChunkBo();
         spanChunk.getSpanOwner().setAgentId("agent");
         spanChunk.getSpanOwner().setApplicationName("application");
-        spanChunk.setTransactionId(ServerTraceId.of("agent^100^1"));
+        spanChunk.setTransactionId(ServerTraceId.of("agent^1700000000000^1"));
         spanChunk.setCollectorAcceptTime(200L);
         spanChunk.addSpanEvent(new SpanEventBo());
 

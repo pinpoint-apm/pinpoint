@@ -5,6 +5,7 @@ import { FaFire } from 'react-icons/fa';
 import { Button } from '../../../components';
 import { RxExternalLink } from 'react-icons/rx';
 import {
+  formatTransactionId,
   getTransactionDetailPath,
   getTransactionDetailQueryString,
 } from '@pinpoint-fe/ui/src/utils';
@@ -122,7 +123,7 @@ export const transactionListTableColumns = (
     header: 'Transaction',
     size: 220,
     cell: (props) => {
-      return props.getValue();
+      return formatTransactionId(props.getValue() as string);
     },
   },
   {

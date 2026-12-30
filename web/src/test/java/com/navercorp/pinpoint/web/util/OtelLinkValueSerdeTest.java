@@ -35,7 +35,7 @@ class OtelLinkValueSerdeTest {
         attributes.put("retry", 3);
 
         OtelLinkValue original = new OtelLinkValue(
-                new PinpointServerTraceId("upstream-agent", 100, 200),
+                new PinpointServerTraceId("upstream-agent", 1700000000000L, 200),
                 1234567890123456789L,
                 new PinpointServerTraceId("downstream-agent", 300, 400),
                 987654321098765432L,
@@ -64,7 +64,7 @@ class OtelLinkValueSerdeTest {
     void roundTrip_nullFieldsOmitted() {
         // Only the upstream target is present; downstream/attributes are null.
         OtelLinkValue original = new OtelLinkValue(
-                new PinpointServerTraceId("upstream-agent", 100, 200),
+                new PinpointServerTraceId("upstream-agent", 1700000000000L, 200),
                 1L,
                 null,
                 null,

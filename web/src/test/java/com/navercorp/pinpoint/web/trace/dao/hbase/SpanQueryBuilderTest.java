@@ -17,7 +17,9 @@
 package com.navercorp.pinpoint.web.trace.dao.hbase;
 
 import com.navercorp.pinpoint.common.server.bo.SpanBo;
+import com.navercorp.pinpoint.common.server.trace.OtelServerTraceId;
 import com.navercorp.pinpoint.common.server.trace.PinpointServerTraceId;
+import com.navercorp.pinpoint.common.server.trace.PinpointServerTraceIdV2;
 import com.navercorp.pinpoint.common.server.trace.ServerTraceId;
 import com.navercorp.pinpoint.web.trace.span.SpanFilters;
 import com.navercorp.pinpoint.web.vo.GetTraceInfo;
@@ -105,6 +107,50 @@ public class SpanQueryBuilderTest {
         span.setTransactionId(txId);
 
         Assertions.assertTrue(filter.test(span));
+    }
+
+    @Test
+    public void spanFilter_txid_false() {
+
+        Predicate<SpanBo> filter = SpanFilters.transactionIdFilter(txId);
+
+        Assertions.assertFalse(filter.test(newSpan(new PinpointServerTraceId("agent", 1, 3))));
+        Assertions.assertFalse(filter.test(newSpan(new PinpointServerTraceIdV2(newTraceId(1)))));
+        Assertions.assertFalse(filter.test(newSpan(null)));
+    }
+
+    @Test
+    public void spanFilter_txid_sameTraceId() {
+        ServerTraceId v2 = new PinpointServerTraceIdV2(newTraceId(1));
+        ServerTraceId otel = new OtelServerTraceId(newTraceId(1));
+
+        // the type is that of the span, the requested string may be read as the other type
+        Assertions.assertTrue(SpanFilters.transactionIdFilter(v2).test(newSpan(v2)));
+        Assertions.assertTrue(SpanFilters.transactionIdFilter(v2).test(newSpan(otel)));
+        Assertions.assertTrue(SpanFilters.transactionIdFilter(otel).test(newSpan(v2)));
+        Assertions.assertTrue(SpanFilters.transactionIdFilter(otel).test(newSpan(otel)));
+    }
+
+    @Test
+    public void spanFilter_txid_otherTraceId() {
+        Predicate<SpanBo> filter = SpanFilters.transactionIdFilter(new OtelServerTraceId(newTraceId(1)));
+
+        Assertions.assertFalse(filter.test(newSpan(new PinpointServerTraceIdV2(newTraceId(2)))));
+        Assertions.assertFalse(filter.test(newSpan(new OtelServerTraceId(newTraceId(2)))));
+        Assertions.assertFalse(filter.test(newSpan(txId)));
+        Assertions.assertFalse(filter.test(newSpan(null)));
+    }
+
+    private byte[] newTraceId(int lastByte) {
+        final byte[] traceId = new byte[16];
+        traceId[15] = (byte) lastByte;
+        return traceId;
+    }
+
+    private SpanBo newSpan(ServerTraceId transactionId) {
+        SpanBo span = new SpanBo();
+        span.setTransactionId(transactionId);
+        return span;
     }
 
     @Test

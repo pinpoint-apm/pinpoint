@@ -8,6 +8,7 @@ import { useNavigate } from 'react-router';
 import { Button, HelpPopover, Tabs, TabsContent, TabsList, TabsTrigger } from '../..';
 import { CallTree } from '..';
 import {
+  formatTransactionId,
   getTransactionDetailPath,
   getTransactionDetailQueryString,
 } from '@pinpoint-fe/ui/src/utils';
@@ -110,7 +111,9 @@ export const TransactionInfoFetcher = ({ disableHeader }: TransactionInfoFetcher
             <FaChevronRight className="fill-slate-400 mx-1.5 flex-none" />
             <div className="truncate">{data.uri}</div>
             <FaChevronRight className="fill-slate-400 mx-1.5 flex-none" />
-            <div className="truncate text-muted-foreground">{data.transactionId}</div>
+            <div className="truncate text-muted-foreground">
+              {formatTransactionId(data.transactionId)}
+            </div>
             <Button
               className="ml-auto w-8 h-8 text-base text-muted-foreground py-0.5 px-1"
               variant="ghost"

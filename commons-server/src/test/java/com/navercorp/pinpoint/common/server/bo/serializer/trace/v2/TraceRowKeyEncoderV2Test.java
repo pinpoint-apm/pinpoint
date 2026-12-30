@@ -25,6 +25,7 @@ import com.navercorp.pinpoint.common.server.bo.serializer.RowKeyDecoder;
 import com.navercorp.pinpoint.common.server.bo.serializer.RowKeyEncoder;
 import com.navercorp.pinpoint.common.server.trace.OtelServerTraceId;
 import com.navercorp.pinpoint.common.server.trace.PinpointServerTraceId;
+import com.navercorp.pinpoint.common.server.trace.PinpointServerTraceIdV2;
 import com.navercorp.pinpoint.common.server.trace.ServerTraceId;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -98,6 +99,21 @@ public class TraceRowKeyEncoderV2Test {
         }
 
         Assertions.assertTrue(saltKeys.size() > 1, () -> "OTel row keys must spread across salt buckets, but got salts=" + saltKeys);
+    }
+
+    @Test
+    public void encodeRowKey_pinpointV2_sameRowAsOtel() {
+
+        byte[] traceIdBytes = new byte[PinpointConstants.OPENTELEMETRY_TRACE_ID_LEN];
+        random.nextBytes(traceIdBytes);
+
+        byte[] rowKey = traceRowKeyEncoder.encodeRowKey(new PinpointServerTraceIdV2(traceIdBytes));
+        byte[] otelRowKey = traceRowKeyEncoder.encodeRowKey(new OtelServerTraceId(traceIdBytes));
+
+        Assertions.assertArrayEquals(otelRowKey, rowKey);
+        // the row key does not tell Pinpoint V2 from OpenTelemetry, see SpanDecodingContext
+        ServerTraceId transactionId = traceRowKeyDecoder.decodeRowKey(rowKey);
+        Assertions.assertEquals(new OtelServerTraceId(traceIdBytes), transactionId);
     }
 
 }

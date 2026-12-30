@@ -18,6 +18,8 @@ package com.navercorp.pinpoint.common.server.io;
 
 import com.navercorp.pinpoint.common.server.bo.ParentApplication;
 import com.navercorp.pinpoint.common.server.bo.SpanBo;
+import com.navercorp.pinpoint.common.server.trace.PinpointServerTraceId;
+import com.navercorp.pinpoint.common.server.trace.PinpointServerTraceIdV2;
 import com.navercorp.pinpoint.common.server.uid.ServiceUid;
 import com.navercorp.pinpoint.grpc.trace.PAcceptEvent;
 import com.navercorp.pinpoint.grpc.trace.PParentInfo;
@@ -86,5 +88,41 @@ class GrpcSpanBinderTest {
         SpanBo spanBo = grpcSpanBinder.newSpanBo(span, header, requestTime);
         Assertions.assertNull(spanBo.getParentApplication());
 
+    }
+
+    @Test
+    void bindSpanBo_transactionId_v1() {
+        PSpan span = newSpan(null);
+
+        SpanBo spanBo = grpcSpanBinder.newSpanBo(span, header, requestTime);
+        Assertions.assertEquals(new PinpointServerTraceId("agentId", 1234, 1), spanBo.getTransactionId());
+    }
+
+    @Test
+    void bindSpanBo_transactionId_v2() {
+        PSpan span = newSpan("AAECAwQFBgcICQoLDA0ODw", 2);
+
+        SpanBo spanBo = grpcSpanBinder.newSpanBo(span, header, requestTime);
+        Assertions.assertEquals(PinpointServerTraceIdV2.of("AAECAwQFBgcICQoLDA0ODw", 2), spanBo.getTransactionId());
+    }
+
+    @Test
+    void bindSpanBo_transactionId_v2_malformed() {
+        // rejected, not handled as V1
+        Assertions.assertThrows(IllegalArgumentException.class,
+                () -> grpcSpanBinder.newSpanBo(newSpan("agentId", 2), header, requestTime));
+        Assertions.assertThrows(IllegalArgumentException.class,
+                () -> grpcSpanBinder.newSpanBo(newSpan("", 2), header, requestTime));
+        Assertions.assertThrows(IllegalArgumentException.class,
+                () -> grpcSpanBinder.newSpanBo(newSpan("AAECAwQFBgcICQoLDA0ODw", 3), header, requestTime));
+    }
+
+    private PSpan newSpan(String agentId, long agentStartTime) {
+        PTransactionId transactionId = PTransactionId.newBuilder()
+                .setAgentId(agentId)
+                .setAgentStartTime(agentStartTime)
+                .setSequence(0)
+                .build();
+        return PSpan.newBuilder().setTransactionId(transactionId).build();
     }
 }

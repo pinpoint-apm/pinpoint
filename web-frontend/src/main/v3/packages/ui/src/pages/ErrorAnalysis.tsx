@@ -22,6 +22,7 @@ import {
 import { useNavigate } from 'react-router';
 import {
   convertParamsToQueryString,
+  formatTransactionId,
   getErrorAnalysisPath,
   getTransactionDetailPath,
   getTransactionDetailQueryString,
@@ -199,7 +200,7 @@ export const ErrorAnalysisPage = ({
                             );
                           }}
                         >
-                          {errorInfo.transactionId}
+                          {formatTransactionId(errorInfo.transactionId)}
                           <LuExternalLink className="ml-1" />
                         </div>
                       </div>

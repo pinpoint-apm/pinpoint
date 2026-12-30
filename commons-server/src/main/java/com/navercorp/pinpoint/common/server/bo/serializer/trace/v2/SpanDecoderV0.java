@@ -75,7 +75,7 @@ public class SpanDecoderV0 implements SpanDecoder {
                                       SpanHeader header) {
         final SpanChunkBo spanChunk = new SpanChunkBo(header.getTraceSourceType(), new SpanOwner());
 
-        final ServerTraceId transactionId = decodingContext.getTransactionId();
+        final ServerTraceId transactionId = decodingContext.getTransactionId(header.getTraceSourceType());
         spanChunk.setTransactionId(transactionId);
         spanChunk.setCollectorAcceptTime(decodingContext.getCollectorAcceptedTime());
 
@@ -92,7 +92,7 @@ public class SpanDecoderV0 implements SpanDecoder {
                             SpanHeader header) {
         final SpanBo span = new SpanBo(header.getTraceSourceType(), new SpanOwner());
 
-        final ServerTraceId transactionId = decodingContext.getTransactionId();
+        final ServerTraceId transactionId = decodingContext.getTransactionId(header.getTraceSourceType());
         span.setTransactionId(transactionId);
         span.setCollectorAcceptTime(decodingContext.getCollectorAcceptedTime());
 

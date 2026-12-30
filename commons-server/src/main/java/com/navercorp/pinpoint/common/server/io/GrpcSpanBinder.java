@@ -31,7 +31,6 @@ import com.navercorp.pinpoint.common.server.bo.SpanEventBo;
 import com.navercorp.pinpoint.common.server.bo.SpanEventComparator;
 import com.navercorp.pinpoint.common.server.bo.SpanOwner;
 import com.navercorp.pinpoint.common.server.bo.TraceSourceType;
-import com.navercorp.pinpoint.common.server.trace.PinpointServerTraceId;
 import com.navercorp.pinpoint.common.server.trace.ServerTraceId;
 import com.navercorp.pinpoint.common.trace.attribute.AttributeKeyValue;
 import com.navercorp.pinpoint.common.trace.attribute.AttributeValue;
@@ -317,12 +316,7 @@ public class GrpcSpanBinder {
     }
 
     private ServerTraceId newTransactionId(PTransactionId pTransactionId, String spanAgentId) {
-        final String transactionAgentId = pTransactionId.getAgentId();
-        if (StringUtils.hasLength(transactionAgentId)) {
-            return new PinpointServerTraceId(transactionAgentId, pTransactionId.getAgentStartTime(), pTransactionId.getSequence());
-        } else {
-            return new PinpointServerTraceId(spanAgentId, pTransactionId.getAgentStartTime(), pTransactionId.getSequence());
-        }
+        return ServerTraceId.ofTransactionId(pTransactionId.getAgentId(), pTransactionId.getAgentStartTime(), pTransactionId.getSequence(), spanAgentId);
     }
 
 
