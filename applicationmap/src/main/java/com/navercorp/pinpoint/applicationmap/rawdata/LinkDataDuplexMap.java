@@ -39,8 +39,8 @@ public class LinkDataDuplexMap {
      */
     private final LinkDataMap inLinkDataMap;
 
-    public LinkDataDuplexMap() {
-        this(new LinkDataMap(), new LinkDataMap());
+    public static Builder newBuilder() {
+        return new Builder();
     }
 
     public LinkDataDuplexMap(LinkDataMap outLinkDataMap, LinkDataMap inLinkDataMap) {
@@ -55,10 +55,10 @@ public class LinkDataDuplexMap {
         Objects.requireNonNull(first, "first");
         Objects.requireNonNull(second, "second");
 
-        LinkDataDuplexMap merged = new LinkDataDuplexMap();
-        merged.addLinkDataDuplexMap(first);
-        merged.addLinkDataDuplexMap(second);
-        return merged;
+        Builder builder = newBuilder();
+        builder.addLinkDataDuplexMap(first);
+        builder.addLinkDataDuplexMap(second);
+        return builder.build();
     }
 
     public LinkDataMap getOutLinkDataMap() {
@@ -107,30 +107,6 @@ public class LinkDataDuplexMap {
     }
 
 
-    public void addLinkDataDuplexMap(LinkDataDuplexMap linkDataDuplexMap) {
-        Objects.requireNonNull(linkDataDuplexMap, "linkDataDuplexMap");
-
-        for (LinkData copyLinkData : linkDataDuplexMap.outLinkDataMap.getLinkDataList()) {
-            addOutLinkData(copyLinkData);
-        }
-        for (LinkData copyLinkData : linkDataDuplexMap.inLinkDataMap.getLinkDataList()) {
-            addInLinkData(copyLinkData);
-        }
-    }
-
-    public void addOutLinkData(LinkData copyLinkData) {
-        Objects.requireNonNull(copyLinkData, "copyLinkData");
-
-        outLinkDataMap.addLinkData(copyLinkData);
-    }
-
-
-    public void addInLinkData(LinkData copyLinkData) {
-        Objects.requireNonNull(copyLinkData, "copyLinkData");
-        inLinkDataMap.addLinkData(copyLinkData);
-    }
-
-
     public int size() {
         return outLinkDataMap.size() + inLinkDataMap.size();
     }
@@ -158,5 +134,57 @@ public class LinkDataDuplexMap {
                 "outLinkDataMap=" + outLinkDataMap +
                 ", inLinkDataMap=" + inLinkDataMap +
                 '}';
+    }
+
+    /**
+     * the builder must not be used after {@link #build()}, the built map shares the link data of the builder
+     */
+    public static class Builder {
+
+        private final LinkDataMap outLinkDataMap = new LinkDataMap();
+        private final LinkDataMap inLinkDataMap = new LinkDataMap();
+
+        private Builder() {
+        }
+
+        public Builder addOutLinkData(LinkData copyLinkData) {
+            Objects.requireNonNull(copyLinkData, "copyLinkData");
+
+            outLinkDataMap.addLinkData(copyLinkData);
+            return this;
+        }
+
+        public Builder addInLinkData(LinkData copyLinkData) {
+            Objects.requireNonNull(copyLinkData, "copyLinkData");
+
+            inLinkDataMap.addLinkData(copyLinkData);
+            return this;
+        }
+
+        public Builder addLinkDataDuplexMap(LinkDataDuplexMap linkDataDuplexMap) {
+            Objects.requireNonNull(linkDataDuplexMap, "linkDataDuplexMap");
+
+            for (LinkData copyLinkData : linkDataDuplexMap.outLinkDataMap.getLinkDataList()) {
+                addOutLinkData(copyLinkData);
+            }
+            for (LinkData copyLinkData : linkDataDuplexMap.inLinkDataMap.getLinkDataList()) {
+                addInLinkData(copyLinkData);
+            }
+            return this;
+        }
+
+        public Collection<LinkData> getOutLinkDataList() {
+            return outLinkDataMap.getLinkDataList();
+        }
+
+        public LinkData getInLinkData(LinkKey findLinkKey) {
+            Objects.requireNonNull(findLinkKey, "findLinkKey");
+
+            return inLinkDataMap.getLinkData(findLinkKey);
+        }
+
+        public LinkDataDuplexMap build() {
+            return new LinkDataDuplexMap(outLinkDataMap, inLinkDataMap);
+        }
     }
 }

@@ -64,7 +64,7 @@ public class BidirectionalLinkSelector implements LinkSelector {
         final SearchDepth outDepth = new SearchDepth(outSearchDepth);
         final SearchDepth inDepth = new SearchDepth(inSearchDepth);
 
-        LinkDataDuplexMap linkDataDuplexMap = new LinkDataDuplexMap();
+        LinkDataDuplexMap.Builder builder = LinkDataDuplexMap.newBuilder();
         List<Application> applications = filterApplications(sourceApplications);
         LinkSelectContext linkSelectContext = new LinkSelectContext(timeWindow, outDepth, inDepth, linkVisitChecker);
 
@@ -74,14 +74,14 @@ public class BidirectionalLinkSelector implements LinkSelector {
             LinkDataDuplexMap levelData = applicationsMapCreator.createLinkDataDuplexMap(applications, linkSelectContext);
             logger.info("depth search end. depth:{} -> {}", linkSelectContext.getOutDepth(), linkSelectContext.getInDepth());
 
-            linkDataDuplexMap.addLinkDataDuplexMap(levelData);
+            builder.addLinkDataDuplexMap(levelData);
 
             List<Application> nextApplications = linkSelectContext.getNextApplications();
             linkSelectContext = linkSelectContext.advance();
             applications = filterNextApplications(nextApplications, linkSelectContext);
         }
-        virtualLinkHandler.processVirtualLinks(linkDataDuplexMap, linkVisitChecker, timeWindow);
-        return linkDataDuplexMap;
+        virtualLinkHandler.processVirtualLinks(builder, linkVisitChecker, timeWindow);
+        return builder.build();
     }
 
     // nothing is searched from the applications found at the last depth

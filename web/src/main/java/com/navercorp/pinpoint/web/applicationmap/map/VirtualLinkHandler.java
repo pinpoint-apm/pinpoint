@@ -53,32 +53,32 @@ public class VirtualLinkHandler {
         this.virtualLinkMarker = Objects.requireNonNull(virtualLinkMarker, "virtualLinkMarker");
     }
 
-    public void processVirtualLinks(LinkDataDuplexMap linkDataDuplexMap, LinkVisitChecker linkVisitChecker, TimeWindow timeWindow) {
+    public void processVirtualLinks(LinkDataDuplexMap.Builder builder, LinkVisitChecker linkVisitChecker, TimeWindow timeWindow) {
         Set<LinkData> virtualLinkDataSet = virtualLinkMarker.getVirtualLinkData();
         if (virtualLinkDataSet.isEmpty()) {
             return;
         }
         logger.debug("Virtual link size : {}", virtualLinkDataSet.size());
-        Collection<Application> unpopulatedEmulatedNodes = getUnpopulatedEmulatedNodes(linkDataDuplexMap.getInLinkDataMap(), virtualLinkDataSet);
+        Collection<Application> unpopulatedEmulatedNodes = getUnpopulatedEmulatedNodes(builder, virtualLinkDataSet);
         if (unpopulatedEmulatedNodes.isEmpty()) {
             logger.debug("unpopulated emulated node not found");
         } else {
             logger.info("unpopulated emulated nodes : {}", unpopulatedEmulatedNodes);
             for (Application unpopulatedEmulatedNode : unpopulatedEmulatedNodes) {
                 for (LinkData emulatedNodeInLinkData : getEmulatedNodeInLinkData(linkVisitChecker, unpopulatedEmulatedNode, timeWindow)) {
-                    linkDataDuplexMap.addInLinkData(emulatedNodeInLinkData);
+                    builder.addInLinkData(emulatedNodeInLinkData);
                 }
             }
         }
 
-        fillEmulationLink(linkDataDuplexMap, virtualLinkDataSet);
+        fillEmulationLink(builder, virtualLinkDataSet);
     }
 
-    private Collection<Application> getUnpopulatedEmulatedNodes(LinkDataMap inLinkDataMap, Set<LinkData> virtualLinkDataSet) {
+    private Collection<Application> getUnpopulatedEmulatedNodes(LinkDataDuplexMap.Builder builder, Set<LinkData> virtualLinkDataSet) {
         Set<Application> unpopulatedEmulatedNodes = new HashSet<>();
         for (LinkData virtualLinkData : virtualLinkDataSet) {
             Application toApplication = virtualLinkData.getToApplication();
-            if (inLinkDataMap.getLinkData(new LinkKey(virtualLinkData.getFromApplication(), toApplication)) == null) {
+            if (builder.getInLinkData(new LinkKey(virtualLinkData.getFromApplication(), toApplication)) == null) {
                 unpopulatedEmulatedNodes.add(toApplication);
             }
         }
@@ -113,11 +113,11 @@ public class VirtualLinkHandler {
         return filteredInLinkDataMap.getLinkDataList();
     }
 
-    private void fillEmulationLink(LinkDataDuplexMap linkDataDuplexMap, Set<LinkData> emulationLinkMarker) {
+    private void fillEmulationLink(LinkDataDuplexMap.Builder builder, Set<LinkData> emulationLinkMarker) {
         // TODO need to be reimplemented - virtual node creation logic needs an overhaul.
         // Currently, only the reversed relationship node is displayed. We need to create a virtual node and convert the rpc data appropriately.
         logger.debug("this.emulationLinkMarker:{}", emulationLinkMarker);
-        List<LinkData> emulationLinkDataList = findEmulationLinkData(linkDataDuplexMap, emulationLinkMarker);
+        List<LinkData> emulationLinkDataList = findEmulationLinkData(builder, emulationLinkMarker);
 
         for (LinkData emulationLinkData : emulationLinkDataList) {
             LinkCallDataMap beforeImage = emulationLinkData.getLinkCallDataMap();
@@ -125,7 +125,7 @@ public class VirtualLinkHandler {
             emulationLinkData.resetLinkData();
 
             LinkKey findLinkKey = new LinkKey(emulationLinkData.getFromApplication(), emulationLinkData.getToApplication());
-            LinkData inLinkData = linkDataDuplexMap.getInLinkData(findLinkKey);
+            LinkData inLinkData = builder.getInLinkData(findLinkKey);
             if (inLinkData == null) {
                 // Expected when one rpc host is served by two or more applications: the virtual link is created for
                 // every accepting application, but only the ones the caller actually called have inbound data from it.
@@ -153,13 +153,13 @@ public class VirtualLinkHandler {
         }
     }
 
-    private List<LinkData> findEmulationLinkData(LinkDataDuplexMap linkDataDuplexMap, Set<LinkData> emulationLinkMarker) {
+    private List<LinkData> findEmulationLinkData(LinkDataDuplexMap.Builder builder, Set<LinkData> emulationLinkMarker) {
         // LinkDataDuplexMap already has a copy of the data - modifying emulationLinkMarker's data has no effect.
         // We must get the data from LinkDataDuplexMap again.
         List<LinkData> searchList = new ArrayList<>();
         for (LinkData emulationLinkData : emulationLinkMarker) {
             LinkKey search = getLinkKey(emulationLinkData);
-            for (LinkData linkData : linkDataDuplexMap.getOutLinkDataList()) {
+            for (LinkData linkData : builder.getOutLinkDataList()) {
                 LinkKey linkKey = getLinkKey(linkData);
                 if (linkKey.equals(search)) {
                     searchList.add(linkData);
