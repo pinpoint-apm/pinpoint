@@ -41,18 +41,20 @@ public class ArgumentsResolver {
         
         outer:
         for (int i = 0; i < length; i++) {
+            final Class<?> type = types[i];
+            final Annotation[] annotation = annotations[i];
             for (ArgumentProvider resolver : parameterResolvers) {
-                Option resolved = resolver.get(i, types[i], annotations[i]);
-                
+                Option resolved = resolver.get(i, type, annotation);
+
                 if (resolved.hasValue()) {
                     arguments[i] = resolved.getValue();
                     continue outer;
                 }
             }
-            
+
             return null;
         }
-        
+
         for (ArgumentProvider resolver : parameterResolvers) {
             if (resolver instanceof JudgingParameterResolver) {
                 if (!((JudgingParameterResolver)resolver).isAcceptable()) {
