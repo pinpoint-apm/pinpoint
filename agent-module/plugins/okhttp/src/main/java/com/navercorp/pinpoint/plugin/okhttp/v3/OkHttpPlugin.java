@@ -35,6 +35,8 @@ import com.navercorp.pinpoint.plugin.okhttp.OkHttpConstants;
 import com.navercorp.pinpoint.plugin.okhttp.OkHttpPluginConfig;
 import com.navercorp.pinpoint.plugin.okhttp.interceptor.AsyncCallExecuteMethodInterceptor;
 import com.navercorp.pinpoint.plugin.okhttp.interceptor.DispatcherEnqueueMethodInterceptor;
+import com.navercorp.pinpoint.plugin.okhttp.v3.interceptor.GetResponseWithInterceptorChainMethodInterceptor;
+import com.navercorp.pinpoint.plugin.okhttp.v3.interceptor.RealCallEnqueueMethodInterceptor;
 
 import java.security.ProtectionDomain;
 
@@ -85,8 +87,18 @@ public class OkHttpPlugin implements ProfilerPlugin, TransformTemplateAware {
         public byte[] doInTransform(Instrumentor instrumentor, ClassLoader loader, String className, Class<?> classBeingRedefined, ProtectionDomain protectionDomain, byte[] classfileBuffer) throws InstrumentException {
             final InstrumentClass target = instrumentor.getInstrumentClass(loader, className, classfileBuffer);
 
-            for (InstrumentMethod method : target.getDeclaredMethods(MethodFilters.name("execute", "enqueue", "cancel"))) {
+            for (InstrumentMethod method : target.getDeclaredMethods(MethodFilters.name("execute", "cancel"))) {
                 method.addScopedInterceptor(BasicMethodInterceptor.class, va(OkHttpConstants.OK_HTTP_CLIENT_INTERNAL), OkHttpConstants.CALL_SCOPE);
+            }
+
+            // the client destination scope of an enqueued call, kept for its request on the dispatcher thread
+            target.addField(ClientDestinationCallAccessor.class);
+            for (InstrumentMethod method : target.getDeclaredMethods(MethodFilters.name("enqueue"))) {
+                method.addScopedInterceptor(RealCallEnqueueMethodInterceptor.class, OkHttpConstants.CALL_SCOPE);
+            }
+            // 4.4 + compiles it as an internal fun of Kotlin, getResponseWithInterceptorChain$okhttp
+            for (InstrumentMethod method : target.getDeclaredMethods(MethodFilters.name("getResponseWithInterceptorChain", "getResponseWithInterceptorChain$okhttp"))) {
+                method.addInterceptor(GetResponseWithInterceptorChainMethodInterceptor.class);
             }
 
             return target.toBytecode();
