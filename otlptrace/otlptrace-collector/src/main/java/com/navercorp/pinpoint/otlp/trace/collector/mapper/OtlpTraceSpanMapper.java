@@ -162,12 +162,10 @@ public class OtlpTraceSpanMapper {
             consumedKeys.add(responseStatus.sourceKey());
         }
         // http method → HTTP_METHOD annotation (surfaced as a 1st-class field in the web UI)
-        String httpMethod = getHttpMethod(attributes, consumedKeys);
-        if (httpMethod == null && micrometerHttp) {
-            httpMethod = OtlpMicrometerAttributes.getHttpMethod(attributes, consumedKeys);
-        }
+        final HttpMethod httpMethod = resolveHttpMethod(attributes, micrometerHttp);
         if (httpMethod != null) {
-            spanBo.addAnnotation(AnnotationBo.of(AnnotationKey.HTTP_METHOD.getCode(), httpMethod));
+            spanBo.addAnnotation(AnnotationBo.of(AnnotationKey.HTTP_METHOD.getCode(), httpMethod.method()));
+            consumedKeys.add(httpMethod.sourceKey());
         }
         // gRPC status → grpc.status (160) annotation. The native agent has no gRPC server
         // plugin, so this root-span promotion is OTel-only added value (the value form mirrors
@@ -693,19 +691,31 @@ public class OtlpTraceSpanMapper {
         return null;
     }
 
+    /** Promoted HTTP request method together with the source attribute key it was read from. */
+    public record HttpMethod(String method, String sourceKey) {
+
+        public HttpMethod {
+            Objects.requireNonNull(method, "method");
+            Objects.requireNonNull(sourceKey, "sourceKey");
+        }
+    }
+
     /**
-     * Resolves the HTTP request method (new semconv {@code http.request.method} before legacy
-     * {@code http.method}) for promotion to the HTTP_METHOD annotation, or {@code null} when
-     * absent. Shared by the root-span and SpanEvent paths. Only the consumed variant is
-     * collected, so a non-consumed legacy/new twin stays in the raw attribute list.
+     * Resolves the HTTP request method for promotion to the HTTP_METHOD annotation, or {@code null}
+     * when absent. The semconv keys are read first (new {@code http.request.method} before legacy
+     * {@code http.method}), and the Micrometer {@code method} key only when {@code micrometerHttp}
+     * is set. The caller excludes only the source key from the raw attribute list, so a
+     * non-consumed legacy/new twin stays there. Shared by the root-span and SpanEvent paths.
      */
-    static @Nullable String getHttpMethod(Map<String, AttributeValue> attributes, Set<String> consumedKeys) {
+    static @Nullable HttpMethod resolveHttpMethod(Map<String, AttributeValue> attributes, boolean micrometerHttp) {
         for (String key : OtlpTraceConstants.HTTP_METHOD_KEYS) {
             final String method = AttributeUtils.getAttributeStringValue(attributes, key, null);
             if (method != null) {
-                consumedKeys.add(key);
-                return method;
+                return new HttpMethod(method, key);
             }
+        }
+        if (micrometerHttp) {
+            return OtlpMicrometerAttributes.getHttpMethod(attributes);
         }
         return null;
     }

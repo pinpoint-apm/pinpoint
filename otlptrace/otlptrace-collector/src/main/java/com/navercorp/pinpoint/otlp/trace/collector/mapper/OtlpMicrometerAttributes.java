@@ -92,13 +92,11 @@ public final class OtlpMicrometerAttributes {
     }
 
     /** HTTP request method from {@code method}; Micrometer uses {@code "none"} for unknown methods → not promoted. */
-    @Nullable
-    public static String getHttpMethod(Map<String, AttributeValue> attributes, Set<String> consumedKeys) {
+    public static OtlpTraceSpanMapper.@Nullable HttpMethod getHttpMethod(Map<String, AttributeValue> attributes) {
         final String method = AttributeUtils.getAttributeStringValue(attributes, KEY_METHOD, null);
         if (method == null || method.isEmpty() || "none".equals(method)) {
             return null;
         }
-        consumedKeys.add(KEY_METHOD);
-        return method;
+        return new OtlpTraceSpanMapper.HttpMethod(method, KEY_METHOD);
     }
 }

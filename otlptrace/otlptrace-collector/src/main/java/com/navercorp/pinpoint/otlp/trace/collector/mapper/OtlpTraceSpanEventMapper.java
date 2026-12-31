@@ -216,12 +216,10 @@ public class OtlpTraceSpanEventMapper {
             consumedKeys.add(responseStatus.sourceKey());
         }
         // http method → HTTP_METHOD annotation (e.g. an HTTP client SpanEvent's request method)
-        String httpMethod = OtlpTraceSpanMapper.getHttpMethod(attributes, consumedKeys);
-        if (httpMethod == null && micrometerHttpClient) {
-            httpMethod = OtlpMicrometerAttributes.getHttpMethod(attributes, consumedKeys);
-        }
+        final OtlpTraceSpanMapper.HttpMethod httpMethod = OtlpTraceSpanMapper.resolveHttpMethod(attributes, micrometerHttpClient);
         if (httpMethod != null) {
-            spanEventBo.addAnnotation(AnnotationBo.of(AnnotationKey.HTTP_METHOD.getCode(), httpMethod));
+            spanEventBo.addAnnotation(AnnotationBo.of(AnnotationKey.HTTP_METHOD.getCode(), httpMethod.method()));
+            consumedKeys.add(httpMethod.sourceKey());
         }
         // gRPC status → grpc.status (160) annotation, mirroring the native gRPC client plugin
         // (ListenerClosedInterceptor records Status.getCode().name() on the client SpanEvent).

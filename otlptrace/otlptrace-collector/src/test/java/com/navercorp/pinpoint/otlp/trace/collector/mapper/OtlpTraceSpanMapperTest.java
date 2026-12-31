@@ -33,6 +33,7 @@ import static com.navercorp.pinpoint.otlp.trace.collector.mapper.OtlpAnyValueFac
 import static com.navercorp.pinpoint.otlp.trace.collector.mapper.OtlpAnyValueFactory.kv;
 import static com.navercorp.pinpoint.otlp.trace.collector.mapper.OtlpAnyValueFactory.strVal;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class OtlpTraceSpanMapperTest {
 
@@ -1601,6 +1602,40 @@ class OtlpTraceSpanMapperTest {
         assertThat(findAnnotation(bo, AnnotationKey.HTTP_METHOD.getCode())).isEqualTo("POST");
         assertThat(attributeKeys(bo)).doesNotContain("http.request.method");
         assertThat(attributeKeys(bo)).contains("http.method");
+    }
+
+    @Test
+    void resolveHttpMethod_semconvKeyFirst() {
+        // The semconv key is read first: the Micrometer `method` key is not the source key, so it is not consumed
+        OtlpTraceSpanMapper.HttpMethod httpMethod = OtlpTraceSpanMapper.resolveHttpMethod(
+                Map.of("http.request.method", AttributeValue.of("POST"), "method", AttributeValue.of("GET")), true);
+
+        assertThat(httpMethod).isEqualTo(new OtlpTraceSpanMapper.HttpMethod("POST", "http.request.method"));
+    }
+
+    @Test
+    void resolveHttpMethod_micrometerKeyOnlyWhenEnabled() {
+        Map<String, AttributeValue> attributes = Map.of("method", AttributeValue.of("GET"));
+
+        assertThat(OtlpTraceSpanMapper.resolveHttpMethod(attributes, true))
+                .isEqualTo(new OtlpTraceSpanMapper.HttpMethod("GET", "method"));
+        // not a Micrometer HTTP span: `method` is not the HTTP method, so it stays as a raw attribute
+        assertThat(OtlpTraceSpanMapper.resolveHttpMethod(attributes, false)).isNull();
+    }
+
+    @Test
+    void resolveHttpMethod_absent_returnsNull() {
+        assertThat(OtlpTraceSpanMapper.resolveHttpMethod(Map.of(), true)).isNull();
+    }
+
+    @Test
+    void httpMethod_requiresMethodAndSourceKey() {
+        assertThatThrownBy(() -> new OtlpTraceSpanMapper.HttpMethod(null, "http.method"))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessage("method");
+        assertThatThrownBy(() -> new OtlpTraceSpanMapper.HttpMethod("GET", null))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessage("sourceKey");
     }
 
     // =======================================================================

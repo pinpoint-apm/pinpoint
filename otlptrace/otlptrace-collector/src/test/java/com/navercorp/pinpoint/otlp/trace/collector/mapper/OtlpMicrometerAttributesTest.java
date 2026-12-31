@@ -101,22 +101,17 @@ class OtlpMicrometerAttributesTest {
     }
 
     @Test
-    void getHttpMethod_returnsMethodAndConsumesKey() {
-        Set<String> consumed = new HashSet<>();
-        assertThat(OtlpMicrometerAttributes.getHttpMethod(Map.of("method", AttributeValue.of("POST")), consumed)).isEqualTo("POST");
-        assertThat(consumed).containsExactly("method");
+    void getHttpMethod_returnsMethodWithSourceKey() {
+        assertThat(OtlpMicrometerAttributes.getHttpMethod(Map.of("method", AttributeValue.of("POST"))))
+                .isEqualTo(new OtlpTraceSpanMapper.HttpMethod("POST", "method"));
     }
 
     @Test
-    void getHttpMethod_noneEmptyAbsent_returnNullWithoutConsuming() {
+    void getHttpMethod_noneEmptyAbsent_returnNull() {
         for (String value : List.of("none", "")) {
-            Set<String> consumed = new HashSet<>();
-            assertThat(OtlpMicrometerAttributes.getHttpMethod(Map.of("method", AttributeValue.of(value)), consumed))
+            assertThat(OtlpMicrometerAttributes.getHttpMethod(Map.of("method", AttributeValue.of(value))))
                     .as("method=%s", value).isNull();
-            assertThat(consumed).as("method=%s", value).isEmpty();
         }
-        Set<String> consumed = new HashSet<>();
-        assertThat(OtlpMicrometerAttributes.getHttpMethod(Map.of(), consumed)).isNull();
-        assertThat(consumed).isEmpty();
+        assertThat(OtlpMicrometerAttributes.getHttpMethod(Map.of())).isNull();
     }
 }
