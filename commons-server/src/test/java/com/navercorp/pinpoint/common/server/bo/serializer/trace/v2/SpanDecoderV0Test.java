@@ -34,6 +34,7 @@ import com.navercorp.pinpoint.io.SpanVersion;
 import org.junit.jupiter.api.Test;
 
 import java.nio.ByteBuffer;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -240,17 +241,33 @@ class SpanDecoderV0Test {
                 .isInstanceOf(IllegalStateException.class);
     }
 
+    @Test
+    void readSpanValue_spanOfAnotherVersion_throws() {
+        // TRACE_V2
+        SpanBo input = newMinimalSpan(TraceSourceType.PINPOINT);
+        Buffer value = wrap(encoder.encodeSpanColumnValue(new SpanEncodingContext<>(input)));
+
+        // The version decides the time unit of the span, so the column value is read only into a span of its version
+        SpanBo span = new SpanBo(SpanVersion.TRACE_V3, TraceSourceType.PINPOINT, new SpanOwner());
+        span.setCollectorAcceptTime(input.getCollectorAcceptTime());
+        SpanDecodingContext decCtx = new SpanDecodingContext(newTransactionId());
+
+        assertThatThrownBy(() -> decoder.readSpanValue(value, span, decCtx))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("version mismatch");
+    }
+
     private SpanBo newMinimalSpan(TraceSourceType type) {
         SpanOwner spanOwner = new SpanOwner();
         spanOwner.setAgentId("agent");
         spanOwner.setApplicationName("app");
         spanOwner.setAgentStartTime(100L);
 
-        SpanBo span = new SpanBo(type, spanOwner);
+        SpanBo span = new SpanBo(SpanVersion.TRACE_V2, type, spanOwner);
         span.setSpanId(1L);
         span.setParentSpanId(-1L);
         span.setServiceType((short) 1000);
-        span.setTraceTime(SpanVersion.TRACE_V2, System.currentTimeMillis(), 0);
+        span.setTraceTime(System.currentTimeMillis(), 0, TimeUnit.MILLISECONDS);
         span.setCollectorAcceptTime(System.currentTimeMillis());
         return span;
     }

@@ -18,13 +18,18 @@ package com.navercorp.pinpoint.common.server.io;
 
 import com.navercorp.pinpoint.common.server.bo.ParentApplication;
 import com.navercorp.pinpoint.common.server.bo.SpanBo;
+import com.navercorp.pinpoint.common.server.bo.SpanChunkBo;
+import com.navercorp.pinpoint.common.server.bo.SpanOwner;
+import com.navercorp.pinpoint.common.server.bo.TraceSourceType;
 import com.navercorp.pinpoint.common.server.trace.PinpointServerTraceId;
 import com.navercorp.pinpoint.common.server.trace.PinpointServerTraceIdV2;
 import com.navercorp.pinpoint.common.server.uid.ServiceUid;
 import com.navercorp.pinpoint.grpc.trace.PAcceptEvent;
 import com.navercorp.pinpoint.grpc.trace.PParentInfo;
 import com.navercorp.pinpoint.grpc.trace.PSpan;
+import com.navercorp.pinpoint.grpc.trace.PSpanChunk;
 import com.navercorp.pinpoint.grpc.trace.PTransactionId;
+import com.navercorp.pinpoint.io.SpanVersion;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -115,6 +120,33 @@ class GrpcSpanBinderTest {
                 () -> grpcSpanBinder.newSpanBo(newSpan("", 2), header, requestTime));
         Assertions.assertThrows(IllegalArgumentException.class,
                 () -> grpcSpanBinder.newSpanBo(newSpan("AAECAwQFBgcICQoLDA0ODw", 3), header, requestTime));
+    }
+
+    @Test
+    void bind_spanBoOfAnotherVersion() {
+        // the version of the pSpan is 0(TRACE_V1)
+        PSpan span = newSpan(null);
+        SpanBo spanBo = new SpanBo(SpanVersion.TRACE_V3, TraceSourceType.PINPOINT, SpanOwner.from(header));
+
+        // The trace time is set in the time unit of the spanBo version, so the versions have to be the same
+        Assertions.assertThrows(IllegalArgumentException.class, () -> grpcSpanBinder.bind(spanBo, span, requestTime));
+    }
+
+    @Test
+    void bind_spanChunkBoOfAnotherVersion() {
+        PTransactionId transactionId = PTransactionId.newBuilder()
+                .setAgentId("agentId")
+                .setAgentStartTime(1234)
+                .setSequence(1)
+                .build();
+        PSpanChunk spanChunk = PSpanChunk.newBuilder()
+                .setVersion(SpanVersion.TRACE_V2)
+                .setTransactionId(transactionId)
+                .build();
+        SpanChunkBo spanChunkBo = new SpanChunkBo(SpanVersion.TRACE_V3, TraceSourceType.PINPOINT, SpanOwner.from(header));
+
+        // The key time is set in the time unit of the spanChunkBo version, so the versions have to be the same
+        Assertions.assertThrows(IllegalArgumentException.class, () -> grpcSpanBinder.bind(spanChunkBo, spanChunk, requestTime));
     }
 
     private PSpan newSpan(String agentId, long agentStartTime) {

@@ -61,6 +61,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.TimeUnit;
 
 
 /**
@@ -99,11 +100,18 @@ public class GrpcSpanBinder {
     // Creates a SpanBo pre-populated with SpanOwner derived from the ServerHeader.
     public SpanBo newSpanBo(PSpan pSpan, ServerHeader serverHeader, long requestTime) {
         SpanOwner spanOwner = SpanOwner.from(serverHeader);
-        SpanBo spanBo = new SpanBo(traceSourceType, spanOwner);
+        SpanBo spanBo = new SpanBo(pSpan.getVersion(), traceSourceType, spanOwner);
         return bind(spanBo, pSpan, requestTime);
     }
 
+    /**
+     * Binds the pSpan to the spanBo.
+     * The spanBo has to be created with the version of the pSpan: the trace time is set in the time unit of its version.
+     */
     public SpanBo bind(SpanBo spanBo, PSpan pSpan, long requestTime) {
+        if (spanBo.getVersion() != pSpan.getVersion()) {
+            throw new IllegalArgumentException("version mismatch. spanBo:" + spanBo.getVersion() + " pSpan:" + pSpan.getVersion());
+        }
         spanBo.setCollectorAcceptTime(requestTime);
 
         if (!pSpan.hasTransactionId()) {
@@ -115,7 +123,7 @@ public class GrpcSpanBinder {
         spanBo.setSpanId(pSpan.getSpanId());
         spanBo.setParentSpanId(pSpan.getParentSpanId());
 
-        spanBo.setTraceTime(pSpan.getVersion(), pSpan.getStartTime(), pSpan.getElapsed());
+        spanBo.setTraceTime(pSpan.getStartTime(), pSpan.getElapsed(), TimeUnit.MILLISECONDS);
 
         spanBo.setServiceType(pSpan.getServiceType());
 
@@ -287,11 +295,18 @@ public class GrpcSpanBinder {
     // Creates a SpanChunkBo pre-populated with SpanOwner derived from the ServerHeader.
     public SpanChunkBo newSpanChunkBo(PSpanChunk pSpanChunk, ServerHeader serverHeader, long requestTime) {
         SpanOwner owner = SpanOwner.from(serverHeader);
-        SpanChunkBo spanChunkBo = new SpanChunkBo(traceSourceType, owner);
+        SpanChunkBo spanChunkBo = new SpanChunkBo(pSpanChunk.getVersion(), traceSourceType, owner);
         return bind(spanChunkBo, pSpanChunk, requestTime);
     }
 
+    /**
+     * Binds the pSpanChunk to the spanChunkBo.
+     * The spanChunkBo has to be created with the version of the pSpanChunk: the key time is set in the time unit of its version.
+     */
     public SpanChunkBo bind(SpanChunkBo spanChunkBo, PSpanChunk pSpanChunk, long requestTime) {
+        if (spanChunkBo.getVersion() != pSpanChunk.getVersion()) {
+            throw new IllegalArgumentException("version mismatch. spanChunkBo:" + spanChunkBo.getVersion() + " pSpanChunk:" + pSpanChunk.getVersion());
+        }
         spanChunkBo.setCollectorAcceptTime(requestTime);
 
         spanChunkBo.setApplicationServiceType((short) pSpanChunk.getApplicationServiceType());
@@ -308,7 +323,7 @@ public class GrpcSpanBinder {
             throw new IllegalStateException("PTransactionId is not set");
         }
 
-        spanChunkBo.setTraceTime(pSpanChunk.getVersion(), pSpanChunk.getKeyTime());
+        spanChunkBo.setTraceTime(pSpanChunk.getKeyTime(), TimeUnit.MILLISECONDS);
 
         spanChunkBo.setSpanId(pSpanChunk.getSpanId());
         spanChunkBo.setEndPoint(pSpanChunk.getEndPoint());

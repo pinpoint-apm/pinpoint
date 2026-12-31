@@ -19,7 +19,8 @@ import com.navercorp.pinpoint.common.server.bo.LocalAsyncIdBo;
 import com.navercorp.pinpoint.common.server.bo.SpanBo;
 import com.navercorp.pinpoint.common.server.bo.SpanChunkBo;
 import com.navercorp.pinpoint.common.server.bo.SpanEventBo;
-import com.navercorp.pinpoint.io.SpanVersion;
+
+import java.util.concurrent.TimeUnit;
 
 /**
  * @author jaehong.kim
@@ -46,7 +47,7 @@ public class CallStackMock {
 
     public CallStackMock(boolean async, int asyncId) {
         this.spanBo = new SpanBo();
-        this.spanBo.setTraceTime(SpanVersion.TRACE_V1, currentTime, 0);
+        this.spanBo.setTraceTime(currentTime, 0, TimeUnit.MILLISECONDS);
         currentTime++;
 
         this.async = async;

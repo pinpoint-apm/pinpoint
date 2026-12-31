@@ -31,6 +31,7 @@ import com.navercorp.pinpoint.io.SpanVersion;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 /**
  * @author jaehong.kim
@@ -49,9 +50,9 @@ public class MetaSpanCallTreeFactory {
         spanOwner.setAgentId(UNKNOWN_AGENT_ID);
         spanOwner.setApplicationName("UNKNOWN");
 
-        final SpanBo rootSpan = new SpanBo(TraceSourceType.PINPOINT, spanOwner);
+        final SpanBo rootSpan = new SpanBo(SpanVersion.TRACE_V1, TraceSourceType.PINPOINT, spanOwner);
         rootSpan.setTransactionId(new PinpointServerTraceId(UNKNOWN_AGENT_ID, AGENT_START_TIME, 0));
-        rootSpan.setTraceTime(SpanVersion.TRACE_V1, startTimeMillis, 0);
+        rootSpan.setTraceTime(startTimeMillis, 0, TimeUnit.MILLISECONDS);
         rootSpan.setServiceType(ServiceType.UNKNOWN.getCode());
 
         ApiMetaDataBo apiMetaData = new ApiMetaDataBo(UNKNOWN_AGENT_ID, AGENT_START_TIME, 0, LineNumber.NO_LINE_NUMBER,
@@ -73,10 +74,10 @@ public class MetaSpanCallTreeFactory {
         spanOwner.setAgentId(CORRUPTED_AGENT_ID);
         spanOwner.setApplicationName("CORRUPTED");
 
-        final SpanBo rootSpan = new SpanBo(TraceSourceType.PINPOINT, spanOwner);
+        final SpanBo rootSpan = new SpanBo(SpanVersion.TRACE_V1, TraceSourceType.PINPOINT, spanOwner);
         rootSpan.setParentSpanId(parentSpanId);
         rootSpan.setSpanId(spanId);
-        rootSpan.setTraceTime(SpanVersion.TRACE_V1, startTimeMillis, 0);
+        rootSpan.setTraceTime(startTimeMillis, 0, TimeUnit.MILLISECONDS);
 
         rootSpan.setTransactionId(new PinpointServerTraceId(CORRUPTED_AGENT_ID, AGENT_START_TIME, 0));
         rootSpan.setServiceType(ServiceType.UNKNOWN.getCode());

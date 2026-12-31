@@ -17,7 +17,6 @@ package com.navercorp.pinpoint.web.trace.span;
 
 import com.navercorp.pinpoint.common.server.bo.SpanBo;
 import com.navercorp.pinpoint.common.server.bo.SpanEventBo;
-import com.navercorp.pinpoint.io.SpanVersion;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -29,6 +28,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Queue;
 import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -544,7 +544,7 @@ public class CallTreeIteratorTest {
 
     private SpanBo newSpanBo(long startTime, int elapsed) {
         final SpanBo spanBo = new SpanBo();
-        spanBo.setTraceTime(SpanVersion.TRACE_V1, startTime, elapsed);
+        spanBo.setTraceTime(startTime, elapsed, TimeUnit.MILLISECONDS);
         return spanBo;
     }
 

@@ -21,11 +21,11 @@ import com.navercorp.pinpoint.common.server.bo.SpanChunkBo;
 import com.navercorp.pinpoint.common.server.bo.SpanEventBo;
 import com.navercorp.pinpoint.common.server.bo.SpanOwner;
 import com.navercorp.pinpoint.common.server.bo.TraceSourceType;
-import com.navercorp.pinpoint.io.SpanVersion;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -323,7 +323,7 @@ public class CallTreeTest {
 
     private Align makeSpanAlign(long startTime, int elapsed) {
         SpanBo span = newSpanBo("applicationId", "agentId");
-        span.setTraceTime(SpanVersion.TRACE_V1, startTime, elapsed);
+        span.setTraceTime(startTime, elapsed, TimeUnit.MILLISECONDS);
 
         return new SpanAlign(span);
     }
@@ -356,8 +356,7 @@ public class CallTreeTest {
         chunkOwner.setApplicationName(spanOwner.getApplicationName());
         chunkOwner.setAgentStartTime(spanOwner.getAgentStartTime());
 
-        SpanChunkBo spanChunkBo = new SpanChunkBo(TraceSourceType.PINPOINT, chunkOwner);
-        spanChunkBo.setVersion(span.getVersion());
+        SpanChunkBo spanChunkBo = new SpanChunkBo(span.getVersion(), TraceSourceType.PINPOINT, chunkOwner);
         spanChunkBo.setTransactionId(span.getTransactionId());
         spanChunkBo.setSpanId(span.getSpanId());
         spanChunkBo.setApplicationServiceType(span.getApplicationServiceType());

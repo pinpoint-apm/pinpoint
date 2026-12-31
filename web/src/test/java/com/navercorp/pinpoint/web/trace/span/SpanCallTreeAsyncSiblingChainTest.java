@@ -19,6 +19,8 @@ import com.navercorp.pinpoint.common.server.bo.LocalAsyncIdBo;
 import com.navercorp.pinpoint.common.server.bo.SpanBo;
 import com.navercorp.pinpoint.common.server.bo.SpanChunkBo;
 import com.navercorp.pinpoint.common.server.bo.SpanEventBo;
+import com.navercorp.pinpoint.common.server.bo.SpanOwner;
+import com.navercorp.pinpoint.common.server.bo.TraceSourceType;
 import com.navercorp.pinpoint.common.trace.ServiceType;
 import com.navercorp.pinpoint.io.SpanVersion;
 import com.navercorp.pinpoint.loader.service.ServiceTypeRegistryService;
@@ -29,6 +31,7 @@ import org.mockito.Mockito;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -102,10 +105,10 @@ public class SpanCallTreeAsyncSiblingChainTest {
      */
     @Test
     public void interleavedAsyncChunksRenderAllEvents() {
-        SpanBo span = new SpanBo();
+        SpanBo span = new SpanBo(SpanVersion.TRACE_V2, TraceSourceType.PINPOINT, new SpanOwner());
         span.setParentSpanId(-1);
         span.setSpanId(4996147925326375894L);
-        span.setTraceTime(SpanVersion.TRACE_V2, 1785831583185L, 324);
+        span.setTraceTime(1785831583185L, 324, TimeUnit.MILLISECONDS);
         span.setCollectorAcceptTime(42);
 
         SpanChunkBo chunk;
@@ -235,8 +238,8 @@ public class SpanCallTreeAsyncSiblingChainTest {
     }
 
     private SpanBo newSpan() {
-        SpanBo span = new SpanBo();
-        span.setTraceTime(SpanVersion.TRACE_V2, SPAN_START_TIME, 500);
+        SpanBo span = new SpanBo(SpanVersion.TRACE_V2, TraceSourceType.PINPOINT, new SpanOwner());
+        span.setTraceTime(SPAN_START_TIME, 500, TimeUnit.MILLISECONDS);
         return span;
     }
 

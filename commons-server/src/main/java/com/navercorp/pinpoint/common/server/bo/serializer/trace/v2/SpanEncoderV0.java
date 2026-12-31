@@ -209,20 +209,18 @@ public class SpanEncoderV0 implements SpanEncoder {
         // prevSpanEvent coding
         long spanEventBaseTimeNanos = 0;
         if (version == SpanVersion.TRACE_V3) {
-            if (!span.hasEndTime()) {
-                throw new IllegalStateException("span end time is not set");
-            }
             final long startTime = span.getStartTimeNanos();
             final long collectorAcceptTimeNanos = TimeUnit.MILLISECONDS.toNanos(span.getCollectorAcceptTime());
             buffer.putSVLong(collectorAcceptTimeNanos - startTime);
-            final long endTime = span.getEndTimeNanos();
-            buffer.putVLong(Math.max(endTime - startTime, 0));
+            buffer.putVLong(Math.max(span.getElapsedNanos(), 0));
             spanEventBaseTimeNanos = startTime;
         } else {
             final long startTime = span.getStartTimeMillis();
             final long startTimeDelta = span.getCollectorAcceptTime() - startTime;
             buffer.putVLong(startTimeDelta);
         }
+        // elapsed millis. In TRACE_V3 it is derived from the elapsed nanos above,
+        // but it stays in the released TRACE_V3 layout for the readers that take it from here
         buffer.putVInt(span.getElapsed());
 
 

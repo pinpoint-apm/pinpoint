@@ -73,7 +73,10 @@ public class SpanDecoderV0 implements SpanDecoder {
 
     private SpanChunkBo readSpanChunk(Buffer qualifier, Buffer columnValue, SpanDecodingContext decodingContext,
                                       SpanHeader header) {
-        final SpanChunkBo spanChunk = new SpanChunkBo(header.getTraceSourceType(), new SpanOwner());
+        // The span chunk is created with the version, the first byte of the column value.
+        // getByte() does not move the read position: the version is consumed by readSpanChunkValue()
+        final byte version = columnValue.getByte(0);
+        final SpanChunkBo spanChunk = new SpanChunkBo(version, header.getTraceSourceType(), new SpanOwner());
 
         final ServerTraceId transactionId = decodingContext.getTransactionId(header.getTraceSourceType());
         spanChunk.setTransactionId(transactionId);
@@ -90,7 +93,10 @@ public class SpanDecoderV0 implements SpanDecoder {
 
     private SpanBo readSpan(Buffer qualifier, Buffer columnValue, SpanDecodingContext decodingContext,
                             SpanHeader header) {
-        final SpanBo span = new SpanBo(header.getTraceSourceType(), new SpanOwner());
+        // The span is created with the version, the first byte of the column value.
+        // getByte() does not move the read position: the version is consumed by readSpanValue()
+        final byte version = columnValue.getByte(0);
+        final SpanBo span = new SpanBo(version, header.getTraceSourceType(), new SpanOwner());
 
         final ServerTraceId transactionId = decodingContext.getTransactionId(header.getTraceSourceType());
         span.setTransactionId(transactionId);
@@ -110,20 +116,26 @@ public class SpanDecoderV0 implements SpanDecoder {
         if (version == SpanVersion.TRACE_V3) {
             // keyTime is an absolute epoch-nanos value; it does not depend on collectorAcceptTime.
             final long keyTime = buffer.readVLong();
-            spanChunk.setTraceTime(version, keyTime);
+            spanChunk.setTraceTime(keyTime, TimeUnit.NANOSECONDS);
             spanEventBaseTimeNanos = keyTime;
         } else if (version == SpanVersion.TRACE_V2) {
             final long keyTime = buffer.readVLong();
-            spanChunk.setTraceTime(version, keyTime);
-        } else {
-            spanChunk.setVersion(version);
+            spanChunk.setTraceTime(keyTime, TimeUnit.MILLISECONDS);
         }
 
         readSpanEvent(spanChunk::addSpanEvent, buffer, decodingContext, SEQUENCE_SPAN_EVENT_FILTER, version, spanEventBaseTimeNanos);
     }
 
+    /**
+     * Reads the column value into the span.
+     * The span has to be created with the version of the column value.
+     */
     public void readSpanValue(Buffer buffer, SpanBo span, SpanDecodingContext decodingContext) {
         final byte version = buffer.readByte();
+        if (version != span.getRawVersion()) {
+            throw new IllegalStateException("version mismatch. span:" + span.getVersion()
+                    + " columnValue:" + Byte.toUnsignedInt(version));
+        }
 
         final SpanBitField bitField = new SpanBitField(buffer.readByte());
 
@@ -150,14 +162,15 @@ public class SpanDecoderV0 implements SpanDecoder {
         if (version == SpanVersion.TRACE_V3) {
             final long startTimeDelta = buffer.readSVLong();
             final long startTime = TimeUnit.MILLISECONDS.toNanos(span.getCollectorAcceptTime()) - startTimeDelta;
-            final long endTime = startTime + buffer.readVLong();
-            final int elapsed = buffer.readVInt();
-            span.setTraceTime(version, startTime, endTime, elapsed);
+            final long elapsedNanos = buffer.readVLong();
+            // elapsed millis of the TRACE_V3 layout: it is derived from elapsedNanos, so the stored value is skipped
+            buffer.readVInt();
+            span.setTraceTime(startTime, elapsedNanos, TimeUnit.NANOSECONDS);
         } else {
             final long startTimeDelta = buffer.readVLong();
             final long startTime = span.getCollectorAcceptTime() - startTimeDelta;
             final int elapsed = buffer.readVInt();
-            span.setTraceTime(version, startTime, elapsed);
+            span.setTraceTime(startTime, elapsed, TimeUnit.MILLISECONDS);
         }
 
         span.setRpc(buffer.readPrefixedString());

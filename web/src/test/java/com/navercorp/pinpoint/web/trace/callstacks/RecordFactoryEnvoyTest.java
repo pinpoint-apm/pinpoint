@@ -16,6 +16,8 @@
 
 package com.navercorp.pinpoint.web.trace.callstacks;
 
+import com.navercorp.pinpoint.common.server.bo.SpanOwner;
+import com.navercorp.pinpoint.common.server.bo.TraceSourceType;
 import tools.jackson.databind.json.JsonMapper;
 import com.navercorp.pinpoint.common.server.bo.AnnotationBo;
 import com.navercorp.pinpoint.common.server.bo.SpanBo;
@@ -34,6 +36,8 @@ import com.navercorp.pinpoint.web.trace.span.SpanEventAlign;
 import com.navercorp.pinpoint.web.util.EnvoyTraceMetadata;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
@@ -56,14 +60,14 @@ public class RecordFactoryEnvoyTest {
 
     @Test
     void envoySpanEvents() {
-        SpanBo span = new SpanBo();
+        SpanBo span = new SpanBo(SpanVersion.TRACE_V2, TraceSourceType.PINPOINT, new SpanOwner());
         span.getSpanOwner().setAgentId("envoy-agent");
         span.getSpanOwner().setApplicationName("envoy-proxy");
         span.setTransactionId(new PinpointServerTraceId("envoy-agent", 1000L, 1));
         span.setServiceType(ENVOY);
         span.setApplicationServiceType(ENVOY);
         span.setRpc("/api");
-        span.setTraceTime(SpanVersion.TRACE_V2, 1000L, 100);
+        span.setTraceTime(1000L, 100, TimeUnit.MILLISECONDS);
 
         SpanEventBo rootEvent = new SpanEventBo();
         rootEvent.setDepth(1);

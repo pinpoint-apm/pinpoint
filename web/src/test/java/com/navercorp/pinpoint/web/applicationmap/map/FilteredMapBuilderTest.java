@@ -50,6 +50,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
 import java.util.Random;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -197,7 +198,7 @@ public class FilteredMapBuilderTest {
         span.setTransactionId(OtelServerTraceId.of(traceIdHex));
         span.setSpanId(spanId);
         span.setParentSpanId(-1);
-        span.setTraceTime(0, 1000L, 100);
+        span.setTraceTime(1000L, 100, TimeUnit.MILLISECONDS);
         span.setCollectorAcceptTime(1100L);
         return span;
     }

@@ -92,7 +92,7 @@ public class OtlpTraceSpanMapper {
 
         final SpanOwner owner = newSpanOwner(idAndName, agentStartTimeMillis, startTimeNanos);
 
-        SpanBo spanBo = new SpanBo(TraceSourceType.OPENTELEMETRY, owner);
+        SpanBo spanBo = new SpanBo(SpanVersion.TRACE_V3, TraceSourceType.OPENTELEMETRY, owner);
         // Application-level type is always the generic OTel server type. The span-level
         // serviceType assigned below may specialize (GRPC_SERVER, KAFKA_CLIENT, ...) without
         // leaking into application-keyed storage via the applicationServiceType fallback
@@ -103,8 +103,7 @@ public class OtlpTraceSpanMapper {
         spanBo.setParentSpanId(OtlpTraceMapperUtils.getParentSpanId(span.getParentSpanId()));
         final long endTimeNanos = Math.max(span.getEndTimeUnixNano(), startTimeNanos);
         final long elapsedNanos = endTimeNanos - startTimeNanos;
-        int elapsed = (int) TimeUnit.NANOSECONDS.toMillis(elapsedNanos);
-        spanBo.setTraceTime(SpanVersion.TRACE_V3, startTimeNanos, endTimeNanos, elapsed);
+        spanBo.setTraceTime(startTimeNanos, elapsedNanos, TimeUnit.NANOSECONDS);
         spanBo.setCollectorAcceptTime(System.currentTimeMillis());
         spanBo.setFlag((short) 0);
         spanBo.setExceptionClass(null);

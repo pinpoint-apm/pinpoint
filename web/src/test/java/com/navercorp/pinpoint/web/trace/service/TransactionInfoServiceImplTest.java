@@ -17,6 +17,8 @@
 package com.navercorp.pinpoint.web.trace.service;
 
 import com.navercorp.pinpoint.common.server.bo.SpanBo;
+import com.navercorp.pinpoint.common.server.bo.SpanOwner;
+import com.navercorp.pinpoint.common.server.bo.TraceSourceType;
 import com.navercorp.pinpoint.common.server.trace.ApiParserProvider;
 import com.navercorp.pinpoint.common.server.trace.PinpointServerTraceId;
 import com.navercorp.pinpoint.common.server.uid.ServiceUid;
@@ -37,6 +39,7 @@ import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.Optional;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -90,7 +93,7 @@ public class TransactionInfoServiceImplTest {
     }
 
     private static CallTree newCallTree(String agentId, String applicationName, long spanId, long parentSpanId) {
-        SpanBo spanBo = new SpanBo();
+        SpanBo spanBo = new SpanBo(SpanVersion.TRACE_V2, TraceSourceType.PINPOINT, new SpanOwner());
         spanBo.getSpanOwner().setAgentId(agentId);
         spanBo.getSpanOwner().setAgentName("");
         spanBo.getSpanOwner().setApplicationName(applicationName);
@@ -99,7 +102,7 @@ public class TransactionInfoServiceImplTest {
         spanBo.setTransactionId(new PinpointServerTraceId("agent-a", START_TIME, 1));
         spanBo.setSpanId(spanId);
         spanBo.setParentSpanId(parentSpanId);
-        spanBo.setTraceTime(SpanVersion.TRACE_V2, START_TIME, 10);
+        spanBo.setTraceTime(START_TIME, 10, TimeUnit.MILLISECONDS);
         return new SpanCallTree(new SpanAlign(spanBo));
     }
 

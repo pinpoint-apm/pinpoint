@@ -26,6 +26,7 @@ import org.jspecify.annotations.NonNull;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.TimeUnit;
 
 /**
  * @author Woonduk Kang(emeroad)
@@ -34,7 +35,8 @@ public class SpanChunkBo implements BasicSpan {
 
     private static final int UNDEFINED = ServiceType.UNDEFINED.getCode();
 
-    private byte version = 0;
+    // It is fixed when the span chunk is created: it decides the time unit of keyTime
+    private final byte version;
     @NonNull
     private final TraceSourceType traceSourceType;
     private final SpanOwner owner;
@@ -63,17 +65,28 @@ public class SpanChunkBo implements BasicSpan {
     }
 
     public SpanChunkBo(TraceSourceType traceSourceType, SpanOwner owner) {
+        this(SpanVersion.TRACE_V1, traceSourceType, owner);
+    }
+
+    /**
+     * @param version the version as a number, 0 ~ 255
+     */
+    public SpanChunkBo(int version, TraceSourceType traceSourceType, SpanOwner owner) {
+        this(ByteUtils.toUnsignedByte(version), traceSourceType, owner);
+    }
+
+    /**
+     * @param version the version as the unsigned byte that is stored. It is kept as it is
+     */
+    public SpanChunkBo(byte version, TraceSourceType traceSourceType, SpanOwner owner) {
         this.traceSourceType = Objects.requireNonNull(traceSourceType, "traceSourceType");
         this.owner = Objects.requireNonNull(owner, "owner");
+        this.version = version;
     }
 
     @Override
     public int getVersion() {
         return Byte.toUnsignedInt(version);
-    }
-
-    public void setVersion(int version) {
-        this.version = ByteUtils.toUnsignedByte(version);
     }
 
     @NonNull
@@ -138,28 +151,31 @@ public class SpanChunkBo implements BasicSpan {
         this.spanId = spanId;
     }
 
-    private TraceTimeAccessor timeAccessor() {
-        return TraceTimeAccessor.ofVersion(this.version);
+    private TimeUnit timeUnit() {
+        return TraceTimeUnit.ofVersion(this.version);
     }
 
     public long getKeyTimeMillis() {
-        return timeAccessor().toMillis(keyTime);
+        return timeUnit().toMillis(keyTime);
     }
 
     public long getKeyTimeNanos() {
-        return timeAccessor().toNanos(keyTime);
+        return timeUnit().toNanos(keyTime);
     }
 
     /**
-     * Sets the span chunk time fields as one versioned unit.
-     * TRACE_V2 uses epoch millis. TRACE_V3 uses epoch nanos.
+     * Sets the span chunk time field: the epoch time of the key.
+     * It is kept in the time unit of the version: millis for TRACE_V2, nanos for TRACE_V3.
+     * A time of a finer unit than the version is truncated.
+     *
+     * @param unit the time unit of keyTime
      */
-    public void setTraceTime(int version, long keyTime) {
+    public void setTraceTime(long keyTime, TimeUnit unit) {
+        Objects.requireNonNull(unit, "unit");
         if (version != SpanVersion.TRACE_V2 && version != SpanVersion.TRACE_V3) {
             throw new IllegalArgumentException("span chunk keyTime is only supported for TRACE_V2 or TRACE_V3");
         }
-        setVersion(version);
-        this.keyTime = keyTime;
+        this.keyTime = timeUnit().convert(keyTime, unit);
     }
 
     public String getEndPoint() {
