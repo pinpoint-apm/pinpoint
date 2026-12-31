@@ -32,6 +32,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Random;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
 @Component
@@ -47,7 +48,7 @@ public class OtlpTraceSpanChunkMapper {
     SpanChunkBo map(IdAndName idAndName, Span span, InstrumentationScope scope) {
         final SpanOwner owner = newSpanOwner(idAndName);
 
-        SpanChunkBo spanChunkBo = new SpanChunkBo(TraceSourceType.OPENTELEMETRY, owner);
+        SpanChunkBo spanChunkBo = new SpanChunkBo(SpanVersion.TRACE_V3, TraceSourceType.OPENTELEMETRY, owner);
 
         final long startTimeNanos = span.getStartTimeUnixNano();
         spanChunkBo.setTransactionId(new OtelServerTraceId(span.getTraceId().toByteArray()));
@@ -58,7 +59,7 @@ public class OtlpTraceSpanChunkMapper {
         spanChunkBo.addSpanEventBoList(spanEventBoList);
         spanChunkBo.setCollectorAcceptTime(System.currentTimeMillis());
         // spanChunkBo.setLocalAsyncId();
-        spanChunkBo.setTraceTime(SpanVersion.TRACE_V3, startTimeNanos);
+        spanChunkBo.setTraceTime(startTimeNanos, TimeUnit.NANOSECONDS);
 
         return spanChunkBo;
     }

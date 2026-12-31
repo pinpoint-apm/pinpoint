@@ -43,6 +43,8 @@ import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.nio.ByteBuffer;
 import java.util.List;
 import java.util.Random;
@@ -321,24 +323,85 @@ public class SpanEncoderTest {
 
     @Test
     public void testEncodeSpanColumnValue_traceV3_preservesNanos() {
-        SpanBo spanBo = randomComplexSpan();
-        setTraceV3Time(spanBo);
+        SpanBo spanBo = toTraceV3(randomComplexSpan());
 
         assertSpan(spanBo);
     }
 
     @Test
+    public void testEncodeSpanColumnValue_traceV3_keepsElapsedMillisInLayout() {
+        final long elapsedNanos = 5_400_000;
+        SpanBo spanBo = newRootSpanV3(elapsedNanos);
+
+        Buffer column = wrapBuffer(spanEncoder.encodeSpanColumnValue(new SpanEncodingContext<>(spanBo)));
+        readToSpanTime(column);
+
+        // start time delta from the collectorAcceptTime
+        column.readSVLong();
+        Assertions.assertThat(column.readVLong()).isEqualTo(elapsedNanos);
+        // The released TRACE_V3 layout has the elapsed millis after the elapsed nanos.
+        // It has to be written as long as the layout is TRACE_V3: the released decoder takes the elapsed time from it
+        Assertions.assertThat(column.readVInt()).isEqualTo(5);
+    }
+
+    @Test
+    public void testDecodeSpanColumnValue_traceV3_derivesElapsedMillisFromNanos() {
+        final long elapsedNanos = 5_400_000;
+        SpanBo spanBo = newRootSpanV3(elapsedNanos);
+
+        SpanEncodingContext<SpanBo> encodingContext = new SpanEncodingContext<>(spanBo);
+        Buffer qualifier = wrapBuffer(spanEncoder.encodeSpanQualifier(encodingContext));
+        ByteBuffer columnValue = spanEncoder.encodeSpanColumnValue(encodingContext);
+        byte[] columnBytes = new byte[columnValue.remaining()];
+        columnValue.get(columnBytes);
+
+        // overwrite the stored elapsed millis with a value that does not match the elapsed nanos: 5 -> 9
+        Buffer column = new FixedBuffer(columnBytes);
+        readToSpanTime(column);
+        column.readSVLong();
+        column.readVLong();
+        final int elapsedMillisOffset = column.getOffset();
+        Assertions.assertThat(column.readVInt()).isEqualTo(5);
+        columnBytes[elapsedMillisOffset] = 9;
+
+        SpanDecodingContext decodingContext = new SpanDecodingContext(spanBo.getTransactionId());
+        decodingContext.setCollectorAcceptedTime(spanBo.getCollectorAcceptTime());
+        SpanBo decode = (SpanBo) spanDecoder.decode(qualifier, new FixedBuffer(columnBytes), decodingContext);
+
+        Assertions.assertThat(decode.getElapsedNanos()).isEqualTo(elapsedNanos);
+        Assertions.assertThat(decode.getElapsed()).isEqualTo(5);
+        Assertions.assertThat(decode.getEndTimeNanos()).isEqualTo(spanBo.getEndTimeNanos());
+    }
+
+    private SpanBo newRootSpanV3(long elapsedNanos) {
+        SpanBo source = randomSpan();
+        SpanBo spanBo = copyOf(source, SpanVersion.TRACE_V3);
+        // fixed-size header before the span time: version(1) + bitfield(1) + serviceType(2)
+        spanBo.setParentSpanId(-1);
+        spanBo.setApplicationServiceType(spanBo.getServiceType());
+        spanBo.setTraceTime(source.getStartTimeNanos() + 123_456, elapsedNanos, TimeUnit.NANOSECONDS);
+        spanBo.setCollectorAcceptTime(getCollectorAcceptTime());
+        return spanBo;
+    }
+
+    private void readToSpanTime(Buffer column) {
+        Assertions.assertThat(column.readByte()).isEqualTo(SpanVersion.TRACE_V3);
+        // bitfield
+        column.readByte();
+        // serviceType
+        column.readShort();
+    }
+
+    @Test
     public void testEncodeSpanChunkColumnValue_traceV3_preservesNanos() {
-        SpanChunkBo spanChunkBo = randomComplexSpanChunk();
-        setTraceV3Time(spanChunkBo);
+        SpanChunkBo spanChunkBo = toTraceV3(randomComplexSpanChunk());
 
         assertSpanChunk(spanChunkBo);
     }
 
     @Test
     public void testEncodeSpanColumnValue_traceV3_preservesNegativeSpanEventStartOffset() {
-        SpanBo spanBo = randomComplexSpan();
-        setTraceV3Time(spanBo);
+        SpanBo spanBo = toTraceV3(randomComplexSpan());
 
         final SpanEventBo spanEventBo = spanBo.getSpanEventBoList().get(0);
         final long startTimeNanos = spanBo.getStartTimeNanos() - 123_456;
@@ -350,8 +413,7 @@ public class SpanEncoderTest {
 
     @Test
     public void testEncodeSpanChunkColumnValue_traceV3_keyTimeIndependentOfCollectorAcceptTime() {
-        SpanChunkBo spanChunkBo = randomComplexSpanChunk();
-        setTraceV3Time(spanChunkBo);
+        SpanChunkBo spanChunkBo = toTraceV3(randomComplexSpanChunk());
 
         final long encodeAcceptTime = getCollectorAcceptTime();
         spanChunkBo.setCollectorAcceptTime(encodeAcceptTime);
@@ -382,11 +444,10 @@ public class SpanEncoderTest {
 
     @Test
     public void testEncodeSpanColumnValue_traceV3_spanEventVersionMismatch() {
-        SpanBo spanBo = randomComplexSpan();
-        final long startTimeNanos = spanBo.getStartTimeNanos();
-        spanBo.setTraceTime(SpanVersion.TRACE_V3, startTimeNanos,
-                startTimeNanos + TimeUnit.MILLISECONDS.toNanos(spanBo.getElapsed()),
-                spanBo.getElapsed());
+        SpanBo source = randomComplexSpan();
+        // a TRACE_V3 span with the span events of the source, which are not TRACE_V3
+        SpanBo spanBo = copyOf(source, SpanVersion.TRACE_V3);
+        spanBo.setTraceTime(source.getStartTimeNanos(), TimeUnit.MILLISECONDS.toNanos(source.getElapsed()), TimeUnit.NANOSECONDS);
         spanBo.setCollectorAcceptTime(getCollectorAcceptTime());
 
         SpanEncodingContext<SpanBo> encodingContext = new SpanEncodingContext<>(spanBo);
@@ -396,24 +457,11 @@ public class SpanEncoderTest {
     }
 
     @Test
-    public void testEncodeSpanColumnValue_traceV3_spanEndTimestampRequired() {
-        SpanBo spanBo = randomSpan();
-        spanBo.setVersion(SpanVersion.TRACE_V3);
-        spanBo.setCollectorAcceptTime(getCollectorAcceptTime());
-
-        SpanEncodingContext<SpanBo> encodingContext = new SpanEncodingContext<>(spanBo);
-        Assertions.assertThatThrownBy(() -> spanEncoder.encodeSpanColumnValue(encodingContext))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("span end time is not set");
-    }
-
-    @Test
     public void testEncodeSpanColumnValue_traceV3_spanEventStartTimestampRequired() {
-        SpanBo spanBo = randomComplexSpan();
-        final long startTimeNanos = spanBo.getStartTimeNanos();
-        spanBo.setTraceTime(SpanVersion.TRACE_V3, startTimeNanos,
-                startTimeNanos + TimeUnit.MILLISECONDS.toNanos(spanBo.getElapsed()),
-                spanBo.getElapsed());
+        SpanBo source = randomComplexSpan();
+        // a TRACE_V3 span with the span events of the source, which are not TRACE_V3
+        SpanBo spanBo = copyOf(source, SpanVersion.TRACE_V3);
+        spanBo.setTraceTime(source.getStartTimeNanos(), TimeUnit.MILLISECONDS.toNanos(source.getElapsed()), TimeUnit.NANOSECONDS);
         spanBo.setCollectorAcceptTime(getCollectorAcceptTime());
 
         SpanEventBo spanEventBo = spanBo.getSpanEventBoList().get(0);
@@ -425,20 +473,55 @@ public class SpanEncoderTest {
                 .hasMessageContaining("span event start time is not set");
     }
 
-    private void setTraceV3Time(SpanBo spanBo) {
-        final long startTimeNanos = spanBo.getStartTimeNanos() + 123_456;
-        final long elapsedNanos = TimeUnit.MILLISECONDS.toNanos(spanBo.getElapsed()) + 789_123;
+    private SpanBo toTraceV3(SpanBo source) {
+        final long startTimeNanos = source.getStartTimeNanos() + 123_456;
+        final long elapsedNanos = TimeUnit.MILLISECONDS.toNanos(source.getElapsed()) + 789_123;
 
-        spanBo.setTraceTime(SpanVersion.TRACE_V3, startTimeNanos, startTimeNanos + elapsedNanos,
-                spanBo.getElapsed());
+        SpanBo spanBo = copyOf(source, SpanVersion.TRACE_V3);
+        spanBo.setTraceTime(startTimeNanos, elapsedNanos, TimeUnit.NANOSECONDS);
         setTraceV3SpanEventTime(spanBo.getSpanEventBoList(), startTimeNanos);
+        return spanBo;
     }
 
-    private void setTraceV3Time(SpanChunkBo spanChunkBo) {
-        final long keyTimeNanos = spanChunkBo.getKeyTimeNanos() + 123_456;
+    private SpanChunkBo toTraceV3(SpanChunkBo source) {
+        final long keyTimeNanos = source.getKeyTimeNanos() + 123_456;
 
-        spanChunkBo.setTraceTime(SpanVersion.TRACE_V3, keyTimeNanos);
+        SpanChunkBo spanChunkBo = copyOf(source, SpanVersion.TRACE_V3);
+        spanChunkBo.setTraceTime(keyTimeNanos, TimeUnit.NANOSECONDS);
         setTraceV3SpanEventTime(spanChunkBo.getSpanEventBoList(), keyTimeNanos);
+        return spanChunkBo;
+    }
+
+    // The version of a span and a span chunk is fixed when it is created,
+    // so one of another version is a new one that has the fields of the source
+    private SpanBo copyOf(SpanBo source, int version) {
+        SpanBo copy = new SpanBo(version, source.getTraceSourceType(), source.getSpanOwner());
+        copy.addSpanEventBoList(source.getSpanEventBoList());
+        copyFields(SpanBo.class, source, copy);
+        return copy;
+    }
+
+    private SpanChunkBo copyOf(SpanChunkBo source, int version) {
+        SpanChunkBo copy = new SpanChunkBo(version, source.getTraceSourceType(), source.getSpanOwner());
+        copy.addSpanEventBoList(source.getSpanEventBoList());
+        copyFields(SpanChunkBo.class, source, copy);
+        return copy;
+    }
+
+    // copies the fields that are set after the creation. The final fields are given to the constructor
+    private <T> void copyFields(Class<T> type, T source, T target) {
+        try {
+            for (Field field : type.getDeclaredFields()) {
+                final int modifiers = field.getModifiers();
+                if (Modifier.isStatic(modifiers) || Modifier.isFinal(modifiers)) {
+                    continue;
+                }
+                field.setAccessible(true);
+                field.set(target, field.get(source));
+            }
+        } catch (IllegalAccessException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private void setTraceV3SpanEventTime(List<SpanEventBo> spanEventBoList, long baseTimeNanos) {

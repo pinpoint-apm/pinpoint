@@ -16,6 +16,7 @@
 
 package com.navercorp.pinpoint.web.trace.callstacks;
 
+import com.navercorp.pinpoint.common.server.bo.SpanOwner;
 import tools.jackson.databind.json.JsonMapper;
 import com.navercorp.pinpoint.common.profiler.trace.AnnotationKeyRegistry;
 import com.navercorp.pinpoint.common.profiler.trace.TraceMetadataLoader;
@@ -55,6 +56,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -371,7 +373,7 @@ public class RecordFactoryTest {
     }
 
     private static SpanBo newSpanBo(SpanEventBo spanEventBo1) {
-        SpanBo spanBo = new SpanBo();
+        SpanBo spanBo = new SpanBo(SpanVersion.TRACE_V2, TraceSourceType.PINPOINT, new SpanOwner());
         spanBo.getSpanOwner().setAgentId("express-node-sample-id");
         spanBo.getSpanOwner().setAgentName("");
         spanBo.getSpanOwner().setApplicationName("express-node-sample-name");
@@ -383,7 +385,7 @@ public class RecordFactoryTest {
         spanBo.setParentSpanId(-1);
 //        spanBo.setParentApplicationName(null);
 //        spanBo.setParentApplicationServiceType((short) 0);
-        spanBo.setTraceTime(SpanVersion.TRACE_V2, 1670305848569L, 14);
+        spanBo.setTraceTime(1670305848569L, 14, TimeUnit.MILLISECONDS);
         spanBo.setRpc("/");
         spanBo.setServiceType(1400);
         spanBo.setEndPoint("localhost:3000");

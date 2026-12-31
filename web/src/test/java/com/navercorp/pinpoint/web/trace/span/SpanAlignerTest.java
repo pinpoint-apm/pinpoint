@@ -19,13 +19,13 @@ package com.navercorp.pinpoint.web.trace.span;
 import com.navercorp.pinpoint.common.server.bo.SpanBo;
 import com.navercorp.pinpoint.common.server.bo.SpanEventBo;
 import com.navercorp.pinpoint.common.trace.ServiceType;
-import com.navercorp.pinpoint.io.SpanVersion;
 import com.navercorp.pinpoint.loader.service.ServiceTypeRegistryService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 
 /**
@@ -286,7 +286,7 @@ public class SpanAlignerTest {
         SpanBo span = new SpanBo();
         span.setParentSpanId(0);
         span.setSpanId(1);
-        span.setTraceTime(SpanVersion.TRACE_V1, 1, 0);
+        span.setTraceTime(1, 0, TimeUnit.MILLISECONDS);
 
         span.addSpanEvent(makeSpanEvent(0, 1, -1));
         span.addSpanEvent(makeSpanEvent(1, 2, 100, 2));
@@ -297,7 +297,7 @@ public class SpanAlignerTest {
         SpanBo nextSpan = new SpanBo();
         nextSpan.setParentSpanId(100);
         nextSpan.setSpanId(200);
-        nextSpan.setTraceTime(SpanVersion.TRACE_V1, 0, 0);  // too fast
+        nextSpan.setTraceTime(0, 0, TimeUnit.MILLISECONDS);  // too fast
 
         nextSpan.addSpanEvent(makeSpanEvent(0, 1, -1));
         nextSpan.addSpanEvent(makeSpanEvent(1, 2, -1));

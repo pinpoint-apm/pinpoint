@@ -21,6 +21,8 @@ import com.navercorp.pinpoint.applicationmap.rawdata.LinkDataMap;
 import com.navercorp.pinpoint.common.server.bo.Application;
 import com.navercorp.pinpoint.common.server.bo.SpanBo;
 import com.navercorp.pinpoint.common.server.bo.SpanEventBo;
+import com.navercorp.pinpoint.common.server.bo.SpanOwner;
+import com.navercorp.pinpoint.common.server.bo.TraceSourceType;
 import com.navercorp.pinpoint.common.server.trace.PinpointServerTraceId;
 import com.navercorp.pinpoint.common.timeseries.time.Range;
 import com.navercorp.pinpoint.common.timeseries.window.TimeWindow;
@@ -35,6 +37,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -80,7 +83,7 @@ public class FilteredMapBuilderEnvoyTest {
     void tracedUpstreamIsLinkedFromEnvoy() {
         SpanBo envoy = newEnvoySpan();
         // only the retry reached the traced upstream
-        SpanBo backend = new SpanBo();
+        SpanBo backend = new SpanBo(SpanVersion.TRACE_V2, TraceSourceType.PINPOINT, new SpanOwner());
         backend.getSpanOwner().setAgentId("backend-agent");
         backend.getSpanOwner().setApplicationName("backend");
         backend.setTransactionId(envoy.getTransactionId());
@@ -89,7 +92,7 @@ public class FilteredMapBuilderEnvoyTest {
         backend.setServiceType(ServiceType.STAND_ALONE.getCode());
         backend.setApplicationServiceType(ServiceType.STAND_ALONE.getCode());
         backend.setAcceptorHost(AUTHORITY);
-        backend.setTraceTime(SpanVersion.TRACE_V2, START_TIME + 40, 15);
+        backend.setTraceTime(START_TIME + 40, 15, TimeUnit.MILLISECONDS);
         backend.setCollectorAcceptTime(START_TIME + 60);
 
         FilteredMap filteredMap = newBuilder().addTransaction(List.of(envoy, backend)).build();
@@ -106,7 +109,7 @@ public class FilteredMapBuilderEnvoyTest {
     }
 
     private static SpanBo newEnvoySpan() {
-        SpanBo span = new SpanBo();
+        SpanBo span = new SpanBo(SpanVersion.TRACE_V2, TraceSourceType.PINPOINT, new SpanOwner());
         span.getSpanOwner().setAgentId("envoy-agent");
         span.getSpanOwner().setApplicationName(ENVOY_APP);
         span.setTransactionId(new PinpointServerTraceId("envoy-agent", START_TIME, 1));
@@ -116,7 +119,7 @@ public class FilteredMapBuilderEnvoyTest {
         span.setApplicationServiceType(ENVOY);
         span.setRpc("/api");
         span.setEndPoint("envoy:10000");
-        span.setTraceTime(SpanVersion.TRACE_V2, START_TIME, 100);
+        span.setTraceTime(START_TIME, 100, TimeUnit.MILLISECONDS);
         span.setCollectorAcceptTime(START_TIME + 110);
 
         SpanEventBo rootEvent = new SpanEventBo();

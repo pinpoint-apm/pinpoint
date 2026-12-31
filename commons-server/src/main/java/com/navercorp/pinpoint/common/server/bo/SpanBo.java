@@ -34,10 +34,10 @@ import java.util.concurrent.TimeUnit;
 public class SpanBo implements BasicSpan {
 
     private static final int UNDEFINED = ServiceType.UNDEFINED.getCode();
-    public static final long DEFAULT_END_TIME = -1L;
 
-    // version 0 means that the type of prefix's size is int
-    private byte version = 0;
+    // version 0 means that the type of prefix's size is int.
+    // It is fixed when the span is created: it decides the time unit of startTime and elapsed
+    private final byte version;
 
     @NonNull
     private final TraceSourceType traceSourceType;
@@ -51,9 +51,10 @@ public class SpanBo implements BasicSpan {
 
     private ParentApplication parentApplication;
 
+    // startTime and elapsed are in the time unit of the version: millis for pre-V3, nanos for TRACE_V3.
+    // The end time is not kept: it is startTime + elapsed
     private long startTime;
-    private long endTime = DEFAULT_END_TIME;
-    private int elapsed;
+    private long elapsed;
 
     private String rpc;
     private int serviceType;
@@ -91,8 +92,23 @@ public class SpanBo implements BasicSpan {
     }
 
     public SpanBo(TraceSourceType traceSourceType, SpanOwner owner) {
+        this(SpanVersion.TRACE_V1, traceSourceType, owner);
+    }
+
+    /**
+     * @param version the version as a number, 0 ~ 255
+     */
+    public SpanBo(int version, TraceSourceType traceSourceType, SpanOwner owner) {
+        this(ByteUtils.toUnsignedByte(version), traceSourceType, owner);
+    }
+
+    /**
+     * @param version the version as the unsigned byte that is stored. It is kept as it is
+     */
+    public SpanBo(byte version, TraceSourceType traceSourceType, SpanOwner owner) {
         this.traceSourceType = Objects.requireNonNull(traceSourceType, "traceSourceType");
         this.owner = Objects.requireNonNull(owner, "owner");
+        this.version = version;
     }
 
     @Override
@@ -102,10 +118,6 @@ public class SpanBo implements BasicSpan {
 
     public byte getRawVersion() {
         return version;
-    }
-
-    public void setVersion(int version) {
-        this.version = ByteUtils.toUnsignedByte(version);
     }
 
     @NonNull
@@ -168,82 +180,57 @@ public class SpanBo implements BasicSpan {
         return owner.getAgentStartTime();
     }
 
-    private TraceTimeAccessor timeAccessor() {
-        return TraceTimeAccessor.ofVersion(this.version);
+    private TimeUnit timeUnit() {
+        return TraceTimeUnit.ofVersion(this.version);
     }
 
     public long getStartTimeMillis() {
-        return timeAccessor().toMillis(startTime);
+        return timeUnit().toMillis(startTime);
     }
 
     public long getStartTimeNanos() {
-        return timeAccessor().toNanos(startTime);
+        return timeUnit().toNanos(startTime);
     }
 
     /**
-     * Sets elapsed-only span time for pre-V3 data.
-     * startTime is epoch millis and endTime stays unset because the persisted model stores
-     * startTime + elapsedMillis.
+     * Sets the span time fields: the epoch time of the start and the elapsed time.
+     * They are kept in the time unit of the version: millis for pre-V3, nanos for TRACE_V3.
+     * A time of a finer unit than the version is truncated.
+     *
+     * @param unit the time unit of startTime and elapsed
      */
-    public void setTraceTime(int version, long startTime, int elapsedMillis) {
-        if (version == SpanVersion.TRACE_V3) {
-            throw new IllegalArgumentException("TRACE_V3 span requires absolute start/end time");
+    public void setTraceTime(long startTime, long elapsed, TimeUnit unit) {
+        Objects.requireNonNull(unit, "unit");
+        if (version == SpanVersion.TRACE_V3 && elapsed < 0) {
+            throw new IllegalArgumentException("TRACE_V3 span elapsed time must be greater than or equal to 0");
         }
 
-        setVersion(version);
-        this.startTime = startTime;
-        this.elapsed = elapsedMillis;
-        this.endTime = DEFAULT_END_TIME;
-    }
-
-    /**
-     * Sets absolute span time for TRACE_V3 data.
-     * startTime/endTime are epoch nanos. elapsedMillis is retained as the compatibility duration.
-     */
-    public void setTraceTime(int version, long startTime, long endTime, int elapsedMillis) {
-        if (version != SpanVersion.TRACE_V3) {
-            throw new IllegalArgumentException("absolute start/end time is only supported for TRACE_V3 spans");
-        }
-        if (endTime == DEFAULT_END_TIME) {
-            throw new IllegalArgumentException("TRACE_V3 span end time is required");
-        }
-        if (endTime < startTime) {
-            throw new IllegalArgumentException("span end time must be greater than or equal to start time");
-        }
-
-        setVersion(version);
-        this.startTime = startTime;
-        this.elapsed = elapsedMillis;
-        this.endTime = endTime;
-    }
-
-    public boolean hasEndTime() {
-        return endTime != DEFAULT_END_TIME;
+        final TimeUnit timeUnit = timeUnit();
+        this.startTime = timeUnit.convert(startTime, unit);
+        this.elapsed = timeUnit.convert(elapsed, unit);
     }
 
     public long getEndTimeMillis() {
-        if (hasEndTime()) {
-            return timeAccessor().toMillis(endTime);
-        }
-        return getStartTimeMillis() + elapsed;
+        return timeUnit().toMillis(startTime + elapsed);
     }
 
     public long getEndTimeNanos() {
-        if (hasEndTime()) {
-            return timeAccessor().toNanos(endTime);
-        }
-        return getStartTimeNanos() + TimeUnit.MILLISECONDS.toNanos(elapsed);
+        return timeUnit().toNanos(startTime + elapsed);
     }
 
     /**
      * Returns the span elapsed time in milliseconds.
      */
     public int getElapsed() {
-        return elapsed;
+        return (int) timeUnit().toMillis(elapsed);
     }
 
-    public void setElapsed(int elapsed) {
-        this.elapsed = elapsed;
+    public long getElapsedNanos() {
+        return timeUnit().toNanos(elapsed);
+    }
+
+    public void setElapsed(int elapsedMillis) {
+        this.elapsed = timeUnit().convert(elapsedMillis, TimeUnit.MILLISECONDS);
     }
 
 
@@ -491,7 +478,6 @@ public class SpanBo implements BasicSpan {
                 ", parentSpanId=" + parentSpanId +
                 ", parentApplication=" + parentApplication +
                 ", startTime=" + startTime +
-                ", endTime=" + endTime +
                 ", elapsed=" + elapsed +
                 ", rpc='" + rpc + '\'' +
                 ", serviceType=" + serviceType +

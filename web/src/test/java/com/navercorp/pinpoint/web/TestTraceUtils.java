@@ -176,7 +176,7 @@ public class TestTraceUtils {
             spanOwner.setApplicationName(applicationName);
             spanOwner.setAgentId(agentId);
 
-            SpanBo spanBo = new SpanBo(TraceSourceType.PINPOINT, spanOwner);
+            SpanBo spanBo = new SpanBo(version, TraceSourceType.PINPOINT, spanOwner);
             long spanId = this.spanId;
             if (spanId == SpanId.NULL) {
                 spanId = random.nextLong();
@@ -185,9 +185,9 @@ public class TestTraceUtils {
             spanBo.setServiceType(serviceType.getCode());
             spanBo.setApplicationServiceType(serviceType.getCode());
             if (version == SpanVersion.TRACE_V3) {
-                spanBo.setTraceTime(version, startTime, startTime + TimeUnit.MILLISECONDS.toNanos(elapsed), elapsed);
+                spanBo.setTraceTime(startTime, TimeUnit.MILLISECONDS.toNanos(elapsed), TimeUnit.NANOSECONDS);
             } else {
-                spanBo.setTraceTime(version, startTime, elapsed);
+                spanBo.setTraceTime(startTime, elapsed, TimeUnit.MILLISECONDS);
             }
             spanBo.setCollectorAcceptTime(collectorAcceptTime);
             spanBo.setErrCode(errorCode);

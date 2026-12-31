@@ -21,45 +21,25 @@ import com.navercorp.pinpoint.io.SpanVersion;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Accessor for the raw span timestamp fields.
+ * The time unit of the raw span time fields: the timestamps and the elapsed time.
  * Pre-V3 spans persist epoch millis, TRACE_V3 spans persist epoch nanos;
- * the raw {@code long} stays on the owning Bo and this enum converts it on access.
+ * the raw {@code long} stays on the owning Bo and it is converted with the {@link TimeUnit} on access.
  *
  * @author Woonduk Kang(emeroad)
  */
-public enum TraceTimeAccessor {
+public final class TraceTimeUnit {
 
-    MILLIS {
-        @Override
-        public long toMillis(long timestamp) {
-            return timestamp;
-        }
-
-        @Override
-        public long toNanos(long timestamp) {
-            return TimeUnit.MILLISECONDS.toNanos(timestamp);
-        }
-    },
-    NANOS {
-        @Override
-        public long toMillis(long timestamp) {
-            return TimeUnit.NANOSECONDS.toMillis(timestamp);
-        }
-
-        @Override
-        public long toNanos(long timestamp) {
-            return timestamp;
-        }
-    };
-
-    public static TraceTimeAccessor ofVersion(int version) {
-        if (version == SpanVersion.TRACE_V3) {
-            return NANOS;
-        }
-        return MILLIS;
+    private TraceTimeUnit() {
     }
 
-    public abstract long toMillis(long timestamp);
-
-    public abstract long toNanos(long timestamp);
+    /**
+     * @param version the version as the unsigned byte that is stored
+     * @return the time unit of the raw time fields of the version
+     */
+    public static TimeUnit ofVersion(byte version) {
+        if (version == SpanVersion.TRACE_V3) {
+            return TimeUnit.NANOSECONDS;
+        }
+        return TimeUnit.MILLISECONDS;
+    }
 }
