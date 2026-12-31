@@ -1,6 +1,7 @@
 package com.navercorp.pinpoint.collector.grpc.ssl;
 
 import com.navercorp.pinpoint.collector.grpc.config.GrpcReceiverProperties;
+import com.navercorp.pinpoint.collector.grpc.config.ServerServiceDefinitions;
 import com.navercorp.pinpoint.collector.receiver.grpc.GrpcReceiver;
 import com.navercorp.pinpoint.common.server.util.AddressFilter;
 import com.navercorp.pinpoint.grpc.channelz.ChannelzRegistry;
@@ -36,12 +37,12 @@ public class GrpcSslModule {
                                              @Qualifier("monitoredByteBufAllocator") ByteBufAllocator byteBufAllocator,
                                              @Qualifier("grpcAgentReceiverProperties") GrpcReceiverProperties grpcReceiverProperties,
                                              AddressFilter addressFilter,
-                                             @Qualifier("agentServiceList") List<ServerServiceDefinition> serviceList,
+                                             @Qualifier("agentServiceList") ServerServiceDefinitions services,
                                              @Qualifier("agentInterceptor") List<ServerInterceptor> serverInterceptorList,
                                              ChannelzRegistry channelzRegistry,
                                              @Qualifier("grpcAgentServerExecutor") Executor executor,
                                              @Qualifier("grpcAgentServerCallExecutorSupplier") ServerCallExecutorSupplier serverCallExecutorSupplier) throws SSLException {
-        GrpcReceiver receiver = createReceiver(properties, byteBufAllocator, grpcReceiverProperties, addressFilter, serviceList, serverInterceptorList, channelzRegistry, executor);
+        GrpcReceiver receiver = createReceiver(properties, byteBufAllocator, grpcReceiverProperties, addressFilter, services.getDefinitions(), serverInterceptorList, channelzRegistry, executor);
         receiver.setServerCallExecutorSupplier(serverCallExecutorSupplier);
 
         return receiver;
@@ -52,12 +53,12 @@ public class GrpcSslModule {
                                             @Qualifier("monitoredByteBufAllocator") ByteBufAllocator byteBufAllocator,
                                             @Qualifier("grpcSpanReceiverProperties") GrpcReceiverProperties grpcReceiverProperties,
                                             AddressFilter addressFilter,
-                                            @Qualifier("spanServiceList") List<ServerServiceDefinition> serviceList,
+                                            @Qualifier("spanServiceList") ServerServiceDefinitions services,
                                             @Qualifier("spanInterceptor") List<ServerInterceptor> serverInterceptorList,
                                             ChannelzRegistry channelzRegistry,
                                             @Qualifier("grpcSpanServerExecutor") Executor executor,
                                             @Qualifier("serverTransportFilterList") List<ServerTransportFilter> transportFilterList) throws SSLException {
-        GrpcReceiver receiver = createReceiver(properties, byteBufAllocator, grpcReceiverProperties, addressFilter, serviceList, serverInterceptorList, channelzRegistry, executor);
+        GrpcReceiver receiver = createReceiver(properties, byteBufAllocator, grpcReceiverProperties, addressFilter, services.getDefinitions(), serverInterceptorList, channelzRegistry, executor);
         receiver.setTransportFilterList(transportFilterList);
         return receiver;
     }
@@ -67,12 +68,12 @@ public class GrpcSslModule {
                                             @Qualifier("monitoredByteBufAllocator") ByteBufAllocator byteBufAllocator,
                                             @Qualifier("grpcStatReceiverProperties") GrpcReceiverProperties grpcReceiverProperties,
                                             AddressFilter addressFilter,
-                                            @Qualifier("statServiceList") List<ServerServiceDefinition> serviceList,
+                                            @Qualifier("statServiceList") ServerServiceDefinitions services,
                                             @Qualifier("statInterceptor") List<ServerInterceptor> serverInterceptorList,
                                             ChannelzRegistry channelzRegistry,
                                             @Qualifier("grpcStatServerExecutor") Executor executor,
                                             @Qualifier("serverTransportFilterList") List<ServerTransportFilter> transportFilterList) throws SSLException {
-        GrpcReceiver receiver = createReceiver(properties, byteBufAllocator, grpcReceiverProperties, addressFilter, serviceList, serverInterceptorList, channelzRegistry, executor);
+        GrpcReceiver receiver = createReceiver(properties, byteBufAllocator, grpcReceiverProperties, addressFilter, services.getDefinitions(), serverInterceptorList, channelzRegistry, executor);
         receiver.setTransportFilterList(transportFilterList);
         return receiver;
     }
