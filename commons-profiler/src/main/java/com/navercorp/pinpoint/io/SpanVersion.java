@@ -20,8 +20,6 @@ package com.navercorp.pinpoint.io;
  * @author Woonduk Kang(emeroad)
  */
 public class SpanVersion {
-//    public static final byte TRACE_V1 = TraceConstants.TRACE_V1;
-//    public static final byte TRACE_V2 = TraceConstants.TRACE_V2;
 
     public static final byte TRACE_V1 = 0;
     public static final byte TRACE_V2 = 1;
