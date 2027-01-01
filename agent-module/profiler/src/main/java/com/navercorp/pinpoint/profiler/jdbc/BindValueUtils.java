@@ -94,13 +94,24 @@ public final class BindValueUtils {
                 break;
             }
             final String bindValue = Objects.toString(bindValueArray[i], "");
-            StringUtils.appendAbbreviate(sb, bindValue, limit);
+            appendBindValue(sb, bindValue, limit);
             if (i < end) {
                 sb.append(", ");
             }
 
         }
         return sb.toString();
+    }
+
+    private static void appendBindValue(StringBuilder sb, String bindValue, int limit) {
+        // The web's OutputParameterParser represents a literal comma as two commas.
+        // Abbreviate before escaping so a cut cannot split an escape pair.
+        int firstComma = bindValue.indexOf(',');
+        if (firstComma < 0 || firstComma >= limit) {
+            StringUtils.appendAbbreviate(sb, bindValue, limit);
+            return;
+        }
+        sb.append(StringUtils.abbreviate(bindValue, limit).replace(",", ",,"));
     }
 
     private static void appendLength(StringBuilder sb, int length) {

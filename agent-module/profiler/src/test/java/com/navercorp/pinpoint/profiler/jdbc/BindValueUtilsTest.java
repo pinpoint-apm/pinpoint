@@ -17,9 +17,12 @@
 
 package com.navercorp.pinpoint.profiler.jdbc;
 
+import com.navercorp.pinpoint.common.profiler.sql.DefaultSqlNormalizer;
+import com.navercorp.pinpoint.common.profiler.sql.OutputParameterParser;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -30,6 +33,36 @@ public class BindValueUtilsTest {
         String[] bindValue = {"a", "b"};
         String result = BindValueUtils.bindValueToString(bindValue);
         Assertions.assertEquals("a, b", result);
+    }
+
+    @Test
+    public void testBindValueToString_commasRoundTrip() {
+        String[] values = {"A,B,C", "Y", "0", ",", ",,", "tail,", ",head", " with space", null};
+        String encoded = BindValueUtils.bindValueToString(values);
+        Assertions.assertEquals("A,,B,,C, Y, 0, ,,, ,,,,, tail,,, ,,head,  with space, ", encoded);
+        Assertions.assertEquals(
+                Arrays.asList("A,B,C", "Y", "0", ",", ",,", "tail,", ",head", " with space", ""),
+                new OutputParameterParser().parseOutputParameter(encoded));
+    }
+
+    @Test
+    public void testBindValueToString_displayedQuery() {
+        String encoded = BindValueUtils.bindValueToString(new String[]{"A,B,C", "Y", "0"});
+        String displayedSql = new DefaultSqlNormalizer().combineBindValues(
+                "INSERT INTO TABLE (FIELD_A, FIELD_B, FIELD_C) VALUES (?, ?, ?)",
+                new OutputParameterParser().parseOutputParameter(encoded));
+        Assertions.assertEquals(
+                "INSERT INTO TABLE (FIELD_A, FIELD_B, FIELD_C) VALUES ('A,B,C', 'Y', '0')",
+                displayedSql);
+    }
+
+    @Test
+    public void testBindValueToString_abbreviatesBeforeEscaping() {
+        OutputParameterParser parser = new OutputParameterParser();
+        String encoded = BindValueUtils.bindValueToString(new String[]{"a,b,c", "x"}, 3);
+        Assertions.assertEquals(Arrays.asList("a,b...(5)", "...(2)"), parser.parseOutputParameter(encoded));
+        encoded = BindValueUtils.bindValueToString(new String[]{",\uD83D\uDE00", "x"}, 2);
+        Assertions.assertEquals(Arrays.asList(",...(3)", "...(2)"), parser.parseOutputParameter(encoded));
     }
 
     @Test
